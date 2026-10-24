@@ -13,16 +13,28 @@ from fastapi import APIRouter, HTTPException, status
 
 from ai.api.schemas import (
     AiHealthResponse,
+    BodyEstimationRequest,
+    BodyEstimationResponse,
+    CatalogFitScoresRequest,
+    CatalogFitScoresResponse,
+    CatalogProductFitSummary,
     ChatStylistRequest,
     ChatStylistResponse,
+    CrossGarmentRequest,
+    CrossGarmentResponse,
     FitEvaluationRequest,
     FitEvaluationResponse,
+    MeasurementFieldDetail,
     RecommendationDetail,
     SizeRecommendationRequest,
     SizeRecommendationResponse,
 )
 from ai.chatbot.stylist_agent import FitStylistChatbot
-from ai.models.dynamic_size_advisor import DynamicSizeAdvisor
+from ai.models.dynamic_size_advisor import (
+    AnthropometricEstimator,
+    CrossGarmentMapper,
+    DynamicSizeAdvisor,
+)
 from fit.score.fit_score import compute_fit_score
 
 logger = logging.getLogger(__name__)
@@ -76,17 +88,23 @@ async def recommend_size(payload: SizeRecommendationRequest) -> SizeRecommendati
             weight_kg=payload.weight_kg,
             size_chart=payload.size_chart,
             gender=payload.gender,
+            body_shape=payload.body_shape or "balanced",
             garment_category=payload.garment_category,
             fit_preference=payload.fit_preference,
+            stretch_factor=payload.stretch_factor,
             body_measurements=payload.body_measurements,
         )
 
         rec = result["recommendation"]
         recommendation_detail = RecommendationDetail(
             recommended_size=rec["recommended_size"],
+            fit_score=rec.get("fit_score"),
+            fit_class=rec.get("fit_class", "Good"),
             confidence=rec["confidence"],
             actual_bust_ease_cm=rec["actual_bust_ease_cm"],
             reason=rec["reason"],
+            region_breakdown=rec.get("region_breakdown"),
+            all_sizes_analysis=rec.get("all_sizes_analysis"),
         )
 
         all_candidates_dict = {
@@ -236,3 +254,148 @@ async def evaluate_fit(payload: FitEvaluationRequest) -> FitEvaluationResponse:
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Lỗi tính toán độ vừa vặn: {str(exc)}",
         ) from exc
+
+
+# ==============================================================================
+# 5. MINIMAL BODY ESTIMATION ENDPOINT (SPRINT 1)
+# ==============================================================================
+@router.post(
+    "/estimate-body",
+    response_model=BodyEstimationResponse,
+    summary="Ước lượng số đo cơ thể chuẩn nhân trắc học từ Chiều cao, Cân nặng và Dáng người (Sprint 1)",
+)
+async def estimate_body_profile(payload: BodyEstimationRequest) -> BodyEstimationResponse:
+    """Chuyển đổi thông tin cơ bản (Chiều cao, Cân nặng, Dáng người) thành số đo 4 vòng kèm độ tin cậy."""
+    try:
+        profile = AnthropometricEstimator.estimate_measurements(
+            height_cm=payload.height_cm,
+            weight_kg=payload.weight_kg,
+            gender=payload.gender,
+            body_shape=payload.body_shape,
+            exact_measurements=payload.user_measurements,
+        )
+
+        detail_map = {}
+        for k, v in profile.get("measurements_detail", {}).items():
+            detail_map[k] = MeasurementFieldDetail(
+                value=v["value"],
+                source=v["source"],
+                confidence=v["confidence"],
+            )
+
+        return BodyEstimationResponse(
+            status="success",
+            height_cm=payload.height_cm,
+            weight_kg=payload.weight_kg,
+            gender=payload.gender,
+            body_shape=profile.get("body_shape", payload.body_shape),
+            bmi=profile.get("bmi", 21.5),
+            body_category=profile.get("body_category", "Cân đối"),
+            estimated_measurements=profile.get("estimated_measurements", {}),
+            measurements_detail=detail_map,
+            overall_confidence_score=profile.get("overall_confidence_score", 65.0),
+            overall_confidence_level=profile.get("overall_confidence_level", "medium"),
+        )
+    except Exception as exc:
+        logger.exception("Lỗi khi ước lượng số đo nhân trắc học: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Lỗi tính toán số đo cơ thể: {str(exc)}",
+        ) from exc
+
+
+# ==============================================================================
+# 5. SPRINT 3: BATCH CATALOG FIT SCORES ENDPOINT
+# ==============================================================================
+@router.post(
+    "/catalog-fit-scores",
+    response_model=CatalogFitScoresResponse,
+    summary="Tính nhanh Fit Score và gợi ý size hàng loạt cho toàn bộ danh mục sản phẩm",
+)
+async def catalog_fit_scores(payload: CatalogFitScoresRequest) -> CatalogFitScoresResponse:
+    """Tính toán nhanh Fit Score cho danh sách N sản phẩm trong danh mục.
+    
+    Phục vụ Frontend gắn badge 'Vừa vặn hoàn hảo', 'Vừa vặn' ngay trên Catalog grid view.
+    """
+    try:
+        items = [item.model_dump() for item in payload.catalog_items]
+        eval_result = _advisor.batch_evaluate_catalog(
+            catalog_items=items,
+            height_cm=payload.height_cm,
+            weight_kg=payload.weight_kg,
+            gender=payload.gender,
+            body_shape=payload.body_shape,
+            fit_preference=payload.fit_preference,
+            body_measurements=payload.body_measurements,
+        )
+
+        fits_map: Dict[str, CatalogProductFitSummary] = {}
+        for pid, data in eval_result["catalog_fits"].items():
+            fits_map[pid] = CatalogProductFitSummary(
+                product_id=data["product_id"],
+                name=data.get("name"),
+                recommended_size=data.get("recommended_size"),
+                fit_score=data["fit_score"],
+                fit_class=data["fit_class"],
+                fit_badge=data["fit_badge"],
+                badge_text_vi=data["badge_text_vi"],
+                is_compatible=data["is_compatible"],
+                actual_ease_cm=data["actual_ease_cm"],
+                reason=data["reason"],
+            )
+
+        return CatalogFitScoresResponse(
+            status="success",
+            total_evaluated=eval_result["total_evaluated"],
+            user_body_profile=eval_result["user_body_profile"],
+            catalog_fits=fits_map,
+        )
+    except Exception as exc:
+        logger.exception("Lỗi khi tính Fit Score danh mục: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Lỗi tính toán Fit Score danh mục: {str(exc)}",
+        ) from exc
+
+
+# ==============================================================================
+# 6. SPRINT 3: CROSS-GARMENT SIZE MAPPING ENDPOINT
+# ==============================================================================
+@router.post(
+    "/cross-garment-size",
+    response_model=CrossGarmentResponse,
+    summary="Ánh xạ kích cỡ chéo (Gợi ý Quần từ Size Áo hoặc ngược lại)",
+)
+async def cross_garment_size(payload: CrossGarmentRequest) -> CrossGarmentResponse:
+    """Suy diễn kích cỡ chéo khi người dùng chỉ nhớ size của một loại trang phục.
+    
+    Ví dụ: Khách chọn Áo size M -> Tự động gợi ý Quần size 30-31.
+    """
+    try:
+        res = CrossGarmentMapper.map_size(
+            reference_size=payload.reference_size,
+            from_category=payload.from_category,
+            to_category=payload.to_category,
+            fit_preference=payload.fit_preference,
+        )
+
+        return CrossGarmentResponse(
+            status="success",
+            reference_size=res["reference_size"],
+            from_category=res["from_category"],
+            to_category=res["to_category"],
+            recommended_size=res["recommended_size"],
+            recommended_letter_size=res.get("recommended_letter_size"),
+            all_compatible_sizes=res.get("all_compatible_sizes"),
+            estimated_waist_range_cm=res.get("estimated_waist_range_cm"),
+            estimated_hip_range_cm=res.get("estimated_hip_range_cm"),
+            confidence=res["confidence"],
+            advice=res["advice"],
+        )
+    except Exception as exc:
+        logger.exception("Lỗi khi ánh xạ size chéo: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Lỗi ánh xạ kích cỡ chéo: {str(exc)}",
+        ) from exc
+
