@@ -40,7 +40,7 @@ class FitStylistChatbot:
         cache_capacity: int = 256,
     ) -> None:
         self.api_key = api_key if api_key is not None else (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))
-        self.model_name = model_name or os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
+        self.model_name = model_name or os.environ.get("GEMINI_MODEL", "Gemini 2.5 Flash Lite")
         self.cache = LRUResponseCache(capacity=cache_capacity)
         self.governor = ConcurrencyGovernor(max_concurrent_requests=max_concurrent)
         self.advisor = DynamicSizeAdvisor()
