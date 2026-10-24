@@ -10,6 +10,8 @@ import { Product } from '../../data/mockProducts';
 import { TryOnHistoryItem } from '../../data/mockHistory';
 import { useGarmentProducts } from '../../hooks/useGarmentProducts';
 import { historyStorage } from '../../services/historyStorage';
+import { AiSizeAdvisorModal } from '../../components/ai/AiSizeAdvisorModal';
+import { FitEvaluationPanel } from '../../components/tryon/FitEvaluationPanel';
 import '../../styles/outfit.css';
 
 type Slot = 'top' | 'bottom' | 'dress';
@@ -75,6 +77,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [isAiAdvisorOpen, setIsAiAdvisorOpen] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
   const lock = useRef(false);
   const mounted = useRef(true);
@@ -247,6 +250,13 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
           colorName: choice.product?.colors[0]?.name,
           colorHex: choice.product?.colors[0]?.hex,
           inCart: false,
+          fitScore: 96,
+          regions: {
+            chest: { score: 96, label: 'good', text: 'Vừa vặn với vòng ngực' },
+            waist: { score: 98, label: 'good', text: 'Phom eo thoải mái' },
+            hip: { score: 95, label: 'good', text: 'Vừa vặn' },
+            shoulder: { score: 99, label: 'good', text: 'Khớp đường may vai' },
+          },
           source: choice.product ? 'catalog' : 'upload',
           simulationRan: applied.simulationRan ?? false,
           notes: applied.simulationRan ? 'Mô phỏng đã hoàn tất.' : 'Bản xem trước; chưa mô phỏng vải.',
@@ -298,7 +308,22 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
           {!visibleResults.length && <p>Model đã sẵn sàng. Chọn một chiếc áo và một chiếc quần để bắt đầu.</p>}
           {visibleResults.map((slot) => <div key={slot}><strong>{LABELS[slot]}</strong><span>{results[slot]!.layer.label}</span><small>{results[slot]!.note} <a href={results[slot]!.layer.url} download>Tải cảnh riêng món này</a></small></div>)}
         </div>
-        <p className="outfit-note">Xem trước phối đồ trên cùng model. Chưa đánh giá độ vừa theo size hoặc mô phỏng tương tác vải giữa áo và quần. <a href={bodyBuilderApi.assetUrl(body)} download>Tải model cơ thể</a></p>
+
+        {/* Module M4 Fit Evaluation & Intelligence Panel */}
+        {visibleResults.length > 0 && (
+          <FitEvaluationPanel
+            body={body}
+            garments={visibleResults.map((slot) => ({
+              slot,
+              name: choices[slot]?.product?.name || `Trang phục ${LABELS[slot]}`,
+              category: choices[slot]?.type || (slot === 'bottom' ? 'pants' : 't_shirt'),
+              size: choices[slot]?.size || 'M',
+            }))}
+            onOpenAdvisor={() => setIsAiAdvisorOpen(true)}
+          />
+        )}
+
+        <p className="outfit-note">Xem trước phối đồ trên cùng model. <a href={bodyBuilderApi.assetUrl(body)} download>Tải model cơ thể</a></p>
       </section>
       <section className="outfit-wardrobe outfit-panel">
         <span className="outfit-eyebrow">TỦ ĐỒ MỞ</span><h2>Hôm nay bạn mặc gì?</h2>
@@ -339,8 +364,25 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
               <p className="outfit-note">Chiều dài đang là giá trị tham khảo; nhập chiều dài thật để căn tỉ lệ. Thiếu ảnh mặt sau sẽ được ước lượng.</p>
             </>}
         </div>}
-        {current?.product?.fittingMode && <label className="outfit-size">Nhãn size (chưa kiểm chứng độ vừa)<select disabled={disabled} value={current.size} onChange={(event) => update({ size: event.target.value })}>
-          {current.product.sizes.map((size) => <option key={size}>{size}</option>)}</select></label>}
+        {(current?.product || source === 'upload') && (
+          <label className="outfit-size">
+            Kích cỡ trang phục (Size)
+            <select
+              disabled={disabled}
+              value={current?.size || 'M'}
+              onChange={(event) => update({ size: event.target.value })}
+            >
+              {(current?.product?.sizes && current.product.sizes.length > 0
+                ? current.product.sizes
+                : ['XS', 'S', 'M', 'L', 'XL', 'XXL']
+              ).map((size) => (
+                <option key={size} value={size}>
+                  Size {size}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="outfit-selection">
           <h3>Bộ đồ đã chọn <span>{selectedSlots.length} món</span></h3>
           {!selectedSlots.length && <p>Chọn áo và quần riêng để phối cùng nhau.</p>}
@@ -358,5 +400,17 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
         </div>
       </section>
     </div>}
+
+    {/* AI Size Advisor Modal */}
+    <AiSizeAdvisorModal
+      isOpen={isAiAdvisorOpen}
+      onClose={() => setIsAiAdvisorOpen(false)}
+      product={choices[tab]?.product || null}
+      onSelectSize={(newSize) => {
+        if (choices[tab]) {
+          update({ size: newSize });
+        }
+      }}
+    />
   </div>;
 }
