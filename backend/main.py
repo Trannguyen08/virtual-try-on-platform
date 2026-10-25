@@ -5,7 +5,17 @@ from time import perf_counter
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.api import ai, assets, body_builder, garments, health, image_tryon, jobs, tryon
+from backend.api import (
+    ai,
+    assets,
+    body_builder,
+    garments,
+    health,
+    image_tryon,
+    jobs,
+    products,
+    tryon,
+)
 from backend.core.config import Settings
 from backend.core.errors import register_error_handlers
 from backend.db.repository import AssetRepository, BodyRepository, ImageTryOnRepository, JobRepository
@@ -53,6 +63,13 @@ def create_app(
             startup_logger.info("Startup: fixture assets ready in %.2fs", perf_counter() - step_started)
 
             step_started = perf_counter()
+            startup_logger.info("Startup: seeding real brand products into PostgreSQL")
+            from backend.db.seed_products import seed_products
+            with sessions() as session:
+                seeded_count = seed_products(session)
+            startup_logger.info("Startup: seeded %d products in %.2fs", seeded_count, perf_counter() - step_started)
+
+            step_started = perf_counter()
             startup_logger.info("Startup: initializing Garment 3D")
             async with garment_app.router.lifespan_context(garment_app):
                 startup_logger.info("Startup: Garment 3D ready in %.2fs", perf_counter() - step_started)
@@ -71,6 +88,7 @@ def create_app(
     )
     app.state.settings = settings
     app.state.storage = storage
+    app.state.sessions = sessions
     app.state.body_jobs = BlenderBodyJobs(storage)
     app.state.image_tryon = ImageTryOnService(
         settings, storage, ImageTryOnRepository(sessions),
@@ -84,10 +102,11 @@ def create_app(
     )
     register_error_handlers(app)
     app.include_router(health.router)
-    for router in (ai.router, garments.router, tryon.router, image_tryon.router,
+    for router in (ai.router, products.router, garments.router, tryon.router, image_tryon.router,
                    jobs.router, assets.router, body_builder.router):
         app.include_router(router, prefix="/api")
     app.include_router(ai.router, prefix="/api/v1")
+    app.include_router(products.router, prefix="/api/v1")
     app.mount("/garment3d", garment_app)
     return app
 

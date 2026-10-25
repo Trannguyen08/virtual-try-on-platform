@@ -2,7 +2,18 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, JSON, String, Text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    JSON,
+    String,
+    Text,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -121,4 +132,39 @@ class JobStepRecord(Base):
         CheckConstraint("status IN ('pending', 'running', 'completed', 'failed')", name="ck_job_steps_status"),
         CheckConstraint("duration_ms IS NULL OR duration_ms >= 0", name="ck_job_steps_duration"),
         Index("ix_job_steps_job_started", "job_id", "started_at"),
+    )
+
+
+class ProductRecord(Base):
+    """Bảng sản phẩm thời trang thương mại (E-Commerce Products).
+
+    Lưu trữ thông tin bán lẻ, bảng size chart chuẩn theo từng thương hiệu thời trang,
+    hệ số co giãn vải (stretch_factor) và liên kết với 3D template (nếu có).
+    """
+
+    __tablename__ = "products"
+
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    brand: Mapped[str] = mapped_column(String(100), nullable=False, default="Generic")
+    category: Mapped[str] = mapped_column(String(50), nullable=False)  # 't_shirt', 'shirt', 'pants', 'jacket', 'dress'
+    gender: Mapped[str] = mapped_column(String(32), nullable=False, default="unisex")  # 'menswear', 'womenswear', 'unisex'
+    price: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    original_price: Mapped[int | None] = mapped_column(Integer)
+    material: Mapped[str] = mapped_column(String(255), nullable=False, default="Cotton")
+    stretch_factor: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+    size_chart: Mapped[dict] = mapped_column(JSON, nullable=False)
+    available_sizes: Mapped[list] = mapped_column(JSON, nullable=False)
+    colors: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    image_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    asset_3d_id: Mapped[str | None] = mapped_column(String(100))
+    fitting_mode: Mapped[str] = mapped_column(String(50), nullable=False, default="body_refit")
+    description: Mapped[str | None] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    __table_args__ = (
+        Index("ix_products_category_brand", "category", "brand"),
+        Index("ix_products_gender", "gender"),
     )
