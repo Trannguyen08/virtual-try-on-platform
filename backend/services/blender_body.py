@@ -16,7 +16,7 @@ from uuid import uuid4
 from backend.core.errors import AppException
 from backend.services.storage import StorageService
 from garment.reconstruction.validation import GlbValidator
-from garment.mpfb.catalog import GarmentConfigError, load_catalog, resolve_assets, validate_choice
+from garment.mpfb.catalog import GarmentConfigError, load_catalog, resolve_assets, validate_choice, resolve_catalog_entry
 
 logger = logging.getLogger(__name__)
 SCRIPT = Path(__file__).resolve().parents[2] / "body" / "estimation" / "blender_body.py"
@@ -77,9 +77,14 @@ class BlenderBodyJobs:
                 raise AppException(422, "BODY_NOT_READY", "Generate a body before adding clothing")
         if action == "clothing":
             try:
-                entry = load_catalog().get(parameters.get("garment_id", ""))
+                garment_id = parameters.get("garment_id", "")
+                entry = resolve_catalog_entry(garment_id)
                 if entry is not None:
-                    validate_choice(entry, parameters.get("category"), parameters.get("size"))
+                    parameters["garment_id"] = entry["id"]
+                    req_size = parameters.get("size", "M")
+                    if req_size not in entry.get("sizes", []) and "M" in entry.get("sizes", []):
+                        parameters["size"] = "M"
+                    validate_choice(entry, entry["category"], parameters.get("size"))
                     resolve_assets(entry)
                     needs_native_body = entry.get("engine", "mhclo") == "mhclo"
                     native_scene = OUTPUT / f"{source_id}.blend" if source_id else None

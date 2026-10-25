@@ -76,6 +76,43 @@ def load_catalog(path=None):
     return result
 
 
+PRODUCT_GARMENT_ALIASES: dict[str, str] = {
+    "coolmate-compact-tee": "mpfb-tshirt",
+    "coolmate-daily-pants": "mpfb-pants",
+    "coolmate-french-terry-shorts": "mh-jeans-shorts",
+    "coolmate-flannel-shirt": "mh-boho-top",
+    "uniqlo-oxford-shirt": "mh-polo-shirt",
+    "uniqlo-ultralight-jacket": "mpfb-aotest-hoodie",
+    "uniqlo-airism-cotton-tee": "mh-crude-tshirt-male",
+    "uniqlo-smart-ankle-pants": "mh-male-trousers-1",
+    "uniqlo-souffle-yarn-sweater": "mh-fisherman-sweater",
+    "levis-501-original-jeans": "mh-male-trousers-2",
+    "levis-511-slim": "mh-jeans-straight",
+    "levis-511-slim-jeans": "mh-jeans-straight",
+    "zara-tailored-wide-leg": "mh-female-trousers",
+    "zara-ribbed-camisole": "mh-camisole-top",
+    "hm-bootcut-flared-jeans": "mh-jeans-bootcut",
+    "zara-corset-crop-top": "mh-bodice-top",
+}
+
+
+
+def resolve_catalog_entry(identifier: str, catalog: dict | None = None) -> dict | None:
+    """Resolve a catalog entry by ID, commercial product alias, or 3D asset name."""
+    if not identifier:
+        return None
+    cat = catalog if catalog is not None else load_catalog()
+    if identifier in cat:
+        return cat[identifier]
+    alias = PRODUCT_GARMENT_ALIASES.get(identifier)
+    if alias and alias in cat:
+        return cat[alias]
+    for item in cat.values():
+        if identifier in item.get("assets", []):
+            return item
+    return None
+
+
 def validate_choice(entry, category, size):
     if entry["category"] != category:
         raise GarmentConfigError("MHCLO_CATEGORY_MISMATCH", "Loại trang phục không khớp catalog MHCLO.")

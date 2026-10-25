@@ -5,7 +5,7 @@ import pytest
 
 from garment.mpfb.catalog import (
     GarmentConfigError, asset_dependencies, catalog_status, contained_file,
-    load_catalog, resolve_assets, validate_choice,
+    load_catalog, resolve_assets, validate_choice, resolve_catalog_entry,
 )
 
 
@@ -87,3 +87,12 @@ def test_refit_does_not_claim_multiple_real_sizes_tc_gar_02(refit_library):
     with pytest.raises(GarmentConfigError) as error:
         validate_choice(entry, "t_shirt", "L")
     assert error.value.code == "SIZE_NOT_AVAILABLE"
+
+
+def test_resolve_catalog_entry_aliases_tc_gar_03(refit_library):
+    """Test Case ID: TC-GAR-03. Resolve catalog entry by ID, product alias, or asset name."""
+    _, _, entry, _ = refit_library
+    cat = load_catalog()
+    assert resolve_catalog_entry(entry["id"], cat) == entry
+    assert resolve_catalog_entry("sample_shirt", cat) == entry
+    assert resolve_catalog_entry("non_existent_garment", cat) is None
