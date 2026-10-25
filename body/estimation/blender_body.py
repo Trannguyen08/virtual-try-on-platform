@@ -220,10 +220,12 @@ def make_clothing(params, source):
     repo_root = str(Path(__file__).resolve().parents[2])
     if repo_root not in sys.path:
         sys.path.insert(0, repo_root)
-    from garment.mpfb.catalog import load_catalog
+    from garment.mpfb.catalog import load_catalog, resolve_catalog_entry
 
-    entry = load_catalog().get(params["garment_id"])
+    entry = resolve_catalog_entry(params.get("garment_id", ""))
     if entry is not None:
+        if params.get("size") not in entry.get("sizes", []) and "M" in entry.get("sizes", []):
+            params["size"] = "M"
         if entry.get("engine") == "gltf_reference":
             from garment.external.alignment import make_reference_clothing
 
@@ -264,13 +266,22 @@ def make_clothing(params, source):
         repo_root = str(Path(__file__).resolve().parents[2])
         if repo_root not in sys.path:
             sys.path.insert(0, repo_root)
-        from garment.mesh.blender_tshirt import create_tshirt
+        try:
+            from garment.mesh.blender_tshirt import create_tshirt
 
-        cloth.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.85
-        create_tshirt(body_objects, cloth, params["size"])
-        # Remains illustrative in the API: no real draping or measured fit.
-        print("CLOTHING_METHOD=synthetic_tshirt")
-        return
+            cloth.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.85
+            create_tshirt(body_objects, cloth, params["size"])
+            # Remains illustrative in the API: no real draping or measured fit.
+            print("CLOTHING_METHOD=synthetic_tshirt")
+            return
+        except Exception as exc:
+            print(f"Warning: synthetic tshirt creation failed: {exc}, using procedural fallback")
+            ellipsoid("Clothing_Top", (0, 0, 1.15 * factor),
+                      (0.27 * factor, 0.19 * factor, 0.32 * factor), cloth)
+            for side in (-1, 1):
+                ellipsoid(f"Clothing_Sleeve_{side}",
+                          (side * 0.28 * factor, 0, 1.27 * factor),
+                          (0.09 * factor, 0.1 * factor, 0.14 * factor), cloth)
     elif category == "pants":
         for side in (-1, 1):
             ellipsoid(f"Clothing_Pants_{side}", (side * 0.12 * factor, 0, 0.42 * factor),

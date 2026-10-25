@@ -49,7 +49,7 @@ class ClothingParameters(ContractModel):
     garment_id: str = Field(pattern=r"^[a-z0-9_-]{1,64}$")
     category: Literal["t_shirt", "shirt", "dress", "jacket", "pants"]
     color_hex: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
-    size: Literal["XS", "S", "M", "L", "XL", "XXL"] = "M"
+    size: str = Field(default="M", max_length=10)
 
 
 @router.get("/garments")
@@ -84,8 +84,9 @@ def update_body(body_id: Annotated[str, Path(pattern=r"^[a-f0-9]{32}$")],
 def clothing(parameters: ClothingParameters, background_tasks: BackgroundTasks,
              request: Request) -> SuccessResponse[dict]:
     body_jobs: BlenderBodyJobs = request.app.state.body_jobs
-    job = body_jobs.create("clothing", parameters.model_dump(), parameters.body_job_id)
-    background_tasks.add_task(body_jobs.run, job["job_id"], parameters.model_dump())
+    params = parameters.model_dump()
+    job = body_jobs.create("clothing", params, parameters.body_job_id)
+    background_tasks.add_task(body_jobs.run, job["job_id"], params)
     return SuccessResponse(data=job)
 
 
