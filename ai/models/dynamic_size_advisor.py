@@ -201,10 +201,10 @@ class AnthropometricEstimator:
             est_shoulder = 0.085 * w + 0.170 * h + 5.0
             est_inseam = 0.440 * h - 2.0
         else:  # unisex
-            est_bust = 0.598 * w + 0.338 * h - 7.5
-            est_waist = 0.702 * w + 0.142 * h - 5.0
-            est_hip = 0.565 * w + 0.300 * h + 7.5
-            est_shoulder = 0.100 * w + 0.178 * h + 4.0
+            est_bust = 0.605 * w + 0.345 * h - 8.0
+            est_waist = 0.720 * w + 0.135 * h - 3.5
+            est_hip = 0.520 * w + 0.310 * h + 8.5
+            est_shoulder = 0.105 * w + 0.180 * h + 3.5
             est_inseam = 0.445 * h - 2.5
 
         # 2. Điều chỉnh theo Dáng người (Body Shape Modifiers)
@@ -242,11 +242,25 @@ class AnthropometricEstimator:
         }
 
         exact = exact_measurements or {}
+        KEY_MAP = {
+            "chest_cm": "bust",
+            "chest": "bust",
+            "bust_cm": "bust",
+            "waist_cm": "waist",
+            "hip_cm": "hip",
+            "shoulder_width_cm": "shoulder",
+            "shoulder_cm": "shoulder",
+            "inseam_cm": "inseam",
+        }
         norm_exact: Dict[str, float] = {}
         for k, v in exact.items():
             if v is not None:
-                norm_k = k.replace("body_", "").lower()
-                norm_exact[norm_k] = float(v)
+                clean_k = k.replace("body_", "").lower()
+                mapped_k = KEY_MAP.get(clean_k, clean_k.replace("_cm", ""))
+                try:
+                    norm_exact[mapped_k] = float(v)
+                except (ValueError, TypeError):
+                    continue
 
         measured_count = 0
         final_measurements: Dict[str, float] = {}
@@ -430,10 +444,10 @@ class DynamicSizeMatcher:
             stretch_discount = (stretch - 1.0) * 14.0
             min_wearable_ease = max(-2.0, base_min_wearable - stretch_discount)
 
-        b_bust = float(body_measurements.get("bust", 92.0))
-        b_waist = float(body_measurements.get("waist", 74.0))
-        b_hip = float(body_measurements.get("hip", 96.0))
-        b_shoulder = float(body_measurements.get("shoulder", 42.0))
+        b_bust = float(body_measurements.get("bust", body_measurements.get("chest", body_measurements.get("chest_cm", 92.0))))
+        b_waist = float(body_measurements.get("waist", body_measurements.get("waist_cm", 74.0)))
+        b_hip = float(body_measurements.get("hip", body_measurements.get("hip_cm", 96.0)))
+        b_shoulder = float(body_measurements.get("shoulder", body_measurements.get("shoulder_width_cm", 42.0)))
 
         size_analysis: List[Dict[str, Any]] = []
         best_size: Optional[str] = None

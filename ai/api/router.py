@@ -399,3 +399,59 @@ async def cross_garment_size(payload: CrossGarmentRequest) -> CrossGarmentRespon
             detail=f"Lỗi ánh xạ kích cỡ chéo: {str(exc)}",
         ) from exc
 
+
+# ==============================================================================
+# 7. DIRECT FIT EVALUATION ENDPOINT
+# ==============================================================================
+@router.post(
+    "/evaluate-fit",
+    response_model=FitEvaluationResponse,
+    summary="Đánh giá chi tiết độ vừa vặn giữa số đo cơ thể và trang phục đang thử",
+)
+async def evaluate_fit(payload: FitEvaluationRequest) -> FitEvaluationResponse:
+    """Đánh giá chi tiết Fit Score và phân loại căng chật / vừa vặn / rộng rãi từng vùng giải phẫu."""
+    try:
+        single_chart = {"current": payload.garment_specs}
+        res = _advisor.matcher.match_size_chart(
+            body_measurements=payload.body_measurements,
+            size_chart=single_chart,
+            fit_preference=payload.fit_preference,
+            garment_category=payload.garment_category,
+            stretch_factor=payload.stretch_factor,
+        )
+        rec = res["recommendation"]
+        all_analysis = rec.get("all_sizes_analysis", [])
+        target_item = all_analysis[0] if all_analysis else {}
+
+        fit_score = target_item.get("fit_score", rec.get("fit_score", 92.0))
+        fit_class = target_item.get("fit_class", rec.get("fit_class", "Good"))
+        raw_regions = target_item.get("region_breakdown", {})
+
+        region_evaluations: Dict[str, str] = {}
+        diagnostics: Dict[str, float] = {}
+
+        for r_name, r_info in raw_regions.items():
+            if isinstance(r_info, dict):
+                region_evaluations[r_name] = r_info.get("status", "Good")
+                if "diff_cm" in r_info:
+                    diagnostics[f"{r_name}_ease_cm"] = r_info["diff_cm"]
+
+        if "bust_ease_cm" not in diagnostics and "chest_ease_cm" in diagnostics:
+            diagnostics["bust_ease_cm"] = diagnostics["chest_ease_cm"]
+
+        return FitEvaluationResponse(
+            status="success",
+            fit_score=round(float(fit_score), 1),
+            fit_class=fit_class,
+            region_evaluations=region_evaluations,
+            diagnostics=diagnostics,
+            reason=rec.get("reason", target_item.get("fit_category", "Vừa vặn")),
+        )
+    except Exception as exc:
+        logger.exception("Lỗi khi đánh giá độ vừa: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Lỗi đánh giá độ vừa: {str(exc)}",
+        ) from exc
+
+

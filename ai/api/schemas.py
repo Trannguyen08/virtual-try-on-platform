@@ -249,3 +249,25 @@ class CrossGarmentResponse(BaseModel):
     confidence: float
     advice: str
 
+
+# ==============================================================================
+# 5. SCHEMAS CHO ĐÁNH GIÁ ĐỘ VỪA TRỰC TIẾP (DIRECT FIT EVALUATION)
+# ==============================================================================
+class FitEvaluationRequest(BaseModel):
+    """Payload gửi lên từ Frontend để đánh giá chi tiết độ vừa của trang phục cụ thể."""
+    body_measurements: Dict[str, float] = Field(..., description="Số đo cơ thể (bust, waist, hip, shoulder)")
+    garment_specs: Dict[str, float] = Field(..., description="Thông số may đo của chiếc áo/quần cụ thể (bust, waist, hip, shoulder, length)")
+    garment_category: str = Field(default="tshirt", description="Loại đồ ('tshirt', 'shirt', 'jacket', 'pants', 'trousers')")
+    stretch_factor: float = Field(default=1.0, ge=0.8, le=2.0, description="Hệ số co giãn vải")
+    fit_preference: str = Field(default="regular", description="Gu mặc mong muốn ('regular', 'slim', 'oversized')")
+
+
+class FitEvaluationResponse(BaseModel):
+    """Kết quả phân tích độ vừa vặn và phân vùng giải phẫu của trang phục đang thử."""
+    status: str = Field(default="success")
+    fit_score: float = Field(..., description="Điểm Fit Score [0.0 - 100.0]")
+    fit_class: str = Field(..., description="'Good', 'Too Tight', hoặc 'Too Loose'")
+    region_evaluations: Dict[str, str] = Field(..., description="Đánh giá chi tiết từng vùng: chest, waist, hip, shoulder, length")
+    diagnostics: Dict[str, float] = Field(default_factory=dict, description="Độ cử động chênh lệch so với cơ thể (cm)")
+    reason: Optional[str] = None
+

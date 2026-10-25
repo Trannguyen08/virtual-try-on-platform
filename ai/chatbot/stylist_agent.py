@@ -21,12 +21,54 @@ from ai.chatbot.prompt_templates import (
     SYSTEM_INSTRUCTION_STYLIST,
     build_stylist_context_prompt,
 )
-from ai.models.dynamic_size_advisor import DynamicSizeAdvisor
+from ai.models.dynamic_size_advisor import (
+    DEFAULT_GARMENT_SIZE_CHART,
+    DynamicSizeAdvisor,
+)
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(PROJECT_ROOT / ".env")
 logger = logging.getLogger(__name__)
+
+PANTS_STANDARD_CHART = {
+    "29": {"waist": 76.0, "hip": 92.0, "inseam": 74.0, "length": 98.0},
+    "30": {"waist": 80.0, "hip": 96.0, "inseam": 75.0, "length": 100.0},
+    "31": {"waist": 84.0, "hip": 100.0, "inseam": 76.0, "length": 101.0},
+    "32": {"waist": 88.0, "hip": 104.0, "inseam": 77.0, "length": 102.0},
+    "34": {"waist": 94.0, "hip": 110.0, "inseam": 78.0, "length": 104.0},
+}
+
+
+def extract_height_weight_from_query(query: str) -> tuple[Optional[float], Optional[float]]:
+    """Trích xuất chiều cao (cm) và cân nặng (kg) từ văn bản tiếng Việt tự nhiên."""
+    h: Optional[float] = None
+    w: Optional[float] = None
+    q = query.lower()
+
+    # 1m70, 1.70m, 1m7
+    m1 = re.search(r"\b1[m\.](\d{1,2})\b", q)
+    if m1:
+        val = m1.group(1)
+        h = 100.0 + (float(val) * 10 if len(val) == 1 else float(val))
+    else:
+        m2 = re.search(r"(\d{2,3})\s*cm\b", q)
+        if m2:
+            h = float(m2.group(1))
+        else:
+            m3 = re.search(r"(?:cao|chiều cao)\s*(\d{2,3})\b", q)
+            if m3:
+                h = float(m3.group(1))
+
+    m_w = re.search(r"(\d{2,3}(?:\.\d+)?)\s*kg\b", q)
+    if m_w:
+        w = float(m_w.group(1))
+    else:
+        m_w2 = re.search(r"(?:nặng|cân nặng)\s*(\d{2,3})\b", q)
+        if m_w2:
+            w = float(m_w2.group(1))
+
+    return h, w
 
 
 class FitStylistChatbot:
@@ -48,63 +90,92 @@ class FitStylistChatbot:
     def _generate_rule_based_advice(
         self,
         user_query: str,
-        user_profile: Dict[str, Any],
+        user_profile: Optional[Dict[str, Any]] = None,
         size_chart: Optional[Dict[str, Dict[str, float]]] = None,
         fit_diagnostics: Optional[Dict[str, Any]] = None,
         garment_category: str = "tshirt",
         fit_preference: str = "regular",
     ) -> str:
-        """Bộ sinh lời khuyên may đo giải tích (Zero-Crash Fallback) khi không dùng LLM API."""
-        adv_res = self.advisor.advise(
-            height_cm=float(user_profile.get("height", 170.0)),
-            weight_kg=float(user_profile.get("weight", 65.0)),
-            gender=user_profile.get("gender", "unisex"),
-            body_shape=user_profile.get("body_shape", "balanced"),
-            body_measurements=user_profile,
-            size_chart=size_chart,
-            fit_preference=fit_preference,
-            garment_category=garment_category,
-        )
+        """Bộ sinh lời khuyên may đo và thời trang phong phú khi không kết nối LLM API bên ngoài."""
+        q_lower = user_query.lower()
 
-        rec = adv_res["recommendation"]
-        rec_size = rec["recommended_size"]
-        specs = rec["garment_specs_cm"]
-        ease = rec["actual_bust_ease_cm"]
-        b_bust = user_profile.get("bust", 92.0)
+        # 1. Câu hỏi về phối đồ (Mix & Match / Styling)
+        if any(w in q_lower for w in ["phối", "kết hợp", "mặc với", "outfit", "mix", "kèm"]):
+            return (
+                "Chào bạn! Dưới đây là các gợi ý phối đồ (Mix & Match) chuẩn phong cách Stylist:\n"
+                "1. **Phong cách Năng động / Trẻ trung:** Phối Áo thun (Cotton Compact/Oversize) cùng Quần Jeans ống suông hoặc Quần Cargo, mang sneaker trắng.\n"
+                "2. **Phong cách Lịch sự / Smart Casual:** Phối Áo Sơ mi Oxford cùng Quần Kaki / Quần Tây Chinos màu be hoặc xám than, đi kèm giày loafer.\n"
+                "3. **Nguyên tắc phối màu tương phản:** Áo sáng màu (Trắng/Pastel) nên đi cùng Quần sẫm màu (Đen/Navy/Chàm) để tôn tỷ lệ chân dài và thon gọn hơn.\n"
+                "Bạn có thể chọn thử trực tiếp từng món đồ trên người mẫu 3D ở phòng thử đồ để nhìn thấy hiệu ứng phối màu thực tế nhé!"
+            )
 
-        cat_name = "áo sơ mi" if garment_category == "shirt" else ("áo khoác" if garment_category == "jacket" else "áo thun")
+        # 2. Câu hỏi về Form dáng / Độ co giãn vải
+        if any(w in q_lower for w in ["form", "dáng", "chất liệu", "co giãn", "vải", "rộng"]):
+            return (
+                "Về form dáng và chất liệu sản phẩm tại nền tảng:\n"
+                "- **Regular Fit (Vừa vặn):** Độ cử động ngực dôi +4 đến +7 cm (quần eo dôi +4 cm), ôm vừa vặn tự nhiên, thoải mái vận động hằng ngày.\n"
+                "- **Slim Fit (Ôm sát):** Độ cử động dôi +1 đến +3 cm, tôn dáng thon gọn cho người có thể trạng cân đối.\n"
+                "- **Oversized (Rộng rãi cá tính):** Độ cử động dôi +8 đến +14 cm, vai trễ phóng khoáng theo phong cách Streetwear.\n"
+                "- **Độ co giãn:** Vải dệt kim (Spandex) có độ co giãn 4 chiều (stretch factor 1.15 - 1.25) đàn hồi cao; vải dệt thoi (Oxford/Denim) giữ form đứng lịch sự."
+            )
 
-        response_parts = []
-        response_parts.append(
-            f"Dạ dựa trên số đo của anh/chị (ngực {b_bust:.1f} cm, chiều cao {user_profile.get('height', 170.0)} cm, "
-            f"cân nặng {user_profile.get('weight', 65.0)} kg), em xin tư vấn kích cỡ tối ưu cho chiếc {cat_name} này:"
-        )
+        # 3. Câu hỏi về kích cỡ (Size Advice)
+        profile = user_profile
+        if not profile:
+            h, w = extract_height_weight_from_query(user_query)
+            h = h or 170.0
+            w = w or 65.0
+            profile = self.advisor.estimator.estimate_measurements(height_cm=h, weight_kg=w)
 
-        response_parts.append(
-            f"- **Kích cỡ khuyên dùng:** **{rec_size}** (Vòng ngực áo {specs.get('bust', 0.0):.1f} cm, "
-            f"dài áo {specs.get('length', 0.0):.1f} cm, vai {specs.get('shoulder', 0.0):.1f} cm)."
-        )
+        h_val = profile.get("height", 170.0)
+        w_val = profile.get("weight", 65.0)
+        b_bust = profile.get("bust", 92.0)
+        b_waist = profile.get("waist", 76.0)
+        b_hip = profile.get("hip", 95.0)
 
-        if garment_category == "shirt":
-            response_parts.append(
-                f"- **Đánh giá form dáng:** Áo sơ mi là chất vải dệt thoi không co giãn. Size {rec_size} "
-                f"cho độ cử động {ease:+.1f} cm là mức lý tưởng để khi cài cúc ngực không bị căng há cúc và cử động giơ tay thoải mái."
+        is_pants_query = any(w in q_lower for w in ["quần", "jean", "jeans", "pants", "short", "kaki", "trousers"]) or garment_category == "pants"
+
+        if is_pants_query:
+            chart = size_chart or PANTS_STANDARD_CHART
+            adv_res = self.advisor.advise(
+                height_cm=float(h_val),
+                weight_kg=float(w_val),
+                body_measurements=profile,
+                size_chart=chart,
+                garment_category="pants",
+                fit_preference=fit_preference,
+            )
+            rec_size = adv_res["recommendation"]["recommended_size"]
+            w_ease = adv_res["recommendation"]["actual_bust_ease_cm"]
+            return (
+                f"Chào bạn! Dựa trên thể trạng của bạn (chiều cao {h_val} cm, cân nặng {w_val} kg, vòng eo ước tính ~{b_waist:.1f} cm, vòng mông ~{b_hip:.1f} cm):\n"
+                f"- **Kích cỡ Quần khuyến nghị:** **Size {rec_size}** (vòng eo quần {adv_res['recommendation']['garment_specs_cm'].get('waist', 80.0):.1f} cm).\n"
+                f"- **Đánh giá form dáng:** Độ cử động eo {w_ease:+.1f} cm đạt chuẩn vừa vặn thoải mái, dễ chịu khi ngồi và di chuyển.\n"
+                f"- **Mẹo chọn size:** Nếu bạn thích mặc ôm gọn ống đứng thì Size {rec_size} là tối ưu, nếu bụng có xu hướng tăng nhẹ sau ăn thì có thể chọn lớn hơn 1 size nhé!"
             )
         else:
-            response_parts.append(
-                f"- **Đánh giá form dáng:** Áo có độ cử động {ease:+.1f} cm, ôm vừa vặn tự nhiên chuẩn {adv_res['target_garment_dimension_range']['style_name_vi']}."
+            # Tư vấn áo (thun / sơ mi / khoác)
+            chart = size_chart or DEFAULT_GARMENT_SIZE_CHART
+            adv_res = self.advisor.advise(
+                height_cm=float(h_val),
+                weight_kg=float(w_val),
+                body_measurements=profile,
+                size_chart=chart,
+                garment_category=garment_category,
+                fit_preference=fit_preference,
             )
+            rec = adv_res["recommendation"]
+            rec_size = rec["recommended_size"]
+            specs = rec["garment_specs_cm"]
+            ease = rec["actual_bust_ease_cm"]
+            cat_name = "áo sơ mi" if garment_category == "shirt" else ("áo khoác" if garment_category == "jacket" else "áo thun")
 
-        # Kiểm tra nếu khách hỏi về giấu bụng hoặc mặc rộng
-        q_lower = user_query.lower()
-        if any(w in q_lower for w in ["bụng", "rộng", "thụng", "oversize", "thoải mái"]):
-            response_parts.append(
-                "- **Lời khuyên gu mặc:** Nếu anh/chị thích mặc form rộng thoải mái hoặc muốn giấu bụng tốt hơn, "
-                "anh/chị hoàn toàn có thể tăng lên 1 size so với kích cỡ đề xuất trên mà vai áo vẫn không bị xệ quá nhiều ạ!"
+            return (
+                f"Chào bạn! Dựa trên thể trạng của bạn (chiều cao {h_val} cm, cân nặng {w_val} kg, vòng ngực ~{b_bust:.1f} cm, vòng eo ~{b_waist:.1f} cm):\n"
+                f"- **Kích cỡ Áo khuyến nghị:** **Size {rec_size}** (Vòng ngực áo {specs.get('bust', 98.0):.1f} cm, dài áo {specs.get('length', 70.0):.1f} cm).\n"
+                f"- **Đánh giá form dáng:** Áo mang lại độ cử động {ease:+.1f} cm so với cơ thể, ôm vừa vặn tôn dáng chuẩn Regular Fit.\n"
+                f"- **Gợi ý gu mặc:** Nếu bạn thích mặc phong cách rộng rãi (Oversized) hoặc giấu bụng, bạn có thể chọn tăng lên 1 size nhé!"
             )
-
-        response_parts.append("Anh/chị có muốn em kiểm tra thêm vùng nào trên mô hình 3D không ạ?")
-        return "\n".join(response_parts)
 
     def _call_gemini_rest_api(self, prompt: str) -> str:
         """Gọi Google Gemini REST API thông qua thư viện chuẩn urllib (Không phụ thuộc pip bên ngoài)."""
@@ -181,6 +252,14 @@ class FitStylistChatbot:
         if not user_query.strip():
             return {"reply": "Vui lòng nhập câu hỏi.", "is_refusal": False, "source": "validation"}
 
+        logger.info("Fashion Stylist AI processing query: '%s' (h=%s, w=%s, cat=%s)", user_query, height_cm, weight_kg, garment_category)
+
+        # Trích xuất chiều cao/cân nặng từ câu hỏi nếu chưa truyền vào
+        if height_cm is None or weight_kg is None:
+            ext_h, ext_w = extract_height_weight_from_query(user_query)
+            height_cm = height_cm or ext_h
+            weight_kg = weight_kg or ext_w
+
         # Only construct body measurements when the caller supplied them.
         if body_measurements:
             height_cm = height_cm or body_measurements.get("height")
@@ -217,25 +296,23 @@ class FitStylistChatbot:
                 raise RuntimeError("Gemini API key is unavailable")
         except Exception as exc:
             if self.api_key:
-                logger.warning("Gemini chat request failed (%s)", getattr(exc, "code", type(exc).__name__))
-            # Keep an analytical size fallback only when sufficient real context exists.
-            is_size_question = bool(re.search(r"\b(size|áo|quần|váy|đầm|form|fit|vải|mặc)\b", user_query.lower()))
-            if profile is not None and size_chart and is_size_question and garment_category in {"tshirt", "shirt", "jacket"}:
-                try:
-                    reply = self._generate_rule_based_advice(
-                        user_query=user_query,
-                        user_profile=profile,
-                        size_chart=size_chart,
-                        fit_diagnostics=fit_diagnostics,
-                        garment_category=garment_category,
-                        fit_preference=fit_preference,
-                    )
-                    source = "rule_based_fallback"
-                except Exception:
-                    reply = "Trợ lý AI đang tạm thời không kết nối được. Vui lòng thử lại sau."
-                    source = "ai_unavailable"
+                logger.warning("Gemini chat request failed (%s), switching to Rule-Based Stylist", getattr(exc, "code", type(exc).__name__))
             else:
-                reply = "Trợ lý AI đang tạm thời không kết nối được. Vui lòng thử lại sau."
+                logger.info("GEMINI_API_KEY chưa cấu hình. Kích hoạt bộ máy Rule-Based Fashion AI Stylist cục bộ.")
+
+            try:
+                reply = self._generate_rule_based_advice(
+                    user_query=user_query,
+                    user_profile=profile,
+                    size_chart=size_chart,
+                    fit_diagnostics=fit_diagnostics,
+                    garment_category=garment_category,
+                    fit_preference=fit_preference,
+                )
+                source = "rule_based_fallback"
+            except Exception as inner_exc:
+                logger.exception("Rule-based stylist advice failed: %s", inner_exc)
+                reply = "Chào bạn! Hiện tại hệ thống đang đồng bộ dữ liệu. Bạn hãy cho mình biết chiều cao và cân nặng để mình tư vấn size chính xác nhé!"
                 source = "ai_unavailable"
         finally:
             self.governor.release()
