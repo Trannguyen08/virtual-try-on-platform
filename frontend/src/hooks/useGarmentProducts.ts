@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { API_BASE_URL } from '../api/config';
 import { bodyBuilderApi } from '../api/bodyBuilderApi';
 import { Product } from '../data/mockProducts';
 
@@ -13,31 +14,73 @@ export function useGarmentProducts() {
 
   useEffect(() => {
     let cancelled = false;
-    bodyBuilderApi.garments().then((entries) => {
-      if (cancelled) return;
-      const ready: Product[] = entries.filter((item) => item.available && (!item.assets || item.assets.length === 1))
-        .sort((a, b) => Number(b.collection === 'makehuman-20') - Number(a.collection === 'makehuman-20'))
-        .map((item): Product => ({
-          id: item.id, name: item.name, category: item.category,
-          categoryLabel: labels[item.category], tagline: item.mode === 'reference_alignment'
-            ? 'Căn theo chiều cao • giữ tư thế gốc' : item.thumbnail_url ? 'MakeHuman Community • ảnh asset gốc' : 'Refit theo body • ảnh biểu tượng',
-          price: 0, material: 'Chất liệu gốc của asset',
-          imageUrl: item.thumbnail_url || (item.category === 'pants' ? '/images/mpfb-pants.svg' : '/images/mpfb-tshirt.svg'),
-          gender: item.gender || 'unisex', sizes: item.sizes,
-          colors: [{ name: 'Chất liệu gốc', hex: '#ffffff' }],
-          fittingMode: item.mode, isNew: true,
-          author: item.author, license: item.license, sourceUrl: item.source?.startsWith('https://') ? item.source : undefined,
-          collection: item.collection,
-        }));
-      setProducts(ready);
-      setCatalogLoaded(true);
-      const missing = entries.filter((item) => !item.available).length;
-      setRefitStatus(missing > 0
-        ? `Có ${ready.length} mẫu sẵn sàng; ${missing} mẫu chưa đủ dữ liệu.`
-        : `Có ${ready.length} mẫu sẵn sàng. Độ vừa theo size chưa được đánh giá.`);
-    }).catch(() => {
-      if (!cancelled) setRefitStatus('Không tải được danh sách trang phục. Vui lòng thử lại sau.');
-    });
+
+    async function loadCatalog() {
+      try {
+        // 1. Ưu tiên nạp danh mục sản phẩm thương mại thực tế từ PostgreSQL
+        const res = await fetch(`${API_BASE_URL}/api/v1/products`);
+        if (res.ok) {
+          const json = await res.json();
+          if (json.data && Array.isArray(json.data) && json.data.length > 0) {
+            if (cancelled) return;
+            const mapped: Product[] = json.data.map((item: any): Product => ({
+              id: item.id,
+              name: item.name,
+              brand: item.brand,
+              category: item.category,
+              categoryLabel: labels[item.category as Product['category']] || 'Trang phục',
+              tagline: `${item.brand} • ${item.material}`,
+              price: item.price || 0,
+              originalPrice: item.original_price,
+              material: item.material || 'Cotton',
+              stretchFactor: item.stretch_factor || 1.0,
+              sizeChart: item.size_chart,
+              imageUrl: item.image_url || '/images/mpfb-tshirt.svg',
+              gender: item.gender || 'unisex',
+              sizes: item.available_sizes || ['S', 'M', 'L'],
+              colors: item.colors?.length ? item.colors : [{ name: 'Mặc định', hex: '#ffffff' }],
+              fittingMode: item.fitting_mode || 'body_refit',
+              asset3dId: item.asset_3d_id,
+              garmentId: item.asset_3d_id || item.id,
+              isNew: true,
+              collection: item.brand,
+            }));
+            setProducts(mapped);
+            setCatalogLoaded(true);
+            setRefitStatus(`Đã nạp ${mapped.length} sản phẩm thương mại từ Database kèm bảng Size Chart.`);
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('Không thể nạp từ /api/v1/products, chuyển sang fallback MakeHuman:', err);
+      }
+
+      // 2. Fallback sang danh mục MakeHuman MPFB nếu chưa có DB
+      bodyBuilderApi.garments().then((entries) => {
+        if (cancelled) return;
+        const ready: Product[] = entries.filter((item) => item.available && (!item.assets || item.assets.length === 1))
+          .sort((a, b) => Number(b.collection === 'makehuman-20') - Number(a.collection === 'makehuman-20'))
+          .map((item): Product => ({
+            id: item.id, name: item.name, category: item.category,
+            categoryLabel: labels[item.category], tagline: item.mode === 'reference_alignment'
+              ? 'Căn theo chiều cao • giữ tư thế gốc' : item.thumbnail_url ? 'MakeHuman Community • ảnh asset gốc' : 'Refit theo body • ảnh biểu tượng',
+            price: 0, material: 'Chất liệu gốc của asset',
+            imageUrl: item.thumbnail_url || (item.category === 'pants' ? '/images/mpfb-pants.svg' : '/images/mpfb-tshirt.svg'),
+            gender: item.gender || 'unisex', sizes: item.sizes,
+            colors: [{ name: 'Chất liệu gốc', hex: '#ffffff' }],
+            fittingMode: item.mode, isNew: true,
+            author: item.author, license: item.license, sourceUrl: item.source?.startsWith('https://') ? item.source : undefined,
+            collection: item.collection,
+          }));
+        setProducts(ready);
+        setCatalogLoaded(true);
+        setRefitStatus(`Có ${ready.length} mẫu sẵn sàng từ kho trang phục.`);
+      }).catch(() => {
+        if (!cancelled) setRefitStatus('Không tải được danh sách trang phục. Vui lòng thử lại sau.');
+      });
+    }
+
+    loadCatalog();
     return () => { cancelled = true; };
   }, []);
 

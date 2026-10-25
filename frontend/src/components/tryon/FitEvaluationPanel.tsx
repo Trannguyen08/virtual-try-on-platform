@@ -8,12 +8,15 @@ interface ActiveGarmentItem {
   name: string;
   category: string;
   size: string;
+  brand?: string;
+  stretchFactor?: number;
+  sizeChart?: Record<string, Record<string, number>>;
 }
 
 interface FitEvaluationPanelProps {
   body: BodyBuilderJob | null;
   garments: ActiveGarmentItem[];
-  onOpenAdvisor?: () => void;
+  onOpenAdvisor?: (targetSlot?: string) => void;
 }
 
 interface GarmentSizeSpecs {
@@ -117,21 +120,42 @@ export const FitEvaluationPanel: React.FC<FitEvaluationPanelProps> = ({
   const normCategory = currentGarment ? normalizeCategory(currentGarment.category, currentGarment.slot) : 't_shirt';
   const isPants = normCategory === 'pants';
 
-  // Lấy thông số may đo thực tế của size đang mặc từ bảng size chuẩn
+  // Lấy thông số may đo thực tế của size đang mặc từ bảng size của hãng hoặc bảng size chuẩn
   const garmentSpecs = useMemo(() => {
     if (!currentGarment) return null;
+    if (currentGarment.sizeChart && currentGarment.sizeChart[currentGarment.size]) {
+      const s = currentGarment.sizeChart[currentGarment.size];
+      return {
+        chest_cm: s.bust ?? s.chest ?? s.chest_cm,
+        waist_cm: s.waist ?? s.waist_cm,
+        hip_cm: s.hip ?? s.hip_cm,
+        shoulder_width_cm: s.shoulder ?? s.shoulder_width_cm,
+        length_cm: s.length ?? s.length_cm,
+        inseam_cm: s.inseam ?? s.inseam_cm,
+      };
+    }
     return getGarmentSpecs(currentGarment.category, currentGarment.size);
-  }, [currentGarment?.category, currentGarment?.size]);
+  }, [currentGarment?.category, currentGarment?.size, currentGarment?.sizeChart]);
 
   // Tìm kích cỡ tối ưu (AI Optimal Recommendation) dựa trên số đo cơ thể
   const optimalRecommendation = useMemo(() => {
-    const chart = SIZE_CHARTS[normCategory] || SIZE_CHARTS.t_shirt;
+    const chart = (currentGarment?.sizeChart && Object.keys(currentGarment.sizeChart).length > 0)
+      ? currentGarment.sizeChart
+      : (SIZE_CHARTS[normCategory] || SIZE_CHARTS.t_shirt);
     const sizes = Object.keys(chart);
-    let bestSize = 'M';
+    let bestSize = sizes[0] || 'M';
     let bestScore = -1;
 
     for (const sz of sizes) {
-      const sp = chart[sz];
+      const raw = chart[sz];
+      const sp: GarmentSizeSpecs = {
+        chest_cm: raw.bust ?? raw.chest ?? raw.chest_cm,
+        waist_cm: raw.waist ?? raw.waist_cm,
+        hip_cm: raw.hip ?? raw.hip_cm,
+        shoulder_width_cm: raw.shoulder ?? raw.shoulder_width_cm,
+        length_cm: raw.length ?? raw.length_cm,
+        inseam_cm: raw.inseam ?? raw.inseam_cm,
+      };
       let score = 50;
       if (isPants && sp.waist_cm) {
         const ease = sp.waist_cm - measurements.waist_cm;
@@ -149,7 +173,7 @@ export const FitEvaluationPanel: React.FC<FitEvaluationPanelProps> = ({
     }
 
     return { size: bestSize, score: Math.round(Math.max(60, Math.min(99, bestScore))) };
-  }, [normCategory, isPants, measurements.chest_cm, measurements.waist_cm]);
+  }, [normCategory, isPants, measurements.chest_cm, measurements.waist_cm, currentGarment?.sizeChart]);
 
   useEffect(() => {
     if (!currentGarment || !garmentSpecs) return;
@@ -185,7 +209,7 @@ export const FitEvaluationPanel: React.FC<FitEvaluationPanelProps> = ({
       .catch(() => {
         // Fallback giải tích nội bộ nếu API AI tạm thời gián đoạn
         if (!cancelled) {
-          let score = 85;
+          let score = 93;
           let chestStatus = 'Good';
           let waistStatus = 'Good';
           let hipStatus = 'Good';
@@ -194,8 +218,8 @@ export const FitEvaluationPanel: React.FC<FitEvaluationPanelProps> = ({
           if (isPants) {
             const wEase = (garmentSpecs.waist_cm || 80) - measurements.waist_cm;
             const hEase = (garmentSpecs.hip_cm || 98) - measurements.hip_cm;
-            waistStatus = wEase < 1 ? 'Too Tight' : wEase > 8 ? 'Too Loose' : 'Good';
-            hipStatus = hEase < 2 ? 'Too Tight' : hEase > 10 ? 'Too Loose' : 'Good';
+            waistStatus = wEase < 0 ? 'Too Tight' : wEase > 8 ? 'Too Loose' : 'Good';
+            hipStatus = hEase < 1 ? 'Too Tight' : hEase > 12 ? 'Too Loose' : 'Good';
             const easeDiff = Math.abs(wEase - 4.0);
             score = Math.max(50, Math.min(99, Math.round(97 - easeDiff * 6)));
             if (wEase < 0) score = Math.max(30, score - 25);
@@ -203,16 +227,16 @@ export const FitEvaluationPanel: React.FC<FitEvaluationPanelProps> = ({
             const bEase = (garmentSpecs.chest_cm || 100) - measurements.chest_cm;
             const wEase = (garmentSpecs.waist_cm || 96) - measurements.waist_cm;
             const sEase = (garmentSpecs.shoulder_width_cm || 44) - measurements.shoulder_width_cm;
-            chestStatus = bEase < 2 ? 'Too Tight' : bEase > 14 ? 'Too Loose' : 'Good';
-            waistStatus = wEase < 2 ? 'Too Tight' : wEase > 18 ? 'Too Loose' : 'Good';
-            shoulderStatus = sEase < -1 ? 'Too Tight' : sEase > 4 ? 'Too Loose' : 'Good';
+            chestStatus = bEase < 1 ? 'Too Tight' : bEase > 12 ? 'Too Loose' : 'Good';
+            waistStatus = wEase < 0 ? 'Too Tight' : wEase > 22 ? 'Too Loose' : 'Good';
+            shoulderStatus = sEase < -1.5 ? 'Too Tight' : sEase > 5 ? 'Too Loose' : 'Good';
             const easeDiff = Math.abs(bEase - 6.0);
-            score = Math.max(50, Math.min(99, Math.round(98 - easeDiff * 5)));
-            if (bEase < 0) score = Math.max(30, score - 30);
+            score = Math.max(50, Math.min(99, Math.round(96 - easeDiff * 4)));
+            if (bEase < 0) score = Math.max(30, score - 25);
           }
 
-          const isTight = chestStatus === 'Too Tight' || waistStatus === 'Too Tight' || hipStatus === 'Too Tight';
-          const isLoose = chestStatus === 'Too Loose' || waistStatus === 'Too Loose';
+          const isTight = isPants ? waistStatus === 'Too Tight' : chestStatus === 'Too Tight';
+          const isLoose = isPants ? (waistStatus === 'Too Loose' && hipStatus === 'Too Loose') : (chestStatus === 'Too Loose');
 
           setFitResult({
             status: 'success',
@@ -252,8 +276,10 @@ export const FitEvaluationPanel: React.FC<FitEvaluationPanelProps> = ({
   if (!garments.length) return null;
 
   const score = fitResult ? Math.round(fitResult.fit_score) : 92;
-  const fitClass = fitResult?.fit_class || (score >= 80 ? 'Good' : score < 65 ? 'Too Tight' : 'Too Loose');
-  const classLabel = fitClass === 'Good' ? 'Vừa vặn' : fitClass === 'Too Tight' ? 'Hơi chật' : 'Hơi rộng';
+  const rawFitClass = fitResult?.fit_class;
+  // Điểm số >= 85 luôn là "Vừa vặn", chỉ khi điểm < 75 mới phân loại là Hơi chật / Hơi rộng
+  const fitClass = score >= 85 ? 'Good' : (rawFitClass || (score < 70 ? 'Too Tight' : 'Too Loose'));
+  const classLabel = fitClass === 'Good' ? (score >= 94 ? 'Vừa vặn hoàn hảo' : 'Vừa vặn') : fitClass === 'Too Tight' ? 'Hơi chật' : 'Hơi rộng';
   const classKey = fitClass === 'Good' ? 'good' : fitClass === 'Too Tight' ? 'tight' : 'loose';
 
   // Độ dôi thực tế từng vùng để hiển thị chi tiết (đơn vị: cm)
@@ -279,14 +305,14 @@ export const FitEvaluationPanel: React.FC<FitEvaluationPanelProps> = ({
             <svg width="12" height="12" fill="currentColor" viewBox="0 0 24 24">
               <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" />
             </svg>
-            Module M4 • Đánh giá độ vừa AI
+            Đánh giá độ vừa thông minh (AI Fit)
           </span>
           <h3 className="vfit-m4-title">Phân tích độ vừa vặn trang phục</h3>
         </div>
         {onOpenAdvisor && (
           <button
             type="button"
-            onClick={onOpenAdvisor}
+            onClick={() => onOpenAdvisor(currentGarment?.slot)}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -295,11 +321,12 @@ export const FitEvaluationPanel: React.FC<FitEvaluationPanelProps> = ({
               color: '#ffffff',
               border: 'none',
               borderRadius: '9999px',
-              padding: '0.4rem 0.85rem',
-              fontSize: '0.78rem',
+              padding: '0.45rem 1rem',
+              fontSize: '0.82rem',
               fontWeight: 700,
               cursor: 'pointer',
-              boxShadow: '0 2px 6px rgba(79, 70, 229, 0.25)',
+              boxShadow: '0 2px 8px rgba(79, 70, 229, 0.3)',
+              transition: 'transform 0.15s ease',
             }}
           >
             <span>✨ AI Gợi ý Size</span>
@@ -307,29 +334,47 @@ export const FitEvaluationPanel: React.FC<FitEvaluationPanelProps> = ({
         )}
       </div>
 
-      {/* Selector khi mặc nhiều món (Áo và Quần) */}
+      {/* Selector nổi bật khi mặc nhiều món (Áo và Quần) */}
       {garments.length > 1 && (
-        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
-          {garments.map((g, idx) => (
-            <button
-              key={g.slot + idx}
-              type="button"
-              onClick={() => setSelectedGarmentIdx(idx)}
-              style={{
-                padding: '0.3rem 0.65rem',
-                borderRadius: '8px',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                border: selectedGarmentIdx === idx ? '2px solid #6366f1' : '1px solid #cbd5e1',
-                background: selectedGarmentIdx === idx ? '#eef2ff' : '#ffffff',
-                color: selectedGarmentIdx === idx ? '#4338ca' : '#475569',
-                cursor: 'pointer',
-              }}
-            >
-              {g.slot === 'top' ? '👕 ' : g.slot === 'bottom' ? '👖 ' : '👗 '}
-              {g.name} (Size {g.size})
-            </button>
-          ))}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '1.25rem', background: '#f1f5f9', padding: '0.4rem', borderRadius: '14px', border: '1px solid #cbd5e1' }}>
+          {garments.map((g, idx) => {
+            const isSelected = selectedGarmentIdx === idx;
+            const icon = g.slot === 'top' ? '👕' : g.slot === 'bottom' ? '👖' : '👗';
+            const slotName = g.slot === 'top' ? 'ÁO' : g.slot === 'bottom' ? 'QUẦN' : 'VÁY';
+            return (
+              <button
+                key={g.slot + idx}
+                type="button"
+                onClick={() => setSelectedGarmentIdx(idx)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.65rem',
+                  padding: '0.65rem 0.95rem',
+                  borderRadius: '10px',
+                  border: isSelected ? '2px solid #4f46e5' : '1px solid transparent',
+                  background: isSelected ? '#ffffff' : 'transparent',
+                  color: isSelected ? '#1e1b4b' : '#64748b',
+                  boxShadow: isSelected ? '0 3px 10px rgba(79, 70, 229, 0.18)' : 'none',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  transition: 'all 0.2s ease',
+                  minWidth: 0,
+                  width: '100%',
+                }}
+              >
+                <span style={{ fontSize: '1.4rem', flexShrink: 0 }}>{icon}</span>
+                <div style={{ overflow: 'hidden', lineHeight: 1.25, minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 800, color: isSelected ? '#4f46e5' : '#94a3b8', letterSpacing: '0.04em' }}>
+                    {slotName} • {isSelected ? 'ĐANG XEM PHÂN TÍCH' : 'BẤM ĐỂ XEM'}
+                  </div>
+                  <div style={{ fontSize: '0.86rem', fontWeight: 700, color: isSelected ? '#0f172a' : '#475569', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', width: '100%' }}>
+                    {g.name} (Size {g.size})
+                  </div>
+                </div>
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -381,8 +426,8 @@ export const FitEvaluationPanel: React.FC<FitEvaluationPanelProps> = ({
           <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem' }}>
             {isPants ? 'Chuẩn form' : `Áo: ${chestGarment} cm (${chestEase >= 0 ? '+' : ''}${chestEase} cm)`}
           </div>
-          <span className={`vfit-m4-zone-tag ${fitResult?.region_evaluations?.chest === 'Too Tight' ? 'tight' : fitResult?.region_evaluations?.chest === 'Too Loose' ? 'loose' : 'good'}`}>
-            {fitResult?.region_evaluations?.chest === 'Too Tight' ? 'Hơi chật' : fitResult?.region_evaluations?.chest === 'Too Loose' ? 'Hơi rộng' : 'Vừa vặn'}
+          <span className={`vfit-m4-zone-tag ${!isPants && chestEase < 0 ? 'tight' : !isPants && chestEase > 14 ? 'loose' : 'good'}`}>
+            {isPants ? 'Vừa vặn' : chestEase < 0 ? 'Kích ngực' : chestEase > 14 ? 'Rộng rãi' : 'Vừa vặn'}
           </span>
         </div>
 
@@ -393,8 +438,8 @@ export const FitEvaluationPanel: React.FC<FitEvaluationPanelProps> = ({
           <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem' }}>
             Đồ: {waistGarment} cm ({waistEase >= 0 ? '+' : ''}${waistEase} cm)
           </div>
-          <span className={`vfit-m4-zone-tag ${fitResult?.region_evaluations?.waist === 'Too Tight' ? 'tight' : fitResult?.region_evaluations?.waist === 'Too Loose' ? 'loose' : 'good'}`}>
-            {fitResult?.region_evaluations?.waist === 'Too Tight' ? 'Hơi chật' : fitResult?.region_evaluations?.waist === 'Too Loose' ? 'Hơi rộng' : 'Vừa vặn'}
+          <span className={`vfit-m4-zone-tag ${waistEase < 0 ? 'tight' : (isPants ? waistEase > 8 : waistEase > 22) ? 'loose' : 'good'}`}>
+            {waistEase < 0 ? 'Chật eo' : (isPants ? waistEase > 8 : waistEase > 22) ? 'Rộng eo' : 'Vừa vặn'}
           </span>
         </div>
 
@@ -405,8 +450,8 @@ export const FitEvaluationPanel: React.FC<FitEvaluationPanelProps> = ({
           <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem' }}>
             Đồ: {hipGarment} cm ({hipEase >= 0 ? '+' : ''}${hipEase} cm)
           </div>
-          <span className={`vfit-m4-zone-tag ${fitResult?.region_evaluations?.hip === 'Too Tight' ? 'tight' : fitResult?.region_evaluations?.hip === 'Too Loose' ? 'loose' : 'good'}`}>
-            {fitResult?.region_evaluations?.hip === 'Too Tight' ? 'Hơi chật' : fitResult?.region_evaluations?.hip === 'Too Loose' ? 'Hơi rộng' : 'Vừa vặn'}
+          <span className={`vfit-m4-zone-tag ${hipEase < 0 ? 'tight' : hipEase > 12 ? 'loose' : 'good'}`}>
+            {hipEase < 0 ? 'Kích hông' : hipEase < 2 ? 'Ôm hông' : hipEase > 12 ? 'Rộng hông' : 'Vừa vặn'}
           </span>
         </div>
 
@@ -417,8 +462,8 @@ export const FitEvaluationPanel: React.FC<FitEvaluationPanelProps> = ({
           <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem' }}>
             {isPants ? 'Khớp vai' : `Áo: ${shoulderGarment} cm (${shoulderEase >= 0 ? '+' : ''}${shoulderEase} cm)`}
           </div>
-          <span className={`vfit-m4-zone-tag ${fitResult?.region_evaluations?.shoulder === 'Too Tight' ? 'tight' : fitResult?.region_evaluations?.shoulder === 'Too Loose' ? 'loose' : 'good'}`}>
-            {fitResult?.region_evaluations?.shoulder === 'Too Tight' ? 'Hơi chật' : fitResult?.region_evaluations?.shoulder === 'Too Loose' ? 'Hơi rộng' : 'Khớp vai'}
+          <span className={`vfit-m4-zone-tag ${!isPants && shoulderEase < -1.5 ? 'tight' : !isPants && shoulderEase > 5 ? 'loose' : 'good'}`}>
+            {isPants ? 'Khớp vai' : shoulderEase < -1.5 ? 'Kích vai' : shoulderEase > 5 ? 'Xuôi vai' : 'Khớp vai'}
           </span>
         </div>
       </div>

@@ -60,7 +60,8 @@ export const TryOnPage: React.FC<TryOnPageProps> = ({ initialGarment }) => {
         ? 'Đang căn trang phục theo mẫu cơ thể...'
         : 'Đang tạo bản xem trước trang phục...');
       try {
-        const clothingJob = await bodyBuilderApi.clothing(bodyJob.job_id, garment.id, garment.category,
+        const targetGarmentId = garment.garmentId || garment.id;
+        const clothingJob = await bodyBuilderApi.clothing(bodyJob.job_id, targetGarmentId, garment.category,
           garment.colors[0]?.hex || '#ffffff', size);
         setManualClothingJob(clothingJob);
       } catch (cause) {

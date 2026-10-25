@@ -43,6 +43,36 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 {product.fittingMode === 'body_refit' ? 'Trang phục được căn theo dáng mẫu cơ thể của bạn.' : 'Trang phục được căn theo chiều cao, giữ tư thế gốc.'}
                 {' '}Bạn có thể phối cùng một món khác trong phòng thử đồ. Chưa mô phỏng tương tác vải hoặc kiểm chứng độ vừa theo size.
               </p>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '1rem', marginBottom: '0.5rem' }}>
+                <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--vfit-on-surface)' }}>
+                  Kích cỡ: <strong>{selectedSize}</strong>
+                  {aiRecommendedSize === selectedSize && (
+                    <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', color: '#10b981', fontWeight: 700 }}>
+                      ✓ AI khuyên dùng
+                    </span>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    background: 'linear-gradient(135deg, #4f46e5, #7c3aed)',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '8px',
+                    padding: '0.4rem 0.85rem',
+                    fontSize: '0.8rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    boxShadow: '0 2px 6px rgba(79, 70, 229, 0.25)',
+                  }}
+                  onClick={() => setIsAiSizeModalOpen(true)}
+                >
+                  <span>✨ AI Gợi Ý Size</span>
+                </button>
+              </div>
               <div className="vfit-size-pills">
                 {product.sizes.map((size) => <button key={size} type="button" className={`vfit-size-pill-btn ${selectedSize === size ? 'active' : ''}`} aria-pressed={selectedSize === size} onClick={() => setSelectedSize(size)}>{size}</button>)}
               </div>
@@ -57,6 +87,25 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           </div>
         </div>
       </div>
+
+      {/* AI Size Advisor Modal cho sản phẩm fittingMode */}
+      <AiSizeAdvisorModal
+        isOpen={isAiSizeModalOpen}
+        onClose={() => setIsAiSizeModalOpen(false)}
+        product={product}
+        currentSize={selectedSize}
+        onSelectSize={(size) => {
+          setSelectedSize(size);
+          setAiRecommendedSize(size);
+        }}
+        onApplyTryOn={(size) => {
+          setSelectedSize(size);
+          setAiRecommendedSize(size);
+          setIsAiSizeModalOpen(false);
+          onClose();
+          onSelectProductForTryOn(product, size);
+        }}
+      />
     </div>
   );
 

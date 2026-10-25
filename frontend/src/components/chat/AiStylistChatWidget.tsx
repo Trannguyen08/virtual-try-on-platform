@@ -22,6 +22,47 @@ const QUICK_CHIPS = [
   'Form dáng áo này ôm hay rộng rãi?',
 ];
 
+function renderFormattedMessage(text: string): React.ReactNode {
+  const lines = text.split('\n');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', lineHeight: 1.6 }}>
+      {lines.map((line, lIdx) => {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          return <div key={lIdx} style={{ height: '0.35rem' }} />;
+        }
+
+        const isBullet = trimmed.startsWith('- ') || trimmed.startsWith('* ');
+        const content = isBullet ? trimmed.slice(2) : trimmed;
+
+        // Parse **bold text**
+        const parts = content.split(/(\*\*.*?\*\*)/g);
+        const formattedLine = parts.map((part, pIdx) => {
+          if (part.startsWith('**') && part.endsWith('**')) {
+            return (
+              <strong key={pIdx} style={{ color: '#1e1b4b', fontWeight: 700 }}>
+                {part.slice(2, -2)}
+              </strong>
+            );
+          }
+          return part;
+        });
+
+        if (isBullet) {
+          return (
+            <div key={lIdx} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.45rem', paddingLeft: '0.2rem' }}>
+              <span style={{ color: '#6366f1', fontWeight: 800, fontSize: '0.9rem' }}>•</span>
+              <div style={{ flex: 1 }}>{formattedLine}</div>
+            </div>
+          );
+        }
+
+        return <div key={lIdx}>{formattedLine}</div>;
+      })}
+    </div>
+  );
+}
+
 export const AiStylistChatWidget: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([DEFAULT_WELCOME]);
@@ -128,7 +169,9 @@ export const AiStylistChatWidget: React.FC = () => {
                 key={msg.id}
                 className={`vfit-chat-bubble ${msg.sender === 'user' ? 'user' : 'bot'}`}
               >
-                <div className="vfit-chat-message-text">{msg.text}</div>
+                <div className="vfit-chat-message-text">
+                  {msg.sender === 'bot' ? renderFormattedMessage(msg.text) : msg.text}
+                </div>
                 <div
                   style={{
                     fontSize: '0.75rem',

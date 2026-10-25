@@ -506,18 +506,47 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                       </div>
                     </div>
 
-                    {/* Try On Button */}
-                    <button
-                      type="button"
-                      className="vfit-btn-primary"
-                      style={{ height: '2.5rem', fontSize: '0.85rem', marginTop: '0.85rem', borderRadius: 'var(--vfit-radius-md)' }}
-                      onClick={() => onSelectProductForTryOn(product)}
-                    >
-                      <svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                        <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
-                      </svg>
-                      <span>THỬ 3D NGAY</span>
-                    </button>
+                    {/* Action Buttons: Try On + AI Size Advisor */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '0.45rem', marginTop: '0.85rem' }}>
+                      <button
+                        type="button"
+                        className="vfit-btn-primary"
+                        style={{ height: '2.5rem', fontSize: '0.85rem', borderRadius: 'var(--vfit-radius-md)' }}
+                        onClick={() => onSelectProductForTryOn(product)}
+                      >
+                        <svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                          <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+                        </svg>
+                        <span>THỬ 3D NGAY</span>
+                      </button>
+                      <button
+                        type="button"
+                        title="AI Gợi ý Size nhanh"
+                        style={{
+                          height: '2.5rem',
+                          padding: '0 0.75rem',
+                          background: 'linear-gradient(135deg, #4f46e5, #7c3aed)',
+                          color: '#ffffff',
+                          border: 'none',
+                          borderRadius: 'var(--vfit-radius-md)',
+                          fontSize: '0.8rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.25rem',
+                          boxShadow: '0 2px 6px rgba(79, 70, 229, 0.25)',
+                        }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (onViewProductDetail) {
+                            onViewProductDetail(product);
+                          }
+                        }}
+                      >
+                        <span>✨ AI Size</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}

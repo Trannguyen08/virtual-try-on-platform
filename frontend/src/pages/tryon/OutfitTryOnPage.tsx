@@ -78,6 +78,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [isAiAdvisorOpen, setIsAiAdvisorOpen] = useState(false);
+  const [advisorTargetSlot, setAdvisorTargetSlot] = useState<Slot | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const lock = useRef(false);
   const mounted = useRef(true);
@@ -179,7 +180,8 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
         setStatus(`Đang chuẩn bị ${label}…`);
         let applied: Applied;
         if (choice.product?.fittingMode) {
-          const clothing = await bodyBuilderApi.clothing(body.job_id, choice.product.id,
+          const targetGarmentId = choice.product.garmentId || choice.product.id;
+          const clothing = await bodyBuilderApi.clothing(body.job_id, targetGarmentId,
             choice.product.category, choice.product.colors[0]?.hex || '#ffffff', choice.size, controller.signal);
           if (controller.signal.aborted) return;
           applied = { key: choice.key, layer: { url: bodyBuilderApi.assetUrl(clothing), label, kind: 'catalog' },
@@ -316,10 +318,16 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
             garments={visibleResults.map((slot) => ({
               slot,
               name: choices[slot]?.product?.name || `Trang phục ${LABELS[slot]}`,
+              brand: choices[slot]?.product?.brand,
               category: choices[slot]?.type || (slot === 'bottom' ? 'pants' : 't_shirt'),
               size: choices[slot]?.size || 'M',
+              stretchFactor: choices[slot]?.product?.stretchFactor,
+              sizeChart: choices[slot]?.product?.sizeChart,
             }))}
-            onOpenAdvisor={() => setIsAiAdvisorOpen(true)}
+            onOpenAdvisor={(targetSlot) => {
+              setAdvisorTargetSlot((targetSlot as Slot) || tab);
+              setIsAiAdvisorOpen(true);
+            }}
           />
         )}
 
@@ -343,7 +351,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
           <div className="outfit-product-grid">
             {visibleProducts.map((product) => <button key={product.id} type="button" disabled={disabled} className={`outfit-product ${current?.product?.id === product.id ? 'selected' : ''}`}
               aria-pressed={current?.product?.id === product.id} onClick={() => choose(tab, fromProduct(product))}>
-              <div><img src={product.imageUrl} alt="" loading="lazy" /><span>{product.fittingMode ? 'Asset 3D' : 'Dựng từ ảnh'}</span></div>
+              <div><img src={product.imageUrl} alt="" loading="lazy" /><span>{product.brand || (product.fittingMode ? 'Asset 3D' : 'Dựng từ ảnh')}</span></div>
               <strong>{product.name}</strong><small>{product.price ? `${product.price.toLocaleString('vi-VN')}₫` : 'Có trong kho trang phục'}</small>
             </button>)}
           </div>
@@ -365,23 +373,53 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
             </>}
         </div>}
         {(current?.product || source === 'upload') && (
-          <label className="outfit-size">
-            Kích cỡ trang phục (Size)
-            <select
-              disabled={disabled}
-              value={current?.size || 'M'}
-              onChange={(event) => update({ size: event.target.value })}
-            >
-              {(current?.product?.sizes && current.product.sizes.length > 0
-                ? current.product.sizes
-                : ['XS', 'S', 'M', 'L', 'XL', 'XXL']
-              ).map((size) => (
-                <option key={size} value={size}>
-                  Size {size}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="outfit-size-row" style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-end', marginTop: '0.75rem' }}>
+            <label className="outfit-size" style={{ flex: 1, margin: 0 }}>
+              Kích cỡ trang phục (Size)
+              <select
+                disabled={disabled}
+                value={current?.size || 'M'}
+                onChange={(event) => update({ size: event.target.value })}
+              >
+                {(current?.product?.sizes && current.product.sizes.length > 0
+                  ? current.product.sizes
+                  : ['XS', 'S', 'M', 'L', 'XL', 'XXL']
+                ).map((size) => (
+                  <option key={size} value={size}>
+                    Size {size}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {current?.product && (
+              <button
+                type="button"
+                className="outfit-ai-advisor-btn"
+                style={{
+                  background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '8px',
+                  padding: '0.55rem 0.9rem',
+                  fontSize: '0.85rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  boxShadow: '0 2px 8px rgba(99, 102, 241, 0.3)',
+                  transition: 'all 0.2s ease',
+                  whiteSpace: 'nowrap',
+                }}
+                onClick={() => {
+                  setAdvisorTargetSlot(tab);
+                  setIsAiAdvisorOpen(true);
+                }}
+              >
+                <span>✨ AI Gợi Ý Size</span>
+              </button>
+            )}
+          </div>
         )}
         <div className="outfit-selection">
           <h3>Bộ đồ đã chọn <span>{selectedSlots.length} món</span></h3>
@@ -391,7 +429,15 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
             <button type="button" disabled={disabled} aria-label={`Bỏ ${LABELS[slot].toLowerCase()}`} onClick={() => remove(slot)}>Bỏ</button>
           </div>)}
           <button type="button" className="outfit-primary outfit-apply" disabled={disabled || !pending.length || invalid || selectedSlots.some((slot) => choices[slot]!.length < 10 || choices[slot]!.length > 250)} onClick={() => void apply()}>
-            {busy ? 'Đang cập nhật bộ đồ…' : pending.some(canResumeSlot) ? 'Tiếp tục xử lý bộ đồ' : pending.length ? `Thử ${pending.length} món đã chọn` : visibleResults.length ? 'Bộ đồ đã được cập nhật' : 'Chọn trang phục để bắt đầu'}
+            {busy
+              ? 'Đang cập nhật bộ đồ…'
+              : pending.some(canResumeSlot)
+              ? 'Tiếp tục xử lý bộ đồ'
+              : pending.length
+              ? `✨ Thử ${choices.top && choices.bottom ? 'cả bộ Áo & Quần' : `${pending.length} món đã chọn`}`
+              : visibleResults.length
+              ? 'Bộ đồ đã được cập nhật'
+              : 'Chọn trang phục để bắt đầu'}
           </button>
           {status && <p role="status" className="outfit-progress">{status}</p>}
           {!busy && pending.some(canResumeSlot) && <p className="outfit-note">Yêu cầu trước đó vẫn đang được xử lý. Bấm tiếp tục để xem tiến độ, hoặc chọn lại món đồ để bắt đầu yêu cầu mới.</p>}
@@ -402,15 +448,34 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
     </div>}
 
     {/* AI Size Advisor Modal */}
-    <AiSizeAdvisorModal
-      isOpen={isAiAdvisorOpen}
-      onClose={() => setIsAiAdvisorOpen(false)}
-      product={choices[tab]?.product || null}
-      onSelectSize={(newSize) => {
-        if (choices[tab]) {
-          update({ size: newSize });
-        }
-      }}
-    />
+    {(() => {
+      const activeSlot = advisorTargetSlot || tab;
+      const targetChoice = choices[activeSlot];
+      return (
+        <AiSizeAdvisorModal
+          isOpen={isAiAdvisorOpen}
+          onClose={() => {
+            setIsAiAdvisorOpen(false);
+            setAdvisorTargetSlot(null);
+          }}
+          product={targetChoice?.product || null}
+          body={body}
+          currentSize={targetChoice?.size}
+          onSelectSize={(newSize) => {
+            if (choices[activeSlot]) {
+              choose(activeSlot, { ...choices[activeSlot]!, size: newSize, key: crypto.randomUUID() });
+            }
+          }}
+          onApplyTryOn={(newSize) => {
+            if (choices[activeSlot]) {
+              choose(activeSlot, { ...choices[activeSlot]!, size: newSize, key: crypto.randomUUID() });
+              setTimeout(() => {
+                void apply();
+              }, 150);
+            }
+          }}
+        />
+      );
+    })()}
   </div>;
 }
