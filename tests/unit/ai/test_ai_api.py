@@ -124,6 +124,22 @@ def test_chat_endpoint_answers_off_topic_query(monkeypatch):
     assert "thời tiết" in data["reply"]
 
 
+@pytest.mark.fast
+def test_chat_endpoint_offline_rule_based_fallback(monkeypatch):
+    """Kiểm tra Chatbot trả lời thông minh bằng Rule-based khi không có Gemini API key."""
+    monkeypatch.setattr(_chatbot, "api_key", None)
+    payload = {
+        "query": "Cao 1m70 nặng 65kg lấy size gì?",
+    }
+    response = client.post("/api/v1/ai/chat", json=payload)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert data["is_refusal"] is False
+    assert data["source"] == "rule_based_fallback"
+    assert "Size" in data["reply"]
+
+
 # ==============================================================================
 # 4. TEST FIT EVALUATION
 # ==============================================================================

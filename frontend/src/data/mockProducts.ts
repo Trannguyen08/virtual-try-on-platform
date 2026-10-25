@@ -1,20 +1,25 @@
 export interface Product {
   id: string;
   name: string;
+  brand?: string;
   category: 't_shirt' | 'shirt' | 'dress' | 'jacket' | 'pants';
   categoryLabel: string;
   tagline: string;
   price: number;
   originalPrice?: number;
   material: string;
+  stretchFactor?: number;
+  sizeChart?: Record<string, Record<string, number>>;
   imageUrl: string;
   gender: 'womenswear' | 'menswear' | 'unisex';
-  sizes: ('XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL')[];
+  sizes: string[];
   colors: { name: string; hex: string }[];
   isHot?: boolean;
   isNew?: boolean;
   tryCount?: number;
   fittingMode?: 'body_refit' | 'reference_alignment';
+  asset3dId?: string;
+  garmentId?: string;
   author?: string;
   license?: string;
   sourceUrl?: string;

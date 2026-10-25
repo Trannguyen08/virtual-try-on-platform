@@ -28,8 +28,10 @@ export interface SizeRecommendationPayload {
   height_cm: number;
   weight_kg: number;
   gender?: string;
+  body_shape?: string;
   garment_category?: string;
   fit_preference?: string;
+  stretch_factor?: number;
   size_chart: SizeChart;
   body_measurements?: {
     bust?: number;
@@ -43,9 +45,13 @@ export interface SizeRecommendationResult {
   status: string;
   recommendation: {
     recommended_size: string;
+    fit_score?: number;
+    fit_class?: string;
     confidence: number;
     actual_bust_ease_cm: number;
     reason: string;
+    region_breakdown?: Record<string, any>;
+    all_sizes_analysis?: any[];
   };
   estimated_body_measurements: Record<string, number>;
   target_dimensions: Record<string, number>;
