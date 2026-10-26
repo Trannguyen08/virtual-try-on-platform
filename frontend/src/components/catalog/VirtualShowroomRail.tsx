@@ -192,8 +192,6 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
   }
 
   const globalActiveIndex = currentPage * PAGE_SIZE + activePageIndex + 1;
-  const N = pageProducts.length;
-  const railCenterIdx = (N - 1) / 2;
 
   return (
     <div className="vfit-showroom-container">
@@ -270,7 +268,7 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
         ›
       </button>
 
-      {/* 3D Rail Stage: Dàn đều 10 sản phẩm không bị trống bên trái */}
+      {/* 3D Rail Stage: Cover Flow Chiều Sâu Đẳng Cấp, Không Bị Chồng Đè & Không Dật Dật */}
       <div
         ref={stageRef}
         className="vfit-rail-stage"
@@ -291,27 +289,52 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
               ? evaluateStylePairing(anchorProduct, product)
               : null;
 
-          // Thuật toán phân bố đều 10 sản phẩm dọc theo thanh ray từ trái qua phải
-          const baseX = (idx - railCenterIdx) * 115;
-          const cameraShift = (activePageIndex - railCenterIdx) * -35;
-          const translateX = baseX + cameraShift;
+          // Thuật toán Cover Flow Depth-Stepping:
+          // offset = khoảng cách tương đối so với món active ở giữa
+          const offset = idx - activePageIndex;
+          const absOffset = Math.abs(offset);
+          const sign = Math.sign(offset);
 
-          // Hiệu ứng phối cảnh 3D
-          const offsetFromActive = idx - activePageIndex;
-          const translateZ = isActive ? 65 : -Math.abs(offsetFromActive) * 14;
-          const scale = isActive ? 1.25 : Math.max(0.78, 1 - Math.abs(offsetFromActive) * 0.05);
-          const rotateY = isActive ? 0 : offsetFromActive * -3.5;
-          const opacity = isActive ? 1 : Math.max(0.65, 1 - Math.abs(offsetFromActive) * 0.05);
-          const zIndex = isActive ? 30 : 20 - Math.abs(offsetFromActive);
+          // 1. Tọa độ X:
+          // Món active luôn ở chính diện trung tâm (0px).
+          // Món kề bên (|offset| = 1) tách ra 230px để chừa không gian thoáng đãng cho món active.
+          // Các món xa hơn (|offset| >= 2) mỗi bậc trượt thêm 135px.
+          let translateX = 0;
+          if (absOffset > 0) {
+            translateX = sign * (230 + (absOffset - 1) * 135);
+          }
+
+          // 2. Chiều sâu Z:
+          // Món active ở mặt trước (+45px).
+          // Các món khác lùi sâu vào không gian 3D (-85px mỗi bậc).
+          const translateZ = offset === 0 ? 45 : -absOffset * 85;
+
+          // 3. Góc xoay Y (Cover Flow tilt tự nhiên):
+          // Món active hướng thẳng (0deg).
+          // Các món bên trái xoay mặt sang phải (+34deg).
+          // Các món bên phải xoay mặt sang trái (-34deg).
+          const rotateY = offset === 0 ? 0 : sign * -34;
+
+          // 4. Tỉ lệ scale:
+          // Món active phóng to rõ nét (scale 1.18).
+          // Các món xung quanh thu nhỏ tự nhiên (0.86, 0.80, 0.74...).
+          const scale = offset === 0 ? 1.18 : Math.max(0.70, 0.86 - (absOffset - 1) * 0.06);
+
+          // 5. Độ mờ & Tối ưu GPU:
+          // Hiển thị mượt mà các món trong tầm mắt, món quá xa (absOffset > 4) ẩn hoàn toàn
+          const opacity = absOffset > 4 ? 0 : Math.max(0.35, 1 - absOffset * 0.14);
+          const zIndex = 40 - absOffset;
+          const pointerEvents = absOffset > 4 ? 'none' : 'auto';
 
           return (
             <div
               key={product.id}
-              className="vfit-rail-item"
+              className={`vfit-rail-item ${isActive ? 'active' : ''}`}
               style={{
                 transform: `translateX(calc(-50% + ${translateX}px)) translateZ(${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
                 opacity,
                 zIndex,
+                pointerEvents,
               }}
               onClick={() => {
                 setActivePageIndex(idx);
