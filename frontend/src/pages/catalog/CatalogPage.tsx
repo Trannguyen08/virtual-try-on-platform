@@ -234,6 +234,20 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
     anchorProduct,
   ]);
 
+  // Danh sách sản phẩm thuộc phạm vi tab hiện tại (Tất cả hoặc Hàng đợi) để tính bộ lọc chuẩn xác
+  const baseTabProducts = useMemo(() => {
+    if (catalogViewTab === 'favorites') {
+      return products.filter((p) => favorites.includes(p.id));
+    }
+    return products;
+  }, [products, catalogViewTab, favorites]);
+
+  // Memoize danh sách sản phẩm phẳng cho Showroom 3D để tránh tạo mảng mới mỗi lần re-render
+  const showroomProducts = useMemo(
+    () => filteredProducts.map((fp) => fp.product),
+    [filteredProducts]
+  );
+
   return (
     <div
       className="vfit-catalog-page-fullscreen"
@@ -325,8 +339,8 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
             {categories.map((cat) => {
               const active = selectedCategory === cat.key;
               const count = cat.key === 'all'
-                ? products.length
-                : products.filter((p) => p.category === cat.key).length;
+                ? baseTabProducts.length
+                : baseTabProducts.filter((p) => p.category === cat.key).length;
 
               return (
                 <button
@@ -628,7 +642,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
         ) : displayMode === 'showroom' ? (
           /* Chế độ Giá treo 3D Immersive Fullscreen */
           <VirtualShowroomRail
-            products={filteredProducts.map((fp) => fp.product)}
+            products={showroomProducts}
             anchorProduct={anchorProduct}
             enableAiPairing={enableAiPairing}
             hasDockItems={!!(dock.top || dock.bottom)}

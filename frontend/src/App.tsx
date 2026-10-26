@@ -203,8 +203,8 @@ const MainContent: React.FC = () => {
         />
       )}
 
-      {/* Global Footer */}
-      <Footer />
+      {/* Global Footer (Ẩn ở trang Sản phẩm Catalog để màn hình full view 3D không bị cuộn) */}
+      {currentTab !== 'catalog' && <Footer />}
 
       {/* Floating AI Stylist Chat Widget */}
       <AiStylistChatWidget />

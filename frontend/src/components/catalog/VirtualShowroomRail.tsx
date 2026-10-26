@@ -17,8 +17,6 @@ interface VirtualShowroomRailProps {
   onSetAnchorProduct: (product: Product | null) => void;
 }
 
-const PAGE_SIZE = 10;
-
 export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
   products,
   anchorProduct,
@@ -32,61 +30,55 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
   onToggleFavorite,
   onSetAnchorProduct,
 }) => {
-  // Quản lý trang (10 sản phẩm / trang)
-  const [currentPage, setCurrentPage] = useState<number>(0);
-  const [activePageIndex, setActivePageIndex] = useState<number>(0);
+  // Chạy liên tục (không phân trang), quản lý chỉ mục sản phẩm đang xem
+  const [activeIndex, setActiveIndex] = useState<number>(0);
   const [showActions, setShowActions] = useState<boolean>(true);
 
-  // Ghi nhớ ID sản phẩm đang xem để không bị nhảy vị trí khi lọc / gợi ý
-  const [lastViewedId, setLastViewedId] = useState<string | null>(null);
+  // Ghi nhớ ID sản phẩm đang xem bằng Ref để không gây re-render hay tạo vòng lặp state
+  const currentViewedIdRef = useRef<string | null>(products[0]?.id || null);
 
   const [dragStartX, setDragStartX] = useState<number | null>(null);
   const [dragDeltaX, setDragDeltaX] = useState<number>(0);
   const stageRef = useRef<HTMLDivElement | null>(null);
 
-  const totalPages = Math.max(1, Math.ceil(products.length / PAGE_SIZE));
+  const activeProduct = products[activeIndex] || null;
 
-  // Tự động tìm lại sản phẩm đang xem khi danh sách `products` thay đổi thứ tự
+  // Cập nhật currentViewedIdRef khi món active thay đổi do người dùng chọn/lướt
   useEffect(() => {
-    if (lastViewedId) {
-      const globalIdx = products.findIndex((p) => p.id === lastViewedId);
-      if (globalIdx !== -1) {
-        const targetPage = Math.floor(globalIdx / PAGE_SIZE);
-        const targetPageIdx = globalIdx % PAGE_SIZE;
-        setCurrentPage(targetPage);
-        setActivePageIndex(targetPageIdx);
+    if (activeProduct) {
+      currentViewedIdRef.current = activeProduct.id;
+    }
+  }, [activeProduct?.id]);
+
+  // Khi danh sách products thay đổi (do lọc danh mục hoặc tìm kiếm):
+  // Điều chỉnh activeIndex một lần duy nhất theo ID đã lưu, triệt tiêu 100% vòng lặp ping-pong
+  const prevProductsRef = useRef(products);
+  useEffect(() => {
+    if (prevProductsRef.current !== products) {
+      prevProductsRef.current = products;
+
+      if (!products.length) {
+        setActiveIndex(0);
         return;
       }
+
+      // 1. Nếu sản phẩm đang xem vẫn còn trong danh sách mới (VD: chuyển từ áo sơ mi -> tất cả):
+      // Giữ đúng vị trí của sản phẩm đó trong danh mục mới
+      const targetId = currentViewedIdRef.current;
+      if (targetId) {
+        const foundIdx = products.findIndex((p) => p.id === targetId);
+        if (foundIdx !== -1) {
+          setActiveIndex(foundIdx);
+          return;
+        }
+      }
+
+      // 2. Nếu sản phẩm đang xem không còn trong danh sách mới (VD: chuyển từ áo sơ mi -> quần):
+      // Đưa về món đầu tiên an toàn
+      setActiveIndex(0);
+      currentViewedIdRef.current = products[0]?.id || null;
     }
-
-    if (currentPage >= totalPages) {
-      setCurrentPage(Math.max(0, totalPages - 1));
-      setActivePageIndex(0);
-    }
-  }, [products, totalPages, currentPage, lastViewedId]);
-
-  // Cắt danh sách sản phẩm cho trang hiện tại (tối đa 10 món)
-  const pageProducts = useMemo(() => {
-    const start = currentPage * PAGE_SIZE;
-    return products.slice(start, start + PAGE_SIZE);
-  }, [products, currentPage]);
-
-  // Đảm bảo activePageIndex luôn hợp lệ trong trang
-  useEffect(() => {
-    if (activePageIndex >= pageProducts.length) {
-      setActivePageIndex(Math.max(0, pageProducts.length - 1));
-    }
-  }, [pageProducts.length, activePageIndex]);
-
-  // Cập nhật lastViewedId khi chọn sản phẩm
-  useEffect(() => {
-    const active = pageProducts[activePageIndex];
-    if (active) {
-      setLastViewedId(active.id);
-    }
-  }, [pageProducts, activePageIndex]);
-
-  const activeProduct = pageProducts[activePageIndex] || null;
+  }, [products]);
 
   // Điểm AI Pairing cho món đang chọn
   const activePairing: StylePairingResult | null = useMemo(() => {
@@ -97,42 +89,24 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
 
   // Điều hướng 1 sản phẩm: Tiến / lùi 1 món
   const handleStepPrev = () => {
-    if (activePageIndex > 0) {
-      setActivePageIndex((prev) => prev - 1);
-      setShowActions(true);
-    } else if (currentPage > 0) {
-      setCurrentPage((prev) => prev - 1);
-      setActivePageIndex(PAGE_SIZE - 1);
-      setShowActions(true);
-    }
+    setActiveIndex((prev) => Math.max(0, prev - 1));
+    setShowActions(true);
   };
 
   const handleStepNext = () => {
-    if (activePageIndex < pageProducts.length - 1) {
-      setActivePageIndex((prev) => prev + 1);
-      setShowActions(true);
-    } else if (currentPage < totalPages - 1) {
-      setCurrentPage((prev) => prev + 1);
-      setActivePageIndex(0);
-      setShowActions(true);
-    }
+    setActiveIndex((prev) => Math.min(products.length - 1, prev + 1));
+    setShowActions(true);
   };
 
-  // Điều hướng 10 sản phẩm (chuyển trang)
-  const handlePagePrev = () => {
-    if (currentPage > 0) {
-      setCurrentPage((prev) => prev - 1);
-      setActivePageIndex(0);
-      setShowActions(true);
-    }
+  // Điều hướng 10 sản phẩm: Tiến / lùi 10 món
+  const handleStep10Prev = () => {
+    setActiveIndex((prev) => Math.max(0, prev - 10));
+    setShowActions(true);
   };
 
-  const handlePageNext = () => {
-    if (currentPage < totalPages - 1) {
-      setCurrentPage((prev) => prev + 1);
-      setActivePageIndex(0);
-      setShowActions(true);
-    }
+  const handleStep10Next = () => {
+    setActiveIndex((prev) => Math.min(products.length - 1, prev + 10));
+    setShowActions(true);
   };
 
   // Phím mũi tên
@@ -191,51 +165,42 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
     );
   }
 
-  const globalActiveIndex = currentPage * PAGE_SIZE + activePageIndex + 1;
-
   return (
     <div className="vfit-showroom-container">
       {/* Ceiling Ambient Spotlight & Floor Reflection Line */}
       <div className="vfit-showroom-spotlight" />
       <div className="vfit-showroom-floor-line" />
 
-      {/* Top Bar: Phân trang 10 sản phẩm & đếm vị trí */}
+      {/* Top Bar: Thước điều hướng hợp nhất 10 món & số thứ tự món ở giữa */}
       <div className="vfit-showroom-topbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', color: '#64748b', fontWeight: 700 }}>
-          <span>🎪</span>
-          <span style={{ textTransform: 'uppercase', letterSpacing: '0.04em', color: '#0f172a' }}>
-            Showroom 3D
-          </span>
-          <span>•</span>
-          <span>Món {globalActiveIndex} / {products.length}</span>
-        </div>
+        <div className="vfit-showroom-unified-badge">
+          <button
+            type="button"
+            className="vfit-showroom-nav-step-btn"
+            disabled={activeIndex === 0}
+            onClick={handleStep10Prev}
+            title="Lùi 10 món"
+          >
+            « 10 món trước
+          </button>
 
-        {/* Nút phân trang 10 món / trang */}
-        {totalPages > 1 && (
-          <div className="vfit-showroom-page-badge">
-            <button
-              type="button"
-              className="vfit-showroom-page-btn"
-              disabled={currentPage === 0}
-              onClick={handlePagePrev}
-              title="Lùi 10 sản phẩm (Trang trước)"
-            >
-              « 10 món trước
-            </button>
-            <span style={{ color: '#0f172a' }}>
-              Trang {currentPage + 1} / {totalPages}
-            </span>
-            <button
-              type="button"
-              className="vfit-showroom-page-btn"
-              disabled={currentPage === totalPages - 1}
-              onClick={handlePageNext}
-              title="Tiến 10 sản phẩm (Trang sau)"
-            >
-              10 món sau »
-            </button>
+          <div className="vfit-showroom-badge-counter">
+            <span>🎪</span>
+            <span className="vfit-counter-label">Showroom 3D</span>
+            <span className="vfit-counter-dot">•</span>
+            <span className="vfit-counter-num">Món {activeIndex + 1} / {products.length}</span>
           </div>
-        )}
+
+          <button
+            type="button"
+            className="vfit-showroom-nav-step-btn"
+            disabled={activeIndex === products.length - 1}
+            onClick={handleStep10Next}
+            title="Tiến 10 món"
+          >
+            10 món sau »
+          </button>
+        </div>
       </div>
 
       {/* Chrome Rail Assembly */}
@@ -249,9 +214,9 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
       <button
         type="button"
         className="vfit-rail-nav-btn prev"
-        disabled={currentPage === 0 && activePageIndex === 0}
+        disabled={activeIndex === 0}
         onClick={handleStepPrev}
-        style={{ opacity: currentPage === 0 && activePageIndex === 0 ? 0.2 : 1 }}
+        style={{ opacity: activeIndex === 0 ? 0.2 : 1 }}
         title="Món trước"
       >
         ‹
@@ -260,15 +225,15 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
       <button
         type="button"
         className="vfit-rail-nav-btn next"
-        disabled={currentPage === totalPages - 1 && activePageIndex === pageProducts.length - 1}
+        disabled={activeIndex === products.length - 1}
         onClick={handleStepNext}
-        style={{ opacity: currentPage === totalPages - 1 && activePageIndex === pageProducts.length - 1 ? 0.2 : 1 }}
+        style={{ opacity: activeIndex === products.length - 1 ? 0.2 : 1 }}
         title="Món kế tiếp"
       >
         ›
       </button>
 
-      {/* 3D Rail Stage: Cover Flow Chiều Sâu Đẳng Cấp, Không Bị Chồng Đè & Không Dật Dật */}
+      {/* 3D Rail Stage: Dàn Đều Toàn Bộ Cây Sào Kim Loại, Chạy Liên Tục Không Gián Đoạn */}
       <div
         ref={stageRef}
         className="vfit-rail-stage"
@@ -278,8 +243,8 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
       >
-        {pageProducts.map((product, idx) => {
-          const isActive = idx === activePageIndex;
+        {products.map((product, idx) => {
+          const isActive = idx === activeIndex;
           const isItemInDock = isInDock(product);
           const isAnchor = anchorProduct?.id === product.id;
 
@@ -289,42 +254,35 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
               ? evaluateStylePairing(anchorProduct, product)
               : null;
 
-          // Thuật toán Cover Flow Depth-Stepping:
-          // offset = khoảng cách tương đối so với món active ở giữa
-          const offset = idx - activePageIndex;
+          // Thuật toán Cover Flow Depth-Stepping dàn đều cây sào:
+          const offset = idx - activeIndex;
           const absOffset = Math.abs(offset);
           const sign = Math.sign(offset);
 
-          // 1. Tọa độ X:
-          // Món active luôn ở chính diện trung tâm (0px).
-          // Món kề bên (|offset| = 1) tách ra 230px để chừa không gian thoáng đãng cho món active.
-          // Các món xa hơn (|offset| >= 2) mỗi bậc trượt thêm 135px.
+          // 1. Tọa độ X: Dàn trải đều khắp chiều rộng của cây sào bên trên
+          // Món active ở chính giữa (0px).
+          // Món liền kề (|offset| = 1) tách ra 210px để tôn vinh món active.
+          // Các món xa hơn (|offset| >= 2) mỗi bậc trượt thêm 115px, phủ kín hai đầu sào.
           let translateX = 0;
           if (absOffset > 0) {
-            translateX = sign * (230 + (absOffset - 1) * 135);
+            translateX = sign * (210 + (absOffset - 1) * 115);
           }
 
           // 2. Chiều sâu Z:
-          // Món active ở mặt trước (+45px).
-          // Các món khác lùi sâu vào không gian 3D (-85px mỗi bậc).
-          const translateZ = offset === 0 ? 45 : -absOffset * 85;
+          // Bám sát cây sào kim loại, giảm độ lùi sâu để các móc áo trông như đang treo thật trên ray
+          const translateZ = offset === 0 ? 35 : -Math.min(180, absOffset * 20);
 
           // 3. Góc xoay Y (Cover Flow tilt tự nhiên):
-          // Món active hướng thẳng (0deg).
-          // Các món bên trái xoay mặt sang phải (+34deg).
-          // Các món bên phải xoay mặt sang trái (-34deg).
-          const rotateY = offset === 0 ? 0 : sign * -34;
+          const rotateY = offset === 0 ? 0 : sign * -36;
 
           // 4. Tỉ lệ scale:
-          // Món active phóng to rõ nét (scale 1.18).
-          // Các món xung quanh thu nhỏ tự nhiên (0.86, 0.80, 0.74...).
-          const scale = offset === 0 ? 1.18 : Math.max(0.70, 0.86 - (absOffset - 1) * 0.06);
+          const scale = offset === 0 ? 1.15 : Math.max(0.68, 0.88 - (absOffset - 1) * 0.035);
 
           // 5. Độ mờ & Tối ưu GPU:
-          // Hiển thị mượt mà các món trong tầm mắt, món quá xa (absOffset > 4) ẩn hoàn toàn
-          const opacity = absOffset > 4 ? 0 : Math.max(0.35, 1 - absOffset * 0.14);
-          const zIndex = 40 - absOffset;
-          const pointerEvents = absOffset > 4 ? 'none' : 'auto';
+          // Hiển thị đến 9 món mỗi bên (tổng cộng tới 19 món phủ kín toàn bộ cây sào!)
+          const opacity = absOffset > 9 ? 0 : Math.max(0.2, 1 - absOffset * 0.08);
+          const zIndex = 50 - absOffset;
+          const pointerEvents = absOffset > 9 ? 'none' : 'auto';
 
           return (
             <div
@@ -337,7 +295,7 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
                 pointerEvents,
               }}
               onClick={() => {
-                setActivePageIndex(idx);
+                setActiveIndex(idx);
                 setShowActions(true);
               }}
             >
