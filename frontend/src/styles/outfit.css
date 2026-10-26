@@ -102,3 +102,161 @@
   .outfit-fields { grid-template-columns: minmax(0, 1fr); }
   .outfit-viewer-controls span { width: 100%; margin-left: 0; }
 }
+
+/* ==========================================================================
+   3D FIT HEATMAP & HOVER TOOLTIP STYLES
+   ========================================================================== */
+.outfit-heatmap-tooltip {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  background: rgba(15, 23, 42, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 14px;
+  padding: 0.7rem 0.95rem;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 15px rgba(99, 102, 241, 0.2);
+  font-size: 0.78rem;
+  z-index: 50;
+  min-width: 210px;
+  max-width: 280px;
+  animation: vfitTooltipFade 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.outfit-heatmap-tooltip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 6px;
+  border-style: solid;
+  border-color: rgba(15, 23, 42, 0.94) transparent transparent transparent;
+}
+
+@keyframes vfitTooltipFade {
+  from { opacity: 0; transform: translate(-50%, -90%) scale(0.95); }
+  to { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+}
+
+.outfit-heatmap-tooltip .tooltip-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.2rem 0.5rem;
+  border-radius: 6px;
+  margin-bottom: 0.35rem;
+}
+
+.outfit-heatmap-tooltip .tooltip-badge.tight {
+  background: rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+
+.outfit-heatmap-tooltip .tooltip-badge.good {
+  background: rgba(16, 185, 129, 0.25);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+
+.outfit-heatmap-tooltip .tooltip-badge.loose {
+  background: rgba(59, 130, 246, 0.25);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.4);
+}
+
+.outfit-heatmap-tooltip .tooltip-status-line {
+  font-size: 0.88rem;
+  font-weight: 700;
+  margin-bottom: 0.35rem;
+  color: #ffffff;
+}
+
+.outfit-heatmap-tooltip .tooltip-specs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.74rem;
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 0.4rem 0.55rem;
+  border-radius: 8px;
+  margin-bottom: 0.35rem;
+}
+
+.outfit-heatmap-tooltip .tooltip-specs strong {
+  color: #ffffff;
+}
+
+.outfit-heatmap-tooltip .tooltip-specs strong.tight {
+  color: #f87171;
+}
+
+.outfit-heatmap-tooltip .tooltip-specs strong.good {
+  color: #4ade80;
+}
+
+.outfit-heatmap-tooltip .tooltip-specs strong.loose {
+  color: #60a5fa;
+}
+
+.outfit-heatmap-tooltip .tooltip-rec {
+  font-size: 0.7rem;
+  line-height: 1.4;
+  color: #e2e8f0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: 0.35rem;
+}
+
+/* Legend: HUD Style ở góc trên bên PHẢI (hoàn toàn không che người mẫu ở trung tâm) */
+.outfit-heatmap-legend {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-radius: 9999px;
+  padding: 0.35rem 0.8rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: #1e293b;
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+  z-index: 20;
+  pointer-events: none;
+}
+
+.outfit-heatmap-legend .legend-title {
+  color: #64748b;
+  font-weight: 600;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.outfit-heatmap-legend .legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.outfit-heatmap-legend .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.outfit-heatmap-legend .dot.red { background-color: #ef4444; box-shadow: 0 0 8px rgba(239, 68, 68, 0.6); }
+.outfit-heatmap-legend .dot.green { background-color: #10b981; box-shadow: 0 0 8px rgba(16, 185, 129, 0.6); }
+.outfit-heatmap-legend .dot.blue { background-color: #3b82f6; box-shadow: 0 0 8px rgba(59, 130, 246, 0.6); }
+
