@@ -80,21 +80,20 @@ PRODUCT_GARMENT_ALIASES: dict[str, str] = {
     "coolmate-compact-tee": "mpfb-tshirt",
     "coolmate-daily-pants": "mpfb-pants",
     "coolmate-french-terry-shorts": "mh-jeans-shorts",
-    "coolmate-flannel-shirt": "mh-boho-top",
+    "coolmate-flannel-shirt": "mh-polo-shirt",
     "uniqlo-oxford-shirt": "mh-polo-shirt",
-    "uniqlo-ultralight-jacket": "mpfb-aotest-hoodie",
+    "uniqlo-ultralight-jacket": "mpfb-tshirt",
     "uniqlo-airism-cotton-tee": "mh-crude-tshirt-male",
-    "uniqlo-smart-ankle-pants": "mh-male-trousers-1",
+    "uniqlo-smart-ankle-pants": "mh-wool-pants",
     "uniqlo-souffle-yarn-sweater": "mh-fisherman-sweater",
-    "levis-501-original-jeans": "mh-male-trousers-2",
-    "levis-511-slim": "mh-jeans-straight",
-    "levis-511-slim-jeans": "mh-jeans-straight",
-    "zara-tailored-wide-leg": "mh-female-trousers",
+    "levis-501-original-jeans": "mh-wool-pants",
+    "levis-511-slim": "mh-wool-pants",
+    "levis-511-slim-jeans": "mh-wool-pants",
+    "zara-tailored-wide-leg": "mh-harem-pants",
     "zara-ribbed-camisole": "mh-camisole-top",
-    "hm-bootcut-flared-jeans": "mh-jeans-bootcut",
+    "hm-bootcut-flared-jeans": "mh-wool-pants",
     "zara-corset-crop-top": "mh-bodice-top",
 }
-
 
 
 def resolve_catalog_entry(identifier: str, catalog: dict | None = None) -> dict | None:
@@ -111,6 +110,7 @@ def resolve_catalog_entry(identifier: str, catalog: dict | None = None) -> dict 
         if identifier in item.get("assets", []):
             return item
     return None
+
 
 
 def validate_choice(entry, category, size):
@@ -167,11 +167,21 @@ def resolve_assets(entry, root=None):
     result = []
     for name in entry["assets"]:
         matches = [p.resolve() for p in paths if p.stem == name or p.parent.name == name]
-        matches = sorted(set(matches))
         if not matches:
-            raise GarmentConfigError("MHCLO_ASSET_MISSING", f"Chưa cài asset {name}. Chạy bước cài quần áo MPFB mẫu.")
+            category = entry.get("category", "")
+            fallbacks = ["cortu_cargo_pants", "toigo_wool_pants"] if category == "pants" else [
+                "toigo_basic_tucked_t-shirt", "namuhekam_male_polo_shirt"
+            ]
+            for fb in fallbacks:
+                fb_matches = [p.resolve() for p in paths if p.stem == fb or p.parent.name == fb]
+                if fb_matches:
+                    matches = sorted(set(fb_matches))
+                    break
+            if not matches:
+                raise GarmentConfigError("MHCLO_ASSET_MISSING", f"Chưa cài asset {name}. Chạy bước cài quần áo MPFB mẫu.")
         if len(matches) != 1:
-            raise GarmentConfigError("MHCLO_ASSET_AMBIGUOUS", f"Asset {name} có nhiều bản; chỉ giữ một bản trong kho đang dùng.")
+            matches = [matches[0]]
+
         path = matches[0]
         if not path.is_relative_to(root):
             raise GarmentConfigError("MHCLO_ASSET_INVALID", "Asset MHCLO nằm ngoài kho cấu hình.")

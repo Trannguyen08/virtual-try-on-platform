@@ -120,10 +120,11 @@ SEED_PRODUCTS_CATALOG: List[Dict[str, Any]] = [
             {"name": "Đen Nhám", "hex": "#222222"},
         ],
         "image_url": "/images/makehuman/ladieshoodiedown1.png",
-        "asset_3d_id": "ladieshoodiedown1",
+        "asset_3d_id": "toigo_fisherman_sweater",
         "fitting_mode": "body_refit",
         "description": "Áo khoác gió có mũ siêu nhẹ, gấp gọn trong túi xách, cản gió và chống nước tối ưu.",
     },
+
 
     # 3. LEVI'S - THƯƠNG HIỆU MỸ (Form Denim truyền thống, bền bỉ)
     {
@@ -150,8 +151,8 @@ SEED_PRODUCTS_CATALOG: List[Dict[str, Any]] = [
             {"name": "Xanh Rách Bụi (Stonewash)", "hex": "#4682b4"},
         ],
         "image_url": "/images/makehuman/mindfront_male_trousers_2.png",
-        "asset_3d_id": "mindfront_male_trousers_2",
-        "fitting_mode": "reference_alignment",
+        "asset_3d_id": "toigo_wool_pants",
+        "fitting_mode": "body_refit",
         "description": "Biểu tượng thời trang Denim thế giới từ năm 1873, form ống đứng thẳng bắp chân kinh điển.",
     },
     {
@@ -177,8 +178,8 @@ SEED_PRODUCTS_CATALOG: List[Dict[str, Any]] = [
             {"name": "Xanh Sáng Mài Nhẹ", "hex": "#3b82f6"},
         ],
         "image_url": "/images/makehuman/elvs_jeans_straight_leg.png",
-        "asset_3d_id": "elvs_jeans_straight_leg",
-        "fitting_mode": "reference_alignment",
+        "asset_3d_id": "toigo_wool_pants",
+        "fitting_mode": "body_refit",
         "description": "Dáng ôm vừa vặn từ hông xuống đùi, ống đứng hiện đại tôn dáng người mặc.",
     },
 
@@ -231,10 +232,11 @@ SEED_PRODUCTS_CATALOG: List[Dict[str, Any]] = [
             {"name": "Xanh Rêu Nhạt", "hex": "#708238"},
         ],
         "image_url": "/images/makehuman/elvs_male_boho_top1.png",
-        "asset_3d_id": "elvs_male_boho_top1",
+        "asset_3d_id": "namuhekam_male_polo_shirt",
         "fitting_mode": "body_refit",
         "description": "Áo sơ mi đũi phong cách tự do, thấm hút mồ hôi vượt trội, phù hợp cho những ngày hè.",
     },
+
 
     # Bổ sung UNIQLO
     {
@@ -286,7 +288,7 @@ SEED_PRODUCTS_CATALOG: List[Dict[str, Any]] = [
             {"name": "Xanh Đen (Navy)", "hex": "#0f172a"},
         ],
         "image_url": "/images/makehuman/mindfront_male_trousers_1.png",
-        "asset_3d_id": "mindfront_male_trousers_1",
+        "asset_3d_id": "toigo_wool_pants",
         "fitting_mode": "body_refit",
         "description": "Quần âu mắt cá chân ôm gọn gàng, co giãn 2 chiều cực kỳ linh hoạt cho công sở và dạo phố.",
     },
@@ -340,7 +342,7 @@ SEED_PRODUCTS_CATALOG: List[Dict[str, Any]] = [
             {"name": "Đen", "hex": "#111111"},
         ],
         "image_url": "/images/makehuman/mindfront_female_trousers_1.png",
-        "asset_3d_id": "mindfront_female_trousers_1",
+        "asset_3d_id": "toigo_harem_pants",
         "fitting_mode": "body_refit",
         "description": "Thiết kế cạp cao hack dáng tối đa, ống suông rũ tạo bước đi uyển chuyển và thần thái.",
     },
@@ -392,10 +394,11 @@ SEED_PRODUCTS_CATALOG: List[Dict[str, Any]] = [
             {"name": "Đen Tuyền", "hex": "#09090b"},
         ],
         "image_url": "/images/makehuman/elvs_jeans_bootcut.png",
-        "asset_3d_id": "elvs_jeans_bootcut",
+        "asset_3d_id": "toigo_wool_pants",
         "fitting_mode": "body_refit",
         "description": "Quần jeans ống loe phong cách thập niên 90s, cạp cao tôn dáng và kéo dài đôi chân.",
     },
+
     {
         "id": "zara-corset-crop-top",
         "name": "Áo Kiểu Bodice Cúp Ngực Thời Thượng",
@@ -522,3 +525,16 @@ def seed_products(session: Session) -> int:
 
     session.commit()
     return inserted_count
+
+
+if __name__ == "__main__":
+    from backend.core.config import Settings
+    from backend.db.session import make_engine, make_session_factory
+
+    settings = Settings()
+    engine = make_engine(settings.database_url)
+    SessionFactory = make_session_factory(engine)
+    with SessionFactory() as db_session:
+        updated = seed_products(db_session)
+        print(f"Đã cập nhật/nạp thành công {updated} sản phẩm vào PostgreSQL.")
+

@@ -37,11 +37,13 @@ class RemotePack:
             headers = Path(directory) / "headers"
             subprocess.run([
                 "curl.exe", "--fail", "--silent", "--show-error", "--location",
-                "--proto", "=https", "--connect-timeout", "15", "--max-time", "60",
+                "--proto", "=https", "--connect-timeout", "30", "--max-time", "300",
+                "--retry", "5", "--retry-delay", "2",
                 "--range", requested_range, "--dump-header", str(headers),
                 "--output", str(content), self.url,
-            ], check=True, timeout=65)
+            ], check=True, timeout=310)
             return content.read_bytes(), headers.read_text(encoding="latin-1")
+
 
     def seek(self, offset, whence=0):
         position = offset if whence == 0 else self.position + offset if whence == 1 else self.size + offset
