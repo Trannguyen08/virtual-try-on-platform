@@ -40,6 +40,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   const [anchorProduct, setAnchorProduct] = useState<Product | null>(null);
   const [enableAiPairing, setEnableAiPairing] = useState<boolean>(true);
   const [recommendScope, setRecommendScope] = useState<'all' | 'favorites'>('all');
+  const [filterOnlyRecommended, setFilterOnlyRecommended] = useState<boolean>(false);
 
   // Chế độ xem: 3D Virtual Showroom Rail (Giá treo đồ 3D) vs Lưới Grid truyền thống
   const [displayMode, setDisplayMode] = useState<'showroom' | 'grid'>('showroom');
@@ -141,6 +142,11 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
       // Giới hạn phạm vi gợi ý chỉ từ Hàng đợi yêu thích
       if (enableAiPairing && anchorProduct && recommendScope === 'favorites' && !favorites.includes(product.id)) {
         return false;
+      }
+      // Tùy chọn chỉ xem các sản phẩm AI gợi ý phối cùng món chủ đạo
+      if (enableAiPairing && anchorProduct && filterOnlyRecommended && product.id !== anchorProduct.id) {
+        const pairing = evaluateStylePairing(anchorProduct, product);
+        if (!pairing.isRecommended) return false;
       }
       // Category filter
       if (selectedCategory !== 'all' && product.category !== selectedCategory) {
@@ -450,31 +456,59 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
             <option value="price-desc">Giá: Cao → Thấp</option>
           </select>
 
-          {/* AI Pairing Status Chip */}
+          {/* AI Pairing Status Chip & Quick Filter Toggle */}
           {anchorProduct && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                backgroundColor: '#faf5ff',
-                border: '1px solid #c084fc',
-                padding: '0.25rem 0.6rem',
-                borderRadius: '8px',
-                fontSize: '0.75rem',
-                color: '#7c3aed',
-                fontWeight: 700,
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <span>✨ Đang phối: {anchorProduct.name.length > 16 ? anchorProduct.name.slice(0, 14) + '...' : anchorProduct.name}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  backgroundColor: '#faf5ff',
+                  border: '1px solid #c084fc',
+                  padding: '0.25rem 0.6rem',
+                  borderRadius: '8px',
+                  fontSize: '0.75rem',
+                  color: '#7c3aed',
+                  fontWeight: 700,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <span>✨ Phối: {anchorProduct.name.length > 14 ? anchorProduct.name.slice(0, 12) + '...' : anchorProduct.name}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAnchorProduct(null);
+                    setFilterOnlyRecommended(false);
+                  }}
+                  style={{ background: 'none', border: 'none', color: '#7c3aed', cursor: 'pointer', padding: 0, fontWeight: 800 }}
+                  title="Hủy chọn món chủ đạo"
+                >
+                  ✕
+                </button>
+              </div>
+
               <button
                 type="button"
-                onClick={() => setAnchorProduct(null)}
-                style={{ background: 'none', border: 'none', color: '#7c3aed', cursor: 'pointer', padding: 0, fontWeight: 800 }}
-                title="Hủy chọn món chủ đạo"
+                onClick={() => setFilterOnlyRecommended(!filterOnlyRecommended)}
+                style={{
+                  padding: '0.25rem 0.65rem',
+                  borderRadius: '8px',
+                  border: filterOnlyRecommended ? '1px solid #7c3aed' : '1px solid #cbd5e1',
+                  backgroundColor: filterOnlyRecommended ? '#7c3aed' : '#ffffff',
+                  color: filterOnlyRecommended ? '#ffffff' : '#6d28d9',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.3rem',
+                  whiteSpace: 'nowrap',
+                  transition: 'all 0.15s ease',
+                }}
+                title="Chỉ hiển thị các trang phục có độ tương thích cao với món chủ đạo"
               >
-                ✕
+                <span>{filterOnlyRecommended ? '✓ Đang lọc đồ hợp' : '🎯 Lọc đồ hợp'}</span>
               </button>
             </div>
           )}
@@ -597,6 +631,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
             products={filteredProducts.map((fp) => fp.product)}
             anchorProduct={anchorProduct}
             enableAiPairing={enableAiPairing}
+            hasDockItems={!!(dock.top || dock.bottom)}
             onSelectProductForTryOn={onSelectProductForTryOn}
             onViewProductDetail={onViewProductDetail}
             onToggleDockItem={handleToggleDockItem}
@@ -831,7 +866,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
             style={{
               position: 'fixed',
               inset: 0,
-              zIndex: 60,
+              zIndex: 1000,
               backgroundColor: 'rgba(15, 23, 42, 0.4)',
               backdropFilter: 'blur(3px)',
             }}
@@ -845,7 +880,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
               right: 0,
               width: '320px',
               bottom: 0,
-              zIndex: 61,
+              zIndex: 1001,
               backgroundColor: '#ffffff',
               boxShadow: '-8px 0 28px rgba(0, 0, 0, 0.15)',
               display: 'flex',
