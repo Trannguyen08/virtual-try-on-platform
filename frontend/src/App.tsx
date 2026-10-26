@@ -199,6 +199,7 @@ const MainContent: React.FC = () => {
           product={modalProduct}
           onClose={() => setModalProduct(null)}
           onSelectProductForTryOn={handleSelectProductForTryOn}
+          onSetAnchorForPairing={() => navigate('catalog')}
         />
       )}
 

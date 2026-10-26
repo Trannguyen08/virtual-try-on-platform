@@ -10,10 +10,11 @@ import { Product } from '../../data/mockProducts';
 import { TryOnHistoryItem } from '../../data/mockHistory';
 import { useGarmentProducts } from '../../hooks/useGarmentProducts';
 import { historyStorage } from '../../services/historyStorage';
+import { favoriteStorage } from '../../services/favoriteStorage';
 import { AiSizeAdvisorModal } from '../../components/ai/AiSizeAdvisorModal';
 import { FitEvaluationPanel } from '../../components/tryon/FitEvaluationPanel';
+import { evaluateStylePairing, StylePairingResult } from '../../utils/stylePairing';
 import '../../styles/outfit.css';
-
 
 type Slot = 'top' | 'bottom' | 'dress';
 interface Choice {
@@ -46,12 +47,14 @@ const historyCategory = (type: GarmentType): Product['category'] => {
 const newUpload = (slot: Slot): Choice => ({ key: crypto.randomUUID(), files: {}, type: TYPES[slot][0].value, length: TYPES[slot][0].length, size: 'M' });
 const fromProduct = (product: Product, size?: string): Choice => {
   const type = product.category === 't_shirt' ? 'tshirt' : product.category;
-  return { key: crypto.randomUUID(), product, files: {}, type,
-    length: TYPES[slotOf(product)].find((item) => item.value === type)?.length || 70,
-    size: size && product.sizes.includes(size as Product['sizes'][number]) ? size : product.sizes.includes('M') ? 'M' : product.sizes[0] || 'M' };
+  return {
+    key: crypto.randomUUID(), product, files: {}, type,
+    length: TYPES[slotOf(product)].find((item) => item.value === type)?.length || (slotOf(product) === 'bottom' ? 100 : 70),
+    size: size && product.sizes.includes(size as Product['sizes'][number]) ? size : product.sizes.includes('M') ? 'M' : product.sizes[0] || 'M'
+  };
 };
 
-function readSaved(): { bodyId?: string; choices?: Choices; results?: Results; pending?: Partial<Record<Slot, Pending>> } {
+function readSaved(): { bodyId?: string; choices?: Choices; results?: Results; pending?: Partial<Record<Slot, Pending>>; autoTriggerTryOn?: boolean } {
   try {
     const value = JSON.parse(window.sessionStorage.getItem(OUTFIT_KEY) || '{}');
     return value && typeof value === 'object' ? value : {};
@@ -80,9 +83,21 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
   const [notice, setNotice] = useState('');
   const [isAiAdvisorOpen, setIsAiAdvisorOpen] = useState(false);
   const [advisorTargetSlot, setAdvisorTargetSlot] = useState<Slot | null>(null);
+  const [enableAiPairing, setEnableAiPairing] = useState(true);
+
+  // Tab phân biệt Tất cả vs Yêu thích trong phòng thử đồ
+  const [tryonViewTab, setTryonViewTab] = useState<'all' | 'favorites'>('all');
+  const [favorites, setFavorites] = useState<string[]>(() => favoriteStorage.getFavorites());
+
   const controllerRef = useRef<AbortController | null>(null);
   const lock = useRef(false);
   const mounted = useRef(true);
+
+  useEffect(() => {
+    return favoriteStorage.subscribe(() => {
+      setFavorites(favoriteStorage.getFavorites());
+    });
+  }, []);
 
   useEffect(() => {
     mounted.current = true;
@@ -127,7 +142,6 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
 
   useEffect(() => {
     if (restoring) return;
-    // Store product choices and completed asset URLs only; never persist personal photos/files.
     const savedChoices: Choices = {};
     SLOTS.forEach((slot) => { if (choices[slot]) savedChoices[slot] = { ...choices[slot]!, files: {} }; });
     try {
@@ -275,6 +289,23 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
     }
   };
 
+  // Tự động kích hoạt thử đồ khi được chuyển sang từ trang Catalog với cờ autoTriggerTryOn
+  const autoTriggerFired = useRef(false);
+  useEffect(() => {
+    if (restoring || !body || busy || lock.current || autoTriggerFired.current) return;
+    const saved = readSaved();
+    if (saved.autoTriggerTryOn) {
+      autoTriggerFired.current = true;
+      try {
+        window.sessionStorage.setItem(
+          OUTFIT_KEY,
+          JSON.stringify({ ...saved, autoTriggerTryOn: false })
+        );
+      } catch {}
+      void apply();
+    }
+  }, [restoring, body, busy, choices]);
+
   const current = choices[tab];
   const disabled = busy || creating || restoring;
   const selectedSlots = SLOTS.filter((slot) => choices[slot]);
@@ -282,7 +313,47 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
   const canResumeSlot = (slot: Slot) => imageJobs[slot]?.key === choices[slot]?.key && imageJobs[slot]?.bodyId === (body?.body_id || body?.job_id);
   const invalid = pending.some((slot) => !choices[slot]?.product && !choices[slot]?.files.front && !canResumeSlot(slot));
   const visibleResults = SLOTS.filter((slot) => results[slot] && (choices.dress ? slot === 'dress' : slot !== 'dress'));
-  const visibleProducts = products.filter((product) => slotOf(product) === tab && product.name.toLocaleLowerCase('vi').includes(search.toLocaleLowerCase('vi')));
+
+  // Món đối ứng để làm Anchor gợi ý
+  const anchorProduct = useMemo<Product | null>(() => {
+    if (tab === 'bottom') return choices.top?.product || null;
+    if (tab === 'top') return choices.bottom?.product || null;
+    return null;
+  }, [tab, choices]);
+
+  // Đếm số lượng sản phẩm trong slot hiện tại
+  const slotAllProducts = useMemo(() => {
+    return products.filter((product) => slotOf(product) === tab);
+  }, [products, tab]);
+  const slotAllCount = slotAllProducts.length;
+  const slotFavCount = useMemo(() => {
+    return slotAllProducts.filter((product) => favorites.includes(product.id)).length;
+  }, [slotAllProducts, favorites]);
+
+  // Danh sách sản phẩm kết hợp điểm phối đồ AI Stylist & Tab yêu thích
+  const visibleProducts = useMemo(() => {
+    const raw = slotAllProducts.filter(
+      (product) =>
+        product.name.toLocaleLowerCase('vi').includes(search.toLocaleLowerCase('vi')) &&
+        (tryonViewTab === 'all' || favorites.includes(product.id))
+    );
+
+    if (!enableAiPairing || !anchorProduct) {
+      return raw.map((p) => ({ product: p, pairing: null as StylePairingResult | null }));
+    }
+
+    const scored = raw.map((product) => ({
+      product,
+      pairing: evaluateStylePairing(anchorProduct, product),
+    }));
+
+    return scored.sort((a, b) => {
+      const recA = a.pairing?.isRecommended ? 1 : 0;
+      const recB = b.pairing?.isRecommended ? 1 : 0;
+      if (recA !== recB) return recB - recA;
+      return (b.pairing?.score || 0) - (a.pairing?.score || 0);
+    });
+  }, [slotAllProducts, search, tryonViewTab, favorites, enableAiPairing, anchorProduct]);
 
   // Tính toán 4 Tension Zones cho 3D Fit Heatmap trên mô hình
   const fitZones = useMemo<FitZoneData[]>(() => {
@@ -293,24 +364,21 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
     const bottomChoice = choices.bottom;
     const dressChoice = choices.dress;
 
-    // Lấy chart số đo áo
     const topChart = (topChoice?.product?.sizeChart?.[topChoice.size] ||
       dressChoice?.product?.sizeChart?.[dressChoice.size] || {}) as Record<string, number>;
     const bottomChart = (bottomChoice?.product?.sizeChart?.[bottomChoice.size] || {}) as Record<string, number>;
 
-    // 1. Vai (Lấy từ áo hoặc default 44)
-    const shoulderGarment = topChart.shoulder ?? topChart.shoulder_width_cm ?? 44;
+    const shoulderGarment = topChart.shoulder ?? topChart.shoulder_width ?? topChart.shoulder_width_cm ?? 44;
     const shoulderEase = Math.round((shoulderGarment - m.shoulder_width_cm) * 10) / 10;
     const shoulderStatus: 'tight' | 'good' | 'loose' =
-      shoulderEase < -1.5 ? 'tight' : shoulderEase > 5 ? 'loose' : 'good';
+      shoulderEase < 0 ? 'tight' : shoulderEase > 8 ? 'loose' : 'good';
     const shoulderLabel =
       shoulderStatus === 'tight'
-        ? `Kích vai (${shoulderEase} cm)`
+        ? `Gò vai (${shoulderEase} cm)`
         : shoulderStatus === 'loose'
-        ? `Xuôi vai (+${shoulderEase} cm)`
-        : `Khớp vai (+${shoulderEase} cm)`;
+        ? `Rộng vai (+${shoulderEase} cm)`
+        : `Vừa vai (+${shoulderEase} cm)`;
 
-    // 2. Ngực (Lấy từ áo hoặc default 100)
     const chestGarment = topChart.bust ?? topChart.chest ?? topChart.chest_cm ?? 100;
     const chestEase = Math.round((chestGarment - m.chest_cm) * 10) / 10;
     const chestStatus: 'tight' | 'good' | 'loose' =
@@ -322,7 +390,6 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
         ? `Rộng ngực (+${chestEase} cm)`
         : `Vừa ngực (+${chestEase} cm)`;
 
-    // 3. Eo (Ưu tiên quần nếu có, hoặc áo)
     const isPantsActive = Boolean(bottomChoice);
     const waistGarment = isPantsActive
       ? (bottomChart.waist ?? bottomChart.waist_cm ?? 80)
@@ -337,7 +404,6 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
         ? `Rộng eo (+${waistEase} cm)`
         : `Vừa eo (+${waistEase} cm)`;
 
-    // 4. Hông (Lấy từ quần hoặc váy)
     const hipGarment = bottomChart.hip ?? bottomChart.hip_cm ?? topChart.hip ?? 98;
     const hipEase = Math.round((hipGarment - m.hip_cm) * 10) / 10;
     const hipStatus: 'tight' | 'good' | 'loose' =
@@ -353,71 +419,48 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
 
     return [
       {
-        id: 'shoulder',
-        name: 'Cầu vai',
-        bodyCm: m.shoulder_width_cm,
-        garmentCm: shoulderGarment,
-        easeCm: shoulderEase,
-        status: shoulderStatus,
-        statusLabel: shoulderLabel,
+        id: 'shoulder', name: 'Cầu vai', bodyCm: m.shoulder_width_cm, garmentCm: shoulderGarment,
+        easeCm: shoulderEase, status: shoulderStatus, statusLabel: shoulderLabel,
         recommendation: shoulderStatus === 'tight' ? 'Nên tăng 1 size để tránh căng nách và gò vai' : undefined,
-        yRatio: 0.815,
-        rx: 0.215,
-        rz: 0.085,
+        yRatio: 0.815, rx: 0.215, rz: 0.085,
       },
       {
-        id: 'chest',
-        name: 'Vòng ngực',
-        bodyCm: m.chest_cm,
-        garmentCm: chestGarment,
-        easeCm: chestEase,
-        status: chestStatus,
-        statusLabel: chestLabel,
+        id: 'chest', name: 'Vòng ngực', bodyCm: m.chest_cm, garmentCm: chestGarment,
+        easeCm: chestEase, status: chestStatus, statusLabel: chestLabel,
         recommendation: chestStatus === 'tight' ? 'Áo bị kích ngực, cử động sẽ bị hạn chế' : undefined,
-        yRatio: 0.745,
-        rx: 0.158,
-        rz: 0.128,
+        yRatio: 0.745, rx: 0.158, rz: 0.128,
       },
       {
-        id: 'waist',
-        name: 'Vòng eo',
-        bodyCm: m.waist_cm,
-        garmentCm: waistGarment,
-        easeCm: waistEase,
-        status: waistStatus,
-        statusLabel: waistLabel,
+        id: 'waist', name: 'Vòng eo', bodyCm: m.waist_cm, garmentCm: waistGarment,
+        easeCm: waistEase, status: waistStatus, statusLabel: waistLabel,
         recommendation: waistStatus === 'tight' ? 'Cạp quần/thắt eo bị chật, nên chọn size lớn hơn' : undefined,
-        yRatio: 0.625,
-        rx: 0.145,
-        rz: 0.105,
+        yRatio: 0.625, rx: 0.145, rz: 0.105,
       },
       {
-        id: 'hip',
-        name: 'Vòng hông',
-        bodyCm: m.hip_cm,
-        garmentCm: hipGarment,
-        easeCm: hipEase,
-        status: hipStatus,
-        statusLabel: hipLabel,
+        id: 'hip', name: 'Vòng hông', bodyCm: m.hip_cm, garmentCm: hipGarment,
+        easeCm: hipEase, status: hipStatus, statusLabel: hipLabel,
         recommendation: hipStatus === 'tight' ? 'Đũng và mông bị căng khi ngồi' : undefined,
-        yRatio: 0.52,
-        rx: 0.175,
-        rz: 0.135,
+        yRatio: 0.52, rx: 0.175, rz: 0.135,
       },
     ];
   }, [body, choices]);
 
   return <div className="outfit-page">
     <header className="outfit-hero">
-      <div><span className="outfit-eyebrow">PHÒNG THỬ ĐỒ CỦA BẠN</span><h1>Một model. Nhiều cách phối.</h1>
-        <p>Chọn áo, đổi quần, tìm bộ đồ hợp với bạn — từ bộ sưu tập hoặc ảnh sản phẩm bên ngoài.</p></div>
-      <button type="button" onClick={onNavigateCatalog}>Khám phá sản phẩm</button>
+      <div>
+        <span className="outfit-eyebrow">PHÒNG THỬ ĐỒ 3D</span>
+        <h1>Một model. Nhiều cách phối.</h1>
+        <p>Chọn áo bên trái, đổi quần mượt mà và ngắm nhìn diện mạo mới trên mô hình 3D bên phải.</p>
+      </div>
+      <button type="button" onClick={onNavigateCatalog}>Khám phá thêm sản phẩm</button>
     </header>
+
     <ol className="outfit-steps" aria-label="Các bước thử đồ">
       <li className={!body ? 'active' : ''}><b>{body ? 'Xong' : '1'}</b> Model của bạn</li>
       <li className={body && !visibleResults.length ? 'active' : ''}><b>2</b> Phối áo & quần</li>
       <li className={visibleResults.length ? 'active' : ''}><b>3</b> Xem & đổi từng món</li>
     </ol>
+
     {restoring && <p role="status">Đang mở phòng thử đồ…</p>}
     {!restoring && <section className="outfit-body-setup" hidden={!!body && !editingBody}>
       <BodyPhotoCapture active={!body || editingBody} />
@@ -425,157 +468,376 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
     </section>}
     {creating && <p className="outfit-progress" role="status">Đang tạo mẫu cơ thể 3D. Bạn có thể giữ nguyên trang này…</p>}
     {error && <p className="outfit-error" role="alert">{error}</p>}
-    {body && !editingBody && <div className="outfit-workspace">
-      <section className="outfit-stage outfit-panel">
-        <div className="outfit-section-heading"><div><span className="outfit-eyebrow">GƯƠNG THỬ ĐỒ 3D</span><h2>Bộ đồ của bạn</h2></div>
-          <button type="button" disabled={disabled} onClick={() => setEditingBody(true)}>Đổi model</button></div>
-        <OutfitViewer
-          bodyUrl={bodyBuilderApi.assetUrl(body)}
-          layers={visibleResults.map((slot) => results[slot]!.layer)}
-          fitZones={visibleResults.length > 0 ? fitZones : []}
-        />
-        <div className="outfit-wearing" aria-label="Trang phục đang hiển thị">
-          {!visibleResults.length && <p>Model đã sẵn sàng. Chọn một chiếc áo và một chiếc quần để bắt đầu.</p>}
-          {visibleResults.map((slot) => <div key={slot}><strong>{LABELS[slot]}</strong><span>{results[slot]!.layer.label}</span><small>{results[slot]!.note} <a href={results[slot]!.layer.url} download>Tải cảnh riêng món này</a></small></div>)}
-        </div>
 
-
-
-        {/* Module M4 Fit Evaluation & Intelligence Panel */}
-        {visibleResults.length > 0 && (
-          <FitEvaluationPanel
-            body={body}
-            garments={visibleResults.map((slot) => ({
-              slot,
-              name: choices[slot]?.product?.name || `Trang phục ${LABELS[slot]}`,
-              brand: choices[slot]?.product?.brand,
-              category: choices[slot]?.type || (slot === 'bottom' ? 'pants' : 't_shirt'),
-              size: choices[slot]?.size || 'M',
-              stretchFactor: choices[slot]?.product?.stretchFactor,
-              sizeChart: choices[slot]?.product?.sizeChart,
-            }))}
-            onOpenAdvisor={(targetSlot) => {
-              setAdvisorTargetSlot((targetSlot as Slot) || tab);
-              setIsAiAdvisorOpen(true);
-            }}
-          />
-        )}
-
-        <p className="outfit-note">Xem trước phối đồ trên cùng model. <a href={bodyBuilderApi.assetUrl(body)} download>Tải model cơ thể</a></p>
-      </section>
-      <section className="outfit-wardrobe outfit-panel">
-        <span className="outfit-eyebrow">TỦ ĐỒ MỞ</span><h2>Hôm nay bạn mặc gì?</h2>
-        <p className="outfit-note">Đổi áo vẫn giữ quần. Đổi quần vẫn giữ áo.</p>
-        <div className="outfit-tabs" role="group" aria-label="Chọn phần trang phục">
-          {SLOTS.map((slot) => <button type="button" key={slot} aria-pressed={tab === slot} className={tab === slot ? 'active' : ''}
-            disabled={disabled} onClick={() => { setTab(slot); setSearch(''); }}>{LABELS[slot]}{choices[slot] ? ' •' : ''}</button>)}
-        </div>
-        {tab === 'dress' && <p className="outfit-note">Váy liền thay cho cả áo và quần trong bộ đồ.</p>}
-        <div className="outfit-source" role="group" aria-label="Nguồn sản phẩm">
-          <button type="button" disabled={disabled} aria-pressed={source === 'catalog'} className={source === 'catalog' ? 'active' : ''} onClick={() => setSource('catalog')}>Trong bộ sưu tập</button>
-          <button type="button" disabled={disabled} aria-pressed={source === 'upload'} className={source === 'upload' ? 'active' : ''} onClick={() => setSource('upload')}>Ảnh sản phẩm ngoài</button>
-        </div>
-        {source === 'catalog' ? <>
-          <label className="outfit-search"><span className="outfit-sr-only">Tìm sản phẩm</span><input type="search" placeholder={`Tìm ${LABELS[tab].toLowerCase()}…`} value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-          <p className="outfit-note">{refitStatus}</p>
-          <div className="outfit-product-grid">
-            {visibleProducts.map((product) => <button key={product.id} type="button" disabled={disabled} className={`outfit-product ${current?.product?.id === product.id ? 'selected' : ''}`}
-              aria-pressed={current?.product?.id === product.id} onClick={() => choose(tab, fromProduct(product))}>
-              <div><img src={product.imageUrl} alt="" loading="lazy" /><span>{product.brand || (product.fittingMode ? 'Asset 3D' : 'Dựng từ ảnh')}</span></div>
-              <strong>{product.name}</strong><small>{product.price ? `${product.price.toLocaleString('vi-VN')}₫` : 'Có trong kho trang phục'}</small>
-            </button>)}
+    {body && !editingBody && (
+      <div className="outfit-workspace">
+        {/* ========================================================================= */}
+        {/* CỘT 1 (BÊN TRÁI): BỘ CHỌN TRANG PHỤC & TỦ ĐỒ (Wardrobe Picker)             */}
+        {/* ========================================================================= */}
+        <section className="outfit-wardrobe outfit-panel">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
+            <span className="outfit-eyebrow">TỦ ĐỒ PHÒNG THỬ</span>
+            <small style={{ color: 'var(--vfit-muted)', fontSize: '0.72rem' }}>Đổi áo giữ quần • Đổi quần giữ áo</small>
           </div>
-          {!visibleProducts.length && <p className="outfit-empty">Chưa có sản phẩm phù hợp. Thử từ khóa khác hoặc tải ảnh sản phẩm của bạn.</p>}
-        </> : <div className="outfit-external">
-          <p>Thấy món đồ ở cửa hàng khác? Lưu ảnh sản phẩm rồi tải vào đây. Dùng ảnh riêng từng món, mặt trước rõ và nền đơn giản.</p>
-          {current?.product ? <button type="button" disabled={disabled} onClick={() => choose(tab, newUpload(tab))}>+ Thêm {LABELS[tab].toLowerCase()} từ ảnh mới</button>
-            : <>
-              <GarmentImageInputs key={tab} files={current?.files || {}} onChange={(files) => update({ files })} disabled={disabled} tryOnImagesOnly />
-              <div className="outfit-fields">
-                <label>Loại trang phục<select disabled={disabled} value={current?.type || TYPES[tab][0].value} onChange={(event) => {
-                  const option = TYPES[tab].find((item) => item.value === event.target.value)!;
-                  update({ type: option.value, length: option.length });
-                }}>{TYPES[tab].map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-                <label>Chiều dài sản phẩm (cm)<input type="number" min={10} max={250} step="0.5" disabled={disabled} value={current?.length ?? TYPES[tab][0].length}
-                  onChange={(event) => { const length = Number(event.target.value); if (Number.isFinite(length)) update({ length }); }} /></label>
-              </div>
-              <p className="outfit-note">Chiều dài đang là giá trị tham khảo; nhập chiều dài thật để căn tỉ lệ. Thiếu ảnh mặt sau sẽ được ước lượng.</p>
-            </>}
-        </div>}
-        {(current?.product || source === 'upload') && (
-          <div className="outfit-size-row" style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-end', marginTop: '0.75rem' }}>
-            <label className="outfit-size" style={{ flex: 1, margin: 0 }}>
-              Kích cỡ trang phục (Size)
-              <select
-                disabled={disabled}
-                value={current?.size || 'M'}
-                onChange={(event) => update({ size: event.target.value })}
-              >
-                {(current?.product?.sizes && current.product.sizes.length > 0
-                  ? current.product.sizes
-                  : ['XS', 'S', 'M', 'L', 'XL', 'XXL']
-                ).map((size) => (
-                  <option key={size} value={size}>
-                    Size {size}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {current?.product && (
+          <h2 style={{ margin: '0.1rem 0 0.8rem', fontSize: '1.25rem' }}>Hôm nay bạn mặc gì?</h2>
+
+          {/* Slot Tabs (Áo / Quần / Váy liền) */}
+          <div className="outfit-tabs" role="group" aria-label="Chọn phần trang phục" style={{ margin: '0.4rem 0 0.75rem' }}>
+            {SLOTS.map((slot) => (
               <button
                 type="button"
-                className="outfit-ai-advisor-btn"
-                style={{
-                  background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '8px',
-                  padding: '0.55rem 0.9rem',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  boxShadow: '0 2px 8px rgba(99, 102, 241, 0.3)',
-                  transition: 'all 0.2s ease',
-                  whiteSpace: 'nowrap',
-                }}
-                onClick={() => {
-                  setAdvisorTargetSlot(tab);
-                  setIsAiAdvisorOpen(true);
-                }}
+                key={slot}
+                aria-pressed={tab === slot}
+                className={tab === slot ? 'active' : ''}
+                disabled={disabled}
+                onClick={() => { setTab(slot); setSearch(''); }}
               >
-                <span>✨ AI Gợi Ý Size</span>
+                {LABELS[slot]}{choices[slot] ? ' •' : ''}
               </button>
+            ))}
+          </div>
+
+          {/* Sub-tabs: Tất cả vs Yêu thích */}
+          <div className="outfit-subtabs">
+            <button
+              type="button"
+              className={tryonViewTab === 'all' ? 'active' : ''}
+              onClick={() => setTryonViewTab('all')}
+            >
+              🏷️ Tất cả ({slotAllCount})
+            </button>
+            <button
+              type="button"
+              className={tryonViewTab === 'favorites' ? 'active' : ''}
+              onClick={() => setTryonViewTab('favorites')}
+            >
+              ❤️ Yêu thích ({slotFavCount})
+            </button>
+          </div>
+
+          {tab === 'dress' && <p className="outfit-note" style={{ margin: '0 0 0.5rem' }}>Váy liền thay cho cả áo và quần trong bộ đồ.</p>}
+
+          {/* Nguồn sản phẩm */}
+          <div className="outfit-source" role="group" aria-label="Nguồn sản phẩm" style={{ marginBottom: '0.65rem' }}>
+            <button type="button" disabled={disabled} aria-pressed={source === 'catalog'} className={source === 'catalog' ? 'active' : ''} onClick={() => setSource('catalog')}>Trong bộ sưu tập</button>
+            <button type="button" disabled={disabled} aria-pressed={source === 'upload'} className={source === 'upload' ? 'active' : ''} onClick={() => setSource('upload')}>Ảnh sản phẩm ngoài</button>
+          </div>
+
+          {source === 'catalog' ? (
+            <>
+              {/* Thanh AI Pairing Slim Bar (Gọn gàng, thanh thoát) */}
+              {anchorProduct && (
+                <div className="ai-pairing-toolbar-slim">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0, flex: 1 }}>
+                    <span style={{ fontSize: '0.9rem' }}>✨</span>
+                    <span style={{ fontSize: '0.74rem', color: '#4c1d95', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      Phối cùng: <strong>{anchorProduct.name}</strong>
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className={`ai-pairing-toggle-btn-slim ${enableAiPairing ? 'active' : ''}`}
+                    onClick={() => setEnableAiPairing(!enableAiPairing)}
+                    title="Bật/tắt gợi ý phối đồ từ AI Stylist"
+                  >
+                    <span>{enableAiPairing ? '✓ AI Đang gợi ý' : 'Bật AI'}</span>
+                  </button>
+                </div>
+              )}
+
+              {/* Ô tìm kiếm */}
+              <label className="outfit-search" style={{ marginBottom: '0.6rem' }}>
+                <span className="outfit-sr-only">Tìm sản phẩm</span>
+                <input
+                  type="search"
+                  placeholder={`Tìm nhanh ${LABELS[tab].toLowerCase()}…`}
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  style={{ padding: '0.55rem 0.75rem', fontSize: '0.8rem' }}
+                />
+              </label>
+
+              {/* Lưới sản phẩm (Product Grid) */}
+              {tryonViewTab === 'favorites' && slotFavCount === 0 ? (
+                <div style={{ padding: '2rem 1rem', textAlign: 'center', backgroundColor: '#f8fafc', borderRadius: '12px', margin: '0.5rem 0' }}>
+                  <span style={{ fontSize: '1.8rem', display: 'block', marginBottom: '0.35rem' }}>🤍</span>
+                  <strong style={{ fontSize: '0.85rem', color: '#1e293b' }}>Chưa có {LABELS[tab].toLowerCase()} yêu thích</strong>
+                  <p style={{ fontSize: '0.75rem', color: '#64748b', margin: '0.3rem 0 0.8rem' }}>
+                    Bấm biểu tượng ❤️ trên các sản phẩm để lưu vào danh sách yêu thích và phối đồ nhanh hơn!
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setTryonViewTab('all')}
+                    style={{ fontSize: '0.75rem', padding: '0.35rem 0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#fff', cursor: 'pointer' }}
+                  >
+                    Xem tất cả {LABELS[tab].toLowerCase()}
+                  </button>
+                </div>
+              ) : (
+                <div className="outfit-product-grid" style={{ maxHeight: '440px', overflowY: 'auto' }}>
+                  {visibleProducts.map(({ product, pairing }) => {
+                    const isSelected = current?.product?.id === product.id;
+                    const isFav = favorites.includes(product.id);
+
+                    return (
+                      <button
+                        key={product.id}
+                        type="button"
+                        disabled={disabled}
+                        className={`outfit-product ${isSelected ? 'selected' : ''} ${pairing?.isRecommended ? 'ai-recommended' : ''}`}
+                        aria-pressed={isSelected}
+                        onClick={() => choose(tab, fromProduct(product))}
+                        title={pairing?.reason || product.name}
+                        style={{ position: 'relative' }}
+                      >
+                        {/* Nút Tim ❤️ nhỏ ở góc */}
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          title={isFav ? 'Bỏ lưu' : 'Lưu yêu thích'}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            favoriteStorage.toggleFavorite(product.id);
+                          }}
+                          style={{
+                            position: 'absolute',
+                            top: '5px',
+                            right: '5px',
+                            background: 'rgba(255, 255, 255, 0.9)',
+                            border: 'none',
+                            borderRadius: '50%',
+                            width: '24px',
+                            height: '24px',
+                            fontSize: '0.75rem',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            zIndex: 10,
+                            boxShadow: '0 2px 4px rgba(0,0,0,0.15)',
+                          }}
+                        >
+                          {isFav ? '❤️' : '🤍'}
+                        </span>
+
+                        {pairing?.isRecommended && (
+                          <span className="ai-pair-badge">
+                            <span>✨ {pairing.score}%</span>
+                          </span>
+                        )}
+                        <div>
+                          <img src={product.imageUrl} alt="" loading="lazy" />
+                          <span>{product.brand || (product.fittingMode ? 'Asset 3D' : 'Dựng từ ảnh')}</span>
+                        </div>
+                        <strong>{product.name}</strong>
+                        {pairing?.isRecommended && (
+                          <span className="ai-pair-reason-tag">
+                            {pairing.tag}
+                          </span>
+                        )}
+                        <small>{product.price ? `${product.price.toLocaleString('vi-VN')}₫` : 'Có sẵn trong kho'}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {!visibleProducts.length && tryonViewTab === 'all' && (
+                <p className="outfit-empty">Chưa có sản phẩm phù hợp. Thử từ khóa khác hoặc tải ảnh sản phẩm ngoài.</p>
+              )}
+            </>
+          ) : (
+            <div className="outfit-external">
+              <p>Thấy món đồ ở cửa hàng khác? Lưu ảnh sản phẩm rồi tải vào đây. Dùng ảnh riêng từng món, mặt trước rõ và nền đơn giản.</p>
+              {current?.product ? (
+                <button type="button" disabled={disabled} onClick={() => choose(tab, newUpload(tab))}>
+                  + Thêm {LABELS[tab].toLowerCase()} từ ảnh mới
+                </button>
+              ) : (
+                <>
+                  <GarmentImageInputs key={tab} files={current?.files || {}} onChange={(files) => update({ files })} disabled={disabled} tryOnImagesOnly />
+                  <div className="outfit-fields">
+                    <label>Loại trang phục<select disabled={disabled} value={current?.type || TYPES[tab][0].value} onChange={(event) => {
+                      const option = TYPES[tab].find((item) => item.value === event.target.value)!;
+                      update({ type: option.value, length: option.length });
+                    }}>{TYPES[tab].map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+                    <label>Chiều dài sản phẩm (cm)<input type="number" min={10} max={250} step="0.5" disabled={disabled} value={current?.length ?? TYPES[tab][0].length}
+                      onChange={(event) => { const length = Number(event.target.value); if (Number.isFinite(length)) update({ length }); }} /></label>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Size Selection & Action CTA */}
+          {(current?.product || source === 'upload') && (
+            <div className="outfit-size-row" style={{ display: 'flex', gap: '0.65rem', alignItems: 'flex-end', marginTop: '0.75rem' }}>
+              <label className="outfit-size" style={{ flex: 1, margin: 0 }}>
+                Kích cỡ (Size)
+                <select
+                  disabled={disabled}
+                  value={current?.size || 'M'}
+                  onChange={(event) => update({ size: event.target.value })}
+                  style={{ padding: '0.55rem' }}
+                >
+                  {(current?.product?.sizes && current.product.sizes.length > 0
+                    ? current.product.sizes
+                    : ['XS', 'S', 'M', 'L', 'XL', 'XXL']
+                  ).map((size) => (
+                    <option key={size} value={size}>
+                      Size {size}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {current?.product && (
+                <button
+                  type="button"
+                  className="outfit-ai-advisor-btn"
+                  style={{
+                    background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '8px',
+                    padding: '0.55rem 0.85rem',
+                    fontSize: '0.8rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    boxShadow: '0 2px 8px rgba(99, 102, 241, 0.3)',
+                    whiteSpace: 'nowrap',
+                  }}
+                  onClick={() => {
+                    setAdvisorTargetSlot(tab);
+                    setIsAiAdvisorOpen(true);
+                  }}
+                >
+                  <span>✨ AI Gợi Ý Size</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Tóm tắt bộ đồ đã chọn & Nút Áp Dụng */}
+          <div className="outfit-selection" style={{ marginTop: '1rem', paddingTop: '0.85rem' }}>
+            <h3 style={{ fontSize: '0.85rem', margin: '0 0 0.6rem' }}>
+              Bộ đồ đã chọn <span>{selectedSlots.length} món</span>
+            </h3>
+            {selectedSlots.map((slot) => (
+              <div className="outfit-selected-row" key={slot} style={{ padding: '0.5rem 0.65rem' }}>
+                <div>
+                  <strong style={{ fontSize: '0.75rem' }}>{LABELS[slot]} · {choices[slot]?.product?.name || 'Ảnh của bạn'}</strong>
+                  <small style={{ fontSize: '0.68rem' }}>{choices[slot]?.key === results[slot]?.key ? '✓ Đang mặc trên model' : 'Chưa áp dụng'}</small>
+                </div>
+                <button type="button" disabled={disabled} aria-label={`Bỏ ${LABELS[slot].toLowerCase()}`} onClick={() => remove(slot)} style={{ padding: '0.25rem 0.5rem', fontSize: '0.7rem' }}>
+                  Bỏ
+                </button>
+              </div>
+            ))}
+
+            <button
+              type="button"
+              className="outfit-primary outfit-apply"
+              disabled={disabled || !pending.length || invalid || selectedSlots.some((slot) => choices[slot]!.length < 10 || choices[slot]!.length > 250)}
+              onClick={() => void apply()}
+              style={{ padding: '0.8rem !important', fontSize: '0.88rem', fontWeight: 800 }}
+            >
+              {busy
+                ? 'Đang mặc thử lên model 3D…'
+                : pending.some(canResumeSlot)
+                ? 'Tiếp tục xử lý bộ đồ'
+                : pending.length
+                ? `✨ Áp dụng ${choices.top && choices.bottom ? 'cả bộ Áo & Quần' : `${pending.length} món đã chọn`} lên Model`
+                : visibleResults.length
+                ? '✓ Bộ đồ đã được cập nhật'
+                : 'Chọn trang phục để bắt đầu'}
+            </button>
+            {status && <p role="status" className="outfit-progress" style={{ marginTop: '0.5rem', padding: '0.6rem' }}>{status}</p>}
+            {notice && !busy && <p role="status" className="outfit-note" style={{ marginTop: '0.5rem' }}>{notice}</p>}
+          </div>
+        </section>
+
+        {/* ========================================================================= */}
+        {/* CỘT 2 (BÊN PHẢI): GƯƠNG THỬ ĐỒ 3D & ĐÁNH GIÁ FIT (Stage)                    */}
+        {/* ========================================================================= */}
+        <section className="outfit-stage outfit-panel">
+          <div className="outfit-section-heading">
+            <div>
+              <span className="outfit-eyebrow">GƯƠNG THỬ ĐỒ 3D</span>
+              <h2>Người mẫu & Trang phục</h2>
+            </div>
+            <button type="button" disabled={disabled} onClick={() => setEditingBody(true)} style={{ fontSize: '0.75rem', padding: '0.4rem 0.75rem' }}>
+              Đổi model
+            </button>
+          </div>
+
+          {/* 3D Canvas Viewer */}
+          <OutfitViewer
+            bodyUrl={bodyBuilderApi.assetUrl(body)}
+            layers={visibleResults.map((slot) => results[slot]!.layer)}
+            fitZones={visibleResults.length > 0 ? fitZones : []}
+          />
+
+          {/* Compact Outfit Status Badges (Gọn gàng, loại bỏ khối text rườm rà dưới model) */}
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '0.75rem', padding: '0.5rem 0.75rem', backgroundColor: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+            <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Đang mặc:</span>
+            {!visibleResults.length ? (
+              <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Chưa mặc trang phục nào. Hãy chọn áo hoặc quần ở cột bên trái.</span>
+            ) : (
+              visibleResults.map((slot) => (
+                <div
+                  key={slot}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    backgroundColor: '#ffffff',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '8px',
+                    padding: '0.2rem 0.55rem',
+                    fontSize: '0.75rem',
+                  }}
+                >
+                  <span>{slot === 'top' ? '👕' : slot === 'bottom' ? '👖' : '👗'}</span>
+                  <strong>{choices[slot]?.product?.name || results[slot]!.layer.label}</strong>
+                  <span style={{ fontSize: '0.68rem', color: '#7c3aed', fontWeight: 700 }}>
+                    ({choices[slot]?.size || 'M'})
+                  </span>
+                </div>
+              ))
             )}
           </div>
-        )}
-        <div className="outfit-selection">
-          <h3>Bộ đồ đã chọn <span>{selectedSlots.length} món</span></h3>
-          {!selectedSlots.length && <p>Chọn áo và quần riêng để phối cùng nhau.</p>}
-          {selectedSlots.map((slot) => <div className="outfit-selected-row" key={slot}>
-            <div><strong>{LABELS[slot]} · {choices[slot]?.product?.name || 'Ảnh của bạn'}</strong><small>{choices[slot]?.key === results[slot]?.key ? 'Đang mặc trên model' : 'Chưa áp dụng'}</small></div>
-            <button type="button" disabled={disabled} aria-label={`Bỏ ${LABELS[slot].toLowerCase()}`} onClick={() => remove(slot)}>Bỏ</button>
-          </div>)}
-          <button type="button" className="outfit-primary outfit-apply" disabled={disabled || !pending.length || invalid || selectedSlots.some((slot) => choices[slot]!.length < 10 || choices[slot]!.length > 250)} onClick={() => void apply()}>
-            {busy
-              ? 'Đang cập nhật bộ đồ…'
-              : pending.some(canResumeSlot)
-              ? 'Tiếp tục xử lý bộ đồ'
-              : pending.length
-              ? `✨ Thử ${choices.top && choices.bottom ? 'cả bộ Áo & Quần' : `${pending.length} món đã chọn`}`
-              : visibleResults.length
-              ? 'Bộ đồ đã được cập nhật'
-              : 'Chọn trang phục để bắt đầu'}
-          </button>
-          {status && <p role="status" className="outfit-progress">{status}</p>}
-          {!busy && pending.some(canResumeSlot) && <p className="outfit-note">Yêu cầu trước đó vẫn đang được xử lý. Bấm tiếp tục để xem tiến độ, hoặc chọn lại món đồ để bắt đầu yêu cầu mới.</p>}
-          {invalid && <p className="outfit-note">Ảnh tải lên chưa được lưu khi rời trang. Chọn lại mặt trước của món chưa áp dụng để tiếp tục.</p>}
-          {notice && !busy && <p role="status" className="outfit-note">{notice}</p>}
-        </div>
-      </section>
-    </div>}
+
+          {/* Module M4 Fit Evaluation & Intelligence Panel (Đặt ngay sát dưới Model) */}
+          {visibleResults.length > 0 && (
+            <div style={{ marginTop: '1rem' }}>
+              <FitEvaluationPanel
+                body={body}
+                garments={visibleResults.map((slot) => ({
+                  slot,
+                  name: choices[slot]?.product?.name || `Trang phục ${LABELS[slot]}`,
+                  brand: choices[slot]?.product?.brand,
+                  category: choices[slot]?.type || (slot === 'bottom' ? 'pants' : 't_shirt'),
+                  size: choices[slot]?.size || 'M',
+                  stretchFactor: choices[slot]?.product?.stretchFactor,
+                  sizeChart: choices[slot]?.product?.sizeChart,
+                }))}
+                onOpenAdvisor={(targetSlot) => {
+                  setAdvisorTargetSlot((targetSlot as Slot) || tab);
+                  setIsAiAdvisorOpen(true);
+                }}
+              />
+            </div>
+          )}
+
+          <p className="outfit-note" style={{ marginTop: '0.85rem' }}>
+            Xem trước phối đồ trên cùng model. <a href={bodyBuilderApi.assetUrl(body)} download>Tải model cơ thể</a>
+          </p>
+        </section>
+      </div>
+    )}
 
     {/* AI Size Advisor Modal */}
     {(() => {
