@@ -37,9 +37,21 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
   // Ghi nhớ ID sản phẩm đang xem bằng Ref để không gây re-render hay tạo vòng lặp state
   const currentViewedIdRef = useRef<string | null>(products[0]?.id || null);
 
-  const [dragStartX, setDragStartX] = useState<number | null>(null);
-  const [dragDeltaX, setDragDeltaX] = useState<number>(0);
+  // Hiệu ứng kéo vuốt xoay quán tính (Momentum Wheel Spin Drag)
+  const dragStartXRef = useRef<number | null>(null);
+  const dragDeltaXRef = useRef<number>(0);
+  const lastMouseXRef = useRef<number>(0);
+  const lastMouseTimeRef = useRef<number>(0);
+  const currentVelocityRef = useRef<number>(0);
+  const spinTimerRef = useRef<any>(null);
+  const hasDraggedRef = useRef<boolean>(false);
   const stageRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (spinTimerRef.current) clearTimeout(spinTimerRef.current);
+    };
+  }, []);
 
   const activeProduct = products[activeIndex] || null;
 
@@ -133,29 +145,120 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
     }
   };
 
-  // Kéo chuột
+  // Kéo chuột quán tính như vòng quay (Momentum Spin Drag)
   const handleMouseDown = (e: React.MouseEvent) => {
-    setDragStartX(e.clientX);
-    setDragDeltaX(0);
-  };
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (dragStartX !== null) {
-      setDragDeltaX(e.clientX - dragStartX);
+    if (e.button !== 0) return;
+    if (spinTimerRef.current) {
+      clearTimeout(spinTimerRef.current);
+      spinTimerRef.current = null;
     }
+    dragStartXRef.current = e.clientX;
+    dragDeltaXRef.current = 0;
+    lastMouseXRef.current = e.clientX;
+    lastMouseTimeRef.current = performance.now();
+    currentVelocityRef.current = 0;
+    hasDraggedRef.current = false;
   };
 
   const handleMouseUp = () => {
-    if (dragStartX !== null) {
-      if (dragDeltaX > 45) {
-        handleStepPrev();
-      } else if (dragDeltaX < -45) {
-        handleStepNext();
+    if (dragStartXRef.current !== null) {
+      const totalDelta = dragDeltaXRef.current;
+      const velocity = currentVelocityRef.current; // px / ms
+      dragStartXRef.current = null;
+      dragDeltaXRef.current = 0;
+
+      const absVelocity = Math.abs(velocity);
+      const absDelta = Math.abs(totalDelta);
+
+      // Nếu kéo với vận tốc hoặc khoảng cách đủ lớn -> Trượt quán tính vòng quay tốc độ cao
+      if (absVelocity > 0.12 || absDelta > 22) {
+        hasDraggedRef.current = true;
+        // Hướng quay: Kéo sang trái (dx < 0) -> chuyển món sau (direction = +1)
+        // Kéo sang phải (dx > 0) -> chuyển món trước (direction = -1)
+        const direction = velocity !== 0 ? (velocity > 0 ? -1 : 1) : (totalDelta > 0 ? -1 : 1);
+
+        // Số bước trượt: Tăng tốc cực mạnh theo tốc độ vuốt chuột (tối đa tới 24 món!)
+        const rawSteps = Math.min(
+          24,
+          Math.max(3, Math.round(absVelocity * 10 + absDelta / 28))
+        );
+
+        let step = 0;
+        let delay = 16; // Bắt đầu xoay siêu tốc (16ms / món)
+
+        const runSpin = () => {
+          setActiveIndex((prev) => {
+            const next = prev + direction;
+            if (next < 0 || next >= products.length) return prev;
+            return next;
+          });
+          step++;
+          if (step < rawSteps) {
+            // Gia tốc hãm phanh mượt mà tự nhiên
+            if (step > rawSteps * 0.7) {
+              delay += 28; // Giai đoạn hãm phanh dừng lại
+            } else if (step > rawSteps * 0.4) {
+              delay += 12; // Giảm tốc nhẹ
+            } else {
+              delay += 3; // Lướt nhanh như vòng quay
+            }
+            spinTimerRef.current = setTimeout(runSpin, delay);
+          } else {
+            setTimeout(() => {
+              hasDraggedRef.current = false;
+            }, 80);
+          }
+        };
+
+        runSpin();
+        setShowActions(true);
+      } else if (absDelta > 8) {
+        hasDraggedRef.current = true;
+        if (totalDelta > 0) handleStepPrev();
+        else handleStepNext();
+        setTimeout(() => {
+          hasDraggedRef.current = false;
+        }, 80);
+      } else {
+        setTimeout(() => {
+          hasDraggedRef.current = false;
+        }, 80);
       }
-      setDragStartX(null);
-      setDragDeltaX(0);
     }
   };
+
+  // Đăng ký listener toàn cục trên window khi chuột kéo ra ngoài vùng hoặc nhả chuột
+  useEffect(() => {
+    const onWindowMouseMove = (e: MouseEvent) => {
+      if (dragStartXRef.current !== null) {
+        const now = performance.now();
+        const dt = now - lastMouseTimeRef.current;
+        const dx = e.clientX - lastMouseXRef.current;
+        dragDeltaXRef.current = e.clientX - dragStartXRef.current;
+        if (Math.abs(dragDeltaXRef.current) > 6) {
+          hasDraggedRef.current = true;
+        }
+        if (dt > 8) {
+          currentVelocityRef.current = dx / dt; // px / ms
+          lastMouseXRef.current = e.clientX;
+          lastMouseTimeRef.current = now;
+        }
+      }
+    };
+
+    const onWindowMouseUp = () => {
+      if (dragStartXRef.current !== null) {
+        handleMouseUp();
+      }
+    };
+
+    window.addEventListener('mousemove', onWindowMouseMove);
+    window.addEventListener('mouseup', onWindowMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', onWindowMouseMove);
+      window.removeEventListener('mouseup', onWindowMouseUp);
+    };
+  }, [products.length]);
 
   if (!products.length) {
     return (
@@ -171,7 +274,7 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
       <div className="vfit-showroom-spotlight" />
       <div className="vfit-showroom-floor-line" />
 
-      {/* Top Bar: Thước điều hướng hợp nhất 10 món & số thứ tự món ở giữa */}
+      {/* Top Bar: Thước điều hướng hợp nhất 10 món & số thứ tự món ở giữa (Bỏ chữ Showroom 3D theo yêu cầu) */}
       <div className="vfit-showroom-topbar">
         <div className="vfit-showroom-unified-badge">
           <button
@@ -185,9 +288,6 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
           </button>
 
           <div className="vfit-showroom-badge-counter">
-            <span>🎪</span>
-            <span className="vfit-counter-label">Showroom 3D</span>
-            <span className="vfit-counter-dot">•</span>
             <span className="vfit-counter-num">Món {activeIndex + 1} / {products.length}</span>
           </div>
 
@@ -239,9 +339,7 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
         className="vfit-rail-stage"
         onWheel={handleWheel}
         onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
+        onDragStart={(e) => e.preventDefault()}
       >
         {products.map((product, idx) => {
           const isActive = idx === activeIndex;
@@ -294,9 +392,15 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
                 zIndex,
                 pointerEvents,
               }}
+              onDragStart={(e) => e.preventDefault()}
               onClick={() => {
-                setActiveIndex(idx);
-                setShowActions(true);
+                if (hasDraggedRef.current) return;
+                if (isActive) {
+                  onViewProductDetail && onViewProductDetail(product);
+                } else {
+                  setActiveIndex(idx);
+                  setShowActions(true);
+                }
               }}
             >
               {/* Pure CSS Metallic Hook */}
@@ -306,16 +410,21 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
               <div className="vfit-hanger-frame" />
 
               {/* Garment Image */}
-              <div className="vfit-garment-body">
+              <div className="vfit-garment-body" onDragStart={(e) => e.preventDefault()}>
                 <img
                   src={product.imageUrl}
                   alt={product.name}
+                  draggable={false}
                   className="vfit-garment-img"
                   style={{
                     filter: isActive
-                      ? itemPairing?.isRecommended
+                      ? isAnchor
+                        ? 'drop-shadow(0 0 28px rgba(234, 179, 8, 0.95)) drop-shadow(0 20px 30px rgba(124, 58, 237, 0.65))'
+                        : itemPairing?.isRecommended
                         ? 'drop-shadow(0 20px 28px rgba(124, 58, 237, 0.45))'
                         : 'drop-shadow(0 20px 28px rgba(30, 20, 10, 0.3))'
+                      : isAnchor
+                      ? 'drop-shadow(0 0 22px rgba(234, 179, 8, 0.85))'
                       : itemPairing?.isRecommended
                       ? 'drop-shadow(0 10px 16px rgba(124, 58, 237, 0.35))'
                       : 'drop-shadow(0 8px 14px rgba(30, 20, 10, 0.16))',
@@ -348,26 +457,30 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
                   </div>
                 )}
 
-                {/* Badge Món chủ đạo */}
+                {/* Badge Món chủ đạo đang chọn (Nổi bật vượt trội) */}
                 {isAnchor && (
                   <div
                     style={{
                       position: 'absolute',
-                      top: '14px',
+                      top: '12px',
                       left: '50%',
                       transform: 'translateX(-50%)',
-                      background: '#7c3aed',
-                      color: '#ffffff',
-                      fontSize: '0.7rem',
-                      fontWeight: 800,
-                      padding: '0.2rem 0.6rem',
+                      background: 'linear-gradient(135deg, #1e1b4b 0%, #7c3aed 100%)',
+                      border: '1.5px solid #fbbf24',
+                      color: '#fef08a',
+                      fontSize: '0.72rem',
+                      fontWeight: 900,
+                      padding: '0.25rem 0.75rem',
                       borderRadius: '9999px',
-                      boxShadow: '0 4px 12px rgba(124, 58, 237, 0.45)',
-                      zIndex: 10,
+                      boxShadow: '0 4px 16px rgba(124, 58, 237, 0.6), 0 0 12px rgba(251, 191, 36, 0.6)',
+                      zIndex: 14,
                       whiteSpace: 'nowrap',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.3rem',
                     }}
                   >
-                    🎯 Món phối
+                    <span>👑 MÓN ĐANG CHỌN</span>
                   </div>
                 )}
 
@@ -404,19 +517,32 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
           className="vfit-minimal-dock-cluster"
           style={{ bottom: hasDockItems ? '82px' : '20px' }}
         >
-          {/* Thông tin sản phẩm */}
-          <div style={{ textAlign: 'center' }}>
+          {/* Thông tin sản phẩm (Nhấn vào mở modal chi tiết) */}
+          <div
+            style={{ textAlign: 'center', cursor: onViewProductDetail ? 'pointer' : 'default' }}
+            onClick={() => {
+              if (hasDraggedRef.current) return;
+              onViewProductDetail && onViewProductDetail(activeProduct);
+            }}
+            title="Nhấn để xem chi tiết kích cỡ & số đo sản phẩm"
+          >
             <h3 className="vfit-minimal-title">
               {activeProduct.name}
             </h3>
             <div className="vfit-minimal-sub">
-              <span style={{ color: '#080a61', fontWeight: 800 }}>
-                {activeProduct.fittingMode ? 'Có sẵn để thử 3D' : `${activeProduct.price.toLocaleString('vi-VN')}₫`}
+              <span style={{ color: '#b91c1c', fontWeight: 800, fontSize: '0.98rem' }}>
+                {activeProduct.price.toLocaleString('vi-VN')}₫
               </span>
               <span>•</span>
               <span>{activeProduct.categoryLabel}</span>
               <span>•</span>
               <span style={{ color: '#059669', fontWeight: 700 }}>Size {activeProduct.sizes.join(', ')}</span>
+              {activeProduct.fittingMode && (
+                <>
+                  <span>•</span>
+                  <span style={{ color: '#0284c7', fontWeight: 700 }}>✓ Sẵn sàng thử 3D</span>
+                </>
+              )}
               {activePairing?.isRecommended && (
                 <>
                   <span>•</span>
@@ -425,6 +551,9 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
                   </span>
                 </>
               )}
+            </div>
+            <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.15rem' }}>
+              (Nhấn vào sản phẩm để xem bảng kích cỡ chi tiết)
             </div>
           </div>
 
@@ -450,18 +579,6 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
               >
                 <span>{anchorProduct?.id === activeProduct.id ? '🎯 Đang phối' : '🎯 Gợi ý phối'}</span>
               </button>
-
-              {/* 3. Nút AI Size */}
-              {onViewProductDetail && (
-                <button
-                  type="button"
-                  className="vfit-pill-btn secondary"
-                  onClick={() => onViewProductDetail(activeProduct)}
-                  title="Xem bảng kích cỡ & AI gợi ý size"
-                >
-                  <span>✨ Size</span>
-                </button>
-              )}
 
               {/* 4. Nút Tim Yêu thích */}
               <button

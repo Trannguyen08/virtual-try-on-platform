@@ -254,6 +254,10 @@
   height: 100%;
   object-fit: contain;
   transition: transform 0.3s ease, filter 0.3s ease;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
 }
 
 /* Floor Shadow */
