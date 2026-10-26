@@ -6,6 +6,7 @@ import { favoriteStorage } from '../../services/favoriteStorage';
 import { DockState, outfitDockStorage } from '../../services/outfitDockStorage';
 import { OutfitDockBar } from '../../components/catalog/OutfitDockBar';
 import { OutfitConfirmationModal } from '../../components/catalog/OutfitConfirmationModal';
+import { VirtualShowroomRail } from '../../components/catalog/VirtualShowroomRail';
 import '../../styles/outfit.css';
 
 interface CatalogPageProps {
@@ -32,10 +33,16 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   const [catalogViewTab, setCatalogViewTab] = useState<'all' | 'favorites'>('all');
   const [favorites, setFavorites] = useState<string[]>(() => favoriteStorage.getFavorites());
 
+  // Drawer / Popover bộ lọc chi tiết
+  const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState<boolean>(false);
+
   // AI Stylist Smart Outfit Pairing States
   const [anchorProduct, setAnchorProduct] = useState<Product | null>(null);
   const [enableAiPairing, setEnableAiPairing] = useState<boolean>(true);
   const [recommendScope, setRecommendScope] = useState<'all' | 'favorites'>('all');
+
+  // Chế độ xem: 3D Virtual Showroom Rail (Giá treo đồ 3D) vs Lưới Grid truyền thống
+  const [displayMode, setDisplayMode] = useState<'showroom' | 'grid'>('showroom');
 
   // Khay trang bị đồ & Modal xác nhận thử 3D
   const [dock, setDock] = useState<DockState>(() => outfitDockStorage.getDock());
@@ -48,7 +55,6 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
     const unsubDock = outfitDockStorage.subscribe(() => {
       const currentDock = outfitDockStorage.getDock();
       setDock(currentDock);
-      // Tự động đồng bộ anchorProduct theo món đang có trong khay
       if (!anchorProduct) {
         if (currentDock.top) setAnchorProduct(currentDock.top.product);
         else if (currentDock.bottom) setAnchorProduct(currentDock.bottom.product);
@@ -60,7 +66,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
     };
   }, [anchorProduct]);
 
-  // Categories list with count
+  // Danh mục sản phẩm
   const categories = [
     { key: 'all', label: 'Tất cả' },
     { key: 't_shirt', label: 'Áo thun' },
@@ -82,6 +88,16 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
     { name: 'Hồng Pastel', hex: '#f9d5e5', label: 'Hồng' },
   ];
 
+  // Đếm số lượng bộ lọc chi tiết đang kích hoạt (khác mặc định)
+  const activeFiltersCount = useMemo(() => {
+    let count = 0;
+    if (selectedGender !== 'all') count++;
+    if (selectedSize !== 'all') count++;
+    if (selectedColor !== 'all') count++;
+    if (maxPrice < 2000000) count++;
+    return count;
+  }, [selectedGender, selectedSize, selectedColor, maxPrice]);
+
   const handleResetFilters = () => {
     setSelectedCategory('all');
     setSelectedGender('all');
@@ -98,12 +114,9 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
     const currentSlotItem = isTop ? dock.top : dock.bottom;
 
     if (currentSlotItem?.product.id === product.id) {
-      // Đã có -> Gỡ bỏ khỏi khay
       outfitDockStorage.removeItem(isTop ? 'top' : 'bottom');
     } else {
-      // Chưa có -> Đưa vào khay
       outfitDockStorage.setItem(product);
-      // Tự động đặt làm món chủ đạo để gợi ý món đối ứng
       setAnchorProduct(product);
       setEnableAiPairing(true);
     }
@@ -161,18 +174,19 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
       return true;
     });
 
-    // Nếu không bật AI Pairing hoặc chưa chọn món chủ đạo
     if (!enableAiPairing || !anchorProduct) {
-      return raw.map((product) => ({
-        product,
-        pairing: null as StylePairingResult | null,
-        isAnchor: anchorProduct?.id === product.id,
-      })).sort((a, b) => {
-        if (sortBy === 'price-asc') return a.product.price - b.product.price;
-        if (sortBy === 'price-desc') return b.product.price - a.product.price;
-        if (sortBy === 'newest') return (b.product.isNew ? 1 : 0) - (a.product.isNew ? 1 : 0);
-        return (b.product.tryCount || 0) - (a.product.tryCount || 0);
-      });
+      return raw
+        .map((product) => ({
+          product,
+          pairing: null as StylePairingResult | null,
+          isAnchor: anchorProduct?.id === product.id,
+        }))
+        .sort((a, b) => {
+          if (sortBy === 'price-asc') return a.product.price - b.product.price;
+          if (sortBy === 'price-desc') return b.product.price - a.product.price;
+          if (sortBy === 'newest') return (b.product.isNew ? 1 : 0) - (a.product.isNew ? 1 : 0);
+          return (b.product.tryCount || 0) - (a.product.tryCount || 0);
+        });
     }
 
     // Chấm điểm phối đồ theo món chủ đạo
@@ -183,485 +197,434 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
     }));
 
     return scored.sort((a, b) => {
-      // Món chủ đạo luôn lên vị trí số 1
       if (a.isAnchor) return -1;
       if (b.isAnchor) return 1;
 
-      // Ưu tiên các món được AI khuyên dùng
       const recA = a.pairing?.isRecommended ? 1 : 0;
       const recB = b.pairing?.isRecommended ? 1 : 0;
       if (recA !== recB) return recB - recA;
 
-      // Sắp xếp theo điểm số phối đồ cao nhất
       const scoreDiff = (b.pairing?.score || 0) - (a.pairing?.score || 0);
       if (Math.abs(scoreDiff) > 1) return scoreDiff;
 
-      // Fallback theo bộ lọc người dùng
       if (sortBy === 'price-asc') return a.product.price - b.product.price;
       if (sortBy === 'price-desc') return b.product.price - a.product.price;
       if (sortBy === 'newest') return (b.product.isNew ? 1 : 0) - (a.product.isNew ? 1 : 0);
       return (b.product.tryCount || 0) - (a.product.tryCount || 0);
     });
-  }, [products, catalogViewTab, favorites, recommendScope, selectedCategory, selectedGender, selectedSize, selectedColor, maxPrice, searchQuery, sortBy, enableAiPairing, anchorProduct]);
+  }, [
+    products,
+    catalogViewTab,
+    favorites,
+    recommendScope,
+    selectedCategory,
+    selectedGender,
+    selectedSize,
+    selectedColor,
+    maxPrice,
+    searchQuery,
+    sortBy,
+    enableAiPairing,
+    anchorProduct,
+  ]);
 
   return (
-    <div className="vfit-catalog-page" style={{ width: '100%', minHeight: '100vh', backgroundColor: '#fdfcfe', paddingTop: '5.5rem', paddingBottom: '7rem' }}>
-      {refitStatus && <p role="status" className="vfit-catalog-status">{refitStatus}</p>}
+    <div
+      className="vfit-catalog-page-fullscreen"
+      style={{
+        width: '100vw',
+        height: 'calc(100vh - 5rem)',
+        marginTop: '5rem',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+        position: 'relative',
+        backgroundColor: '#f8fafc',
+      }}
+    >
 
-      {/* Top Editorial Breadcrumbs & Header */}
-      <section className="vfit-catalog-heading" style={{ maxWidth: '1280px', margin: '0 auto', padding: '1.5rem 2rem 1rem 2rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: 'var(--vfit-secondary)' }}>
-          <span style={{ cursor: 'pointer', color: 'var(--vfit-primary-container)', fontWeight: 600 }} onClick={onNavigateHome}>
-            Trang chủ
-          </span>
-          <span>/</span>
-          <span style={{ color: 'var(--vfit-on-surface)', fontWeight: 700 }}>Danh mục sản phẩm</span>
-          <span style={{ marginLeft: '0.5rem', backgroundColor: 'var(--vfit-secondary-container)', color: 'var(--vfit-primary-container)', padding: '0.15rem 0.65rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: 600 }}>
-            {filteredProducts.length} mẫu sẵn sàng thử 3D
-          </span>
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', marginTop: '0.75rem', gap: '1rem' }}>
-          <div>
-            <h1 style={{ fontSize: '2.5rem', fontWeight: 800, color: 'var(--vfit-on-surface)', letterSpacing: '-0.03em', margin: 0, textTransform: 'uppercase' }}>
-              BỘ SƯU TẬP TRANG PHỤC
-            </h1>
-            <p style={{ color: 'var(--vfit-secondary)', fontSize: '0.95rem', marginTop: '0.35rem', marginBottom: 0 }}>
-              Chọn trang phục đưa vào khay phối đồ để AI gợi ý set đồ hòa hợp nhất và trải nghiệm phòng thử 3D thời gian thực.
-            </p>
-          </div>
-        </div>
-
-        {/* 2 Tab Chính: TẤT CẢ SẢN PHẨM vs HÀNG ĐỢI THỬ / YÊU THÍCH */}
-        <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.5rem', borderBottom: '1px solid var(--vfit-border-subtle)', paddingBottom: '0.5rem' }}>
-          <button
-            type="button"
-            onClick={() => setCatalogViewTab('all')}
-            style={{
-              padding: '0.65rem 1.25rem',
-              borderRadius: '12px',
-              border: 'none',
-              backgroundColor: catalogViewTab === 'all' ? 'var(--vfit-primary-container)' : '#f1f5f9',
-              color: catalogViewTab === 'all' ? '#ffffff' : '#475569',
-              fontSize: '0.88rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              transition: 'all 0.2s ease',
-            }}
-          >
-            <span>🏷️ Tất cả sản phẩm</span>
-            <span style={{ fontSize: '0.75rem', opacity: 0.9 }}>({products.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setCatalogViewTab('favorites')}
-            style={{
-              padding: '0.65rem 1.25rem',
-              borderRadius: '12px',
-              border: 'none',
-              backgroundColor: catalogViewTab === 'favorites' ? '#e11d48' : '#f1f5f9',
-              color: catalogViewTab === 'favorites' ? '#ffffff' : '#475569',
-              fontSize: '0.88rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.45rem',
-              transition: 'all 0.2s ease',
-            }}
-          >
-            <span>❤️ Hàng đợi thử / Yêu thích</span>
-            <span style={{ fontSize: '0.75rem', opacity: 0.9 }}>({favorites.length})</span>
-          </button>
-        </div>
-      </section>
-
-      {/* Main Dual-Column Layout */}
-      <div
+      {/* ====================================================================
+          TOP HORIZONTAL TASKBAR (BỘ LỌC DẠNG TASKBAR NGANG GỌN GÀNG)
+          ==================================================================== */}
+      <header
         style={{
-          maxWidth: '1280px',
-          margin: '0 auto',
-          padding: '1.5rem 2rem',
-          display: 'grid',
-          gridTemplateColumns: '280px 1fr',
-          gap: '2.5rem',
-          alignItems: 'start',
+          height: '52px',
+          backgroundColor: '#ffffff',
+          borderBottom: '1px solid #e2e8f0',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '0 1.25rem',
+          gap: '0.75rem',
+          flexShrink: 0,
+          zIndex: 40,
+          boxShadow: '0 1px 4px rgba(0, 0, 0, 0.03)',
         }}
       >
-        {/* Left Sidebar Filter Panel */}
-        <aside
-          style={{
-            backgroundColor: 'var(--vfit-surface-card)',
-            padding: '1.5rem',
-            borderRadius: 'var(--vfit-radius-xl)',
-            boxShadow: '0 4px 16px rgba(8, 10, 97, 0.03)',
-            position: 'sticky',
-            top: '6.5rem',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-            <h2 style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0, color: 'var(--vfit-on-surface)' }}>
-              BỘ LỌC TÌM KIẾM
-            </h2>
+        {/* Left Section: View Tabs & Quick Category Filter Pills */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', overflowX: 'auto' }}>
+          {/* View Tab Buttons */}
+          <div style={{ display: 'flex', gap: '0.25rem', backgroundColor: '#f1f5f9', padding: '0.2rem', borderRadius: '10px' }}>
             <button
               type="button"
-              onClick={handleResetFilters}
+              onClick={() => setCatalogViewTab('all')}
               style={{
-                background: 'none',
+                padding: '0.3rem 0.7rem',
+                borderRadius: '8px',
                 border: 'none',
-                color: 'var(--vfit-primary-container)',
-                fontSize: '0.8rem',
-                fontWeight: 600,
+                backgroundColor: catalogViewTab === 'all' ? '#1e1b4b' : 'transparent',
+                color: catalogViewTab === 'all' ? '#ffffff' : '#64748b',
+                fontSize: '0.78rem',
+                fontWeight: 700,
                 cursor: 'pointer',
-                padding: 0,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+                transition: 'all 0.15s ease',
+                whiteSpace: 'nowrap',
               }}
             >
-              Xóa bộ lọc
+              <span>🏷️ Tất cả</span>
+              <span style={{ fontSize: '0.7rem', opacity: 0.85 }}>({products.length})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCatalogViewTab('favorites')}
+              style={{
+                padding: '0.3rem 0.7rem',
+                borderRadius: '8px',
+                border: 'none',
+                backgroundColor: catalogViewTab === 'favorites' ? '#e11d48' : 'transparent',
+                color: catalogViewTab === 'favorites' ? '#ffffff' : '#64748b',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+                transition: 'all 0.15s ease',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <span>❤️ Hàng đợi</span>
+              <span style={{ fontSize: '0.7rem', opacity: 0.85 }}>({favorites.length})</span>
             </button>
           </div>
 
-          {/* Search Box */}
-          <div style={{ marginBottom: '1.5rem' }}>
+          <div style={{ width: '1px', height: '22px', backgroundColor: '#e2e8f0', margin: '0 0.25rem' }} />
+
+          {/* Quick Category Filter Pills */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+            {categories.map((cat) => {
+              const active = selectedCategory === cat.key;
+              const count = cat.key === 'all'
+                ? products.length
+                : products.filter((p) => p.category === cat.key).length;
+
+              return (
+                <button
+                  key={cat.key}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat.key)}
+                  style={{
+                    padding: '0.3rem 0.65rem',
+                    borderRadius: '8px',
+                    border: active ? '1px solid #1e1b4b' : '1px solid transparent',
+                    backgroundColor: active ? '#1e1b4b' : '#f8fafc',
+                    color: active ? '#ffffff' : '#475569',
+                    fontSize: '0.78rem',
+                    fontWeight: active ? 700 : 500,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.3rem',
+                    transition: 'all 0.15s ease',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <span>{cat.label}</span>
+                  <span style={{ fontSize: '0.68rem', opacity: active ? 0.9 : 0.6 }}>({count})</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Center & Right Section: Search + Filter Drawer Toggle + Sort + 3D View Toggle */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          {/* Quick Search Box */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              backgroundColor: '#f1f5f9',
+              borderRadius: '8px',
+              padding: '0.25rem 0.6rem',
+              gap: '0.35rem',
+              width: '180px',
+            }}
+          >
+            <span style={{ fontSize: '0.75rem', color: '#64748b' }}>🔍</span>
+            <input
+              type="text"
+              placeholder="Tìm tên, vải..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{
+                border: 'none',
+                background: 'transparent',
+                outline: 'none',
+                fontSize: '0.78rem',
+                color: '#1e293b',
+                width: '100%',
+              }}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '0.75rem', padding: 0 }}
+              >
+                ✕
+              </button>
+            )}
+          </div>
+
+          {/* Button mở Drawer Bộ lọc chi tiết */}
+          <button
+            type="button"
+            onClick={() => setIsFilterDrawerOpen(true)}
+            style={{
+              padding: '0.35rem 0.75rem',
+              borderRadius: '8px',
+              border: activeFiltersCount > 0 ? '1px solid #7c3aed' : '1px solid #cbd5e1',
+              backgroundColor: activeFiltersCount > 0 ? '#faf5ff' : '#ffffff',
+              color: activeFiltersCount > 0 ? '#7c3aed' : '#334155',
+              fontSize: '0.78rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span>⚡ Bộ lọc</span>
+            {activeFiltersCount > 0 && (
+              <span
+                style={{
+                  backgroundColor: '#7c3aed',
+                  color: '#ffffff',
+                  borderRadius: '9999px',
+                  padding: '0.05rem 0.4rem',
+                  fontSize: '0.68rem',
+                  fontWeight: 800,
+                }}
+              >
+                {activeFiltersCount}
+              </span>
+            )}
+          </button>
+
+          {/* Sắp xếp */}
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as any)}
+            style={{
+              padding: '0.35rem 0.65rem',
+              borderRadius: '8px',
+              border: '1px solid #cbd5e1',
+              backgroundColor: '#ffffff',
+              color: '#334155',
+              fontSize: '0.78rem',
+              fontWeight: 600,
+              outline: 'none',
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <option value="popular">Phổ biến</option>
+            <option value="newest">Mới nhất</option>
+            <option value="price-asc">Giá: Thấp → Cao</option>
+            <option value="price-desc">Giá: Cao → Thấp</option>
+          </select>
+
+          {/* AI Pairing Status Chip */}
+          {anchorProduct && (
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                backgroundColor: 'var(--vfit-surface-container-low)',
-                border: '1px solid var(--vfit-border-subtle)',
-                borderRadius: 'var(--vfit-radius-md)',
-                padding: '0.5rem 0.75rem',
-                gap: '0.5rem',
+                gap: '0.35rem',
+                backgroundColor: '#faf5ff',
+                border: '1px solid #c084fc',
+                padding: '0.25rem 0.6rem',
+                borderRadius: '8px',
+                fontSize: '0.75rem',
+                color: '#7c3aed',
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
               }}
             >
-              <input
-                type="text"
-                placeholder="Tìm tên trang phục, chất liệu..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                style={{
-                  border: 'none',
-                  background: 'transparent',
-                  outline: 'none',
-                  fontSize: '0.85rem',
-                  color: 'var(--vfit-on-surface)',
-                  width: '100%',
-                }}
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  style={{ background: 'none', border: 'none', color: 'var(--vfit-secondary)', cursor: 'pointer', fontSize: '0.75rem' }}
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Category Filter */}
-          <div style={{ marginBottom: '1.5rem' }}>
-            <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--vfit-on-surface)', textTransform: 'uppercase', marginBottom: '0.75rem', letterSpacing: '0.05em' }}>
-              DANH MỤC
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-              {categories.map((cat) => {
-                const count = cat.key === 'all'
-                  ? products.length
-                  : products.filter((p) => p.category === cat.key).length;
-                const active = selectedCategory === cat.key;
-                return (
-                  <button
-                    key={cat.key}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat.key)}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '0.5rem 0.75rem',
-                      borderRadius: 'var(--vfit-radius-sm)',
-                      backgroundColor: active ? 'var(--vfit-primary-container)' : 'transparent',
-                      color: active ? '#ffffff' : 'var(--vfit-secondary)',
-                      border: 'none',
-                      cursor: 'pointer',
-                      fontSize: '0.85rem',
-                      fontWeight: active ? 700 : 500,
-                      transition: 'all 0.15s ease',
-                      textAlign: 'left',
-                    }}
-                  >
-                    <span>{cat.label}</span>
-                    <span
-                      style={{
-                        fontSize: '0.75rem',
-                        padding: '0.1rem 0.45rem',
-                        borderRadius: '9999px',
-                        backgroundColor: active ? 'rgba(255, 255, 255, 0.25)' : 'var(--vfit-surface-container-low)',
-                        color: active ? '#ffffff' : 'var(--vfit-outline)',
-                      }}
-                    >
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Gender Filter */}
-          <div style={{ marginBottom: '1.5rem' }}>
-            <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--vfit-on-surface)', textTransform: 'uppercase', marginBottom: '0.75rem', letterSpacing: '0.05em' }}>
-              DÒNG TRANG PHỤC
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-              {[
-                { key: 'all', label: 'Tất cả' },
-                { key: 'female', label: 'Nữ (Womenswear)' },
-                { key: 'male', label: 'Nam (Menswear)' },
-                { key: 'unisex', label: 'Unisex Capsule' },
-              ].map((g) => (
-                <label
-                  key={g.key}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    fontSize: '0.85rem',
-                    color: selectedGender === g.key ? 'var(--vfit-on-surface)' : 'var(--vfit-secondary)',
-                    fontWeight: selectedGender === g.key ? 700 : 400,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <input
-                    type="radio"
-                    name="gender"
-                    checked={selectedGender === g.key}
-                    onChange={() => setSelectedGender(g.key)}
-                    style={{ accentColor: 'var(--vfit-primary-container)', cursor: 'pointer' }}
-                  />
-                  <span>{g.label}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          {/* Size Filter */}
-          <div style={{ marginBottom: '1.5rem' }}>
-            <div style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--vfit-on-surface)', textTransform: 'uppercase', marginBottom: '0.75rem', letterSpacing: '0.05em' }}>
-              KÍCH THƯỚC (SIZE)
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.4rem' }}>
+              <span>✨ Đang phối: {anchorProduct.name.length > 16 ? anchorProduct.name.slice(0, 14) + '...' : anchorProduct.name}</span>
               <button
                 type="button"
-                onClick={() => setSelectedSize('all')}
-                style={{
-                  padding: '0.45rem',
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
-                  borderRadius: 'var(--vfit-radius-sm)',
-                  border: selectedSize === 'all' ? '2px solid var(--vfit-primary-container)' : '1px solid var(--vfit-border-subtle)',
-                  backgroundColor: selectedSize === 'all' ? 'var(--vfit-primary-container)' : 'transparent',
-                  color: selectedSize === 'all' ? '#ffffff' : 'var(--vfit-on-surface)',
-                  cursor: 'pointer',
-                }}
+                onClick={() => setAnchorProduct(null)}
+                style={{ background: 'none', border: 'none', color: '#7c3aed', cursor: 'pointer', padding: 0, fontWeight: 800 }}
+                title="Hủy chọn món chủ đạo"
               >
-                Tất cả
+                ✕
               </button>
-              {sizes.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setSelectedSize(s)}
-                  style={{
-                    padding: '0.45rem',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    borderRadius: 'var(--vfit-radius-sm)',
-                    border: selectedSize === s ? '2px solid var(--vfit-primary-container)' : '1px solid var(--vfit-border-subtle)',
-                    backgroundColor: selectedSize === s ? 'var(--vfit-primary-container)' : 'transparent',
-                    color: selectedSize === s ? '#ffffff' : 'var(--vfit-on-surface)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
-        </aside>
-
-        {/* Right Main Grid */}
-        <main>
-          {/* AI Stylist Smart Outfit Pairing Banner (khi có Anchor Product) */}
-          {anchorProduct && (
-            <div className="ai-pairing-toolbar" style={{ marginBottom: '1.25rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <span style={{ fontSize: '1.2rem' }}>✨</span>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <span style={{ fontSize: '0.85rem' }}>Món chủ đạo:</span>
-                    <strong>{anchorProduct.name}</strong>
-                    <span style={{ fontSize: '0.72rem', backgroundColor: '#7c3aed', color: '#fff', padding: '0.1rem 0.45rem', borderRadius: '4px' }}>
-                      {anchorProduct.categoryLabel}
-                    </span>
-                  </div>
-                  <span style={{ fontSize: '0.75rem', color: '#6d28d9' }}>
-                    AI đang gợi ý các mẫu {anchorProduct.category === 'pants' ? 'Áo' : 'Quần'} tương thích nhất ở bên dưới
-                  </span>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                {/* Toggle gợi ý từ Hàng đợi hay Toàn bộ */}
-                {favorites.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setRecommendScope(recommendScope === 'all' ? 'favorites' : 'all')}
-                    style={{
-                      padding: '0.4rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid #7c3aed',
-                      backgroundColor: recommendScope === 'favorites' ? '#7c3aed' : '#ffffff',
-                      color: recommendScope === 'favorites' ? '#ffffff' : '#7c3aed',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {recommendScope === 'favorites' ? '❤️ Chỉ từ Hàng đợi' : '🌐 Toàn bộ sản phẩm'}
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  className={`ai-pairing-toggle-btn ${enableAiPairing ? 'active' : ''}`}
-                  onClick={() => setEnableAiPairing(!enableAiPairing)}
-                >
-                  <span>{enableAiPairing ? '✓ AI Đang gợi ý' : 'Bật AI gợi ý'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setAnchorProduct(null)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: '#64748b',
-                    fontSize: '0.8rem',
-                    fontWeight: 650,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Hủy phối ✕
-                </button>
-              </div>
             </div>
           )}
 
-          {/* Controls Bar: Results Count & Sort Dropdown */}
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              backgroundColor: 'var(--vfit-surface-card)',
-              padding: '0.85rem 1.25rem',
-              borderRadius: 'var(--vfit-radius-lg)',
-              boxShadow: '0 2px 8px rgba(8, 10, 97, 0.02)',
-              marginBottom: '1.5rem',
-              flexWrap: 'wrap',
-              gap: '1rem',
-            }}
-          >
-            <div style={{ fontSize: '0.9rem', color: 'var(--vfit-secondary)' }}>
-              Hiển thị <strong style={{ color: 'var(--vfit-on-surface)' }}>{filteredProducts.length}</strong> sản phẩm
-              {catalogViewTab === 'favorites' && ' (trong hàng đợi thử của bạn)'}
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--vfit-secondary)' }}>Sắp xếp theo:</span>
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
-                style={{
-                  padding: '0.4rem 0.85rem',
-                  borderRadius: 'var(--vfit-radius-md)',
-                  border: '1px solid var(--vfit-border-subtle)',
-                  backgroundColor: 'var(--vfit-surface-container-low)',
-                  color: 'var(--vfit-on-surface)',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  outline: 'none',
-                  cursor: 'pointer',
-                }}
-              >
-                <option value="popular">Được thử nhiều nhất</option>
-                <option value="newest">Mới nhất</option>
-                <option value="price-asc">Giá: Thấp đến Cao</option>
-                <option value="price-desc">Giá: Cao đến Thấp</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Grid Products */}
-          {filteredProducts.length === 0 ? (
-            <div
+          {/* View Mode Toggle: 3D Showroom Rail vs Grid */}
+          <div style={{ display: 'flex', gap: '0.25rem', backgroundColor: '#f1f5f9', padding: '0.2rem', borderRadius: '10px' }}>
+            <button
+              type="button"
+              onClick={() => setDisplayMode('showroom')}
               style={{
-                textAlign: 'center',
-                padding: '4rem 2rem',
-                backgroundColor: 'var(--vfit-surface-card)',
-                borderRadius: 'var(--vfit-radius-xl)',
+                padding: '0.3rem 0.65rem',
+                borderRadius: '8px',
+                border: 'none',
+                backgroundColor: displayMode === 'showroom' ? '#080a61' : 'transparent',
+                color: displayMode === 'showroom' ? '#ffffff' : '#64748b',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.25rem',
+                transition: 'all 0.15s ease',
+                whiteSpace: 'nowrap',
               }}
             >
-              {catalogViewTab === 'favorites' ? (
-                <>
-                  <div style={{ fontSize: '2.5rem', marginBottom: '0.75rem' }}>🤍</div>
-                  <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--vfit-on-surface)' }}>
-                    Hàng đợi thử đồ đang trống
-                  </h3>
-                  <p style={{ color: 'var(--vfit-secondary)', fontSize: '0.9rem', margin: '0.5rem 0 1.5rem 0', maxWidth: '480px', marginInline: 'auto' }}>
-                    Hãy bấm biểu tượng ❤️ trên các sản phẩm bạn thích để lưu vào hàng đợi và dễ dàng chọn phối áo - quần!
-                  </p>
-                  <button
-                    type="button"
-                    className="vfit-btn-primary"
-                    style={{ width: 'auto', display: 'inline-flex', padding: '0 1.75rem' }}
-                    onClick={() => setCatalogViewTab('all')}
-                  >
-                    Khám phá tất cả sản phẩm
-                  </button>
-                </>
-              ) : (
-                <>
-                  <div style={{ fontSize: '1.1rem', marginBottom: '1rem', fontWeight: 700 }}>Chưa có sản phẩm</div>
-                  <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--vfit-on-surface)' }}>
-                    Không tìm thấy trang phục phù hợp
-                  </h3>
-                  <p style={{ color: 'var(--vfit-secondary)', fontSize: '0.9rem', margin: '0.5rem 0 1.5rem 0' }}>
-                    Thử điều chỉnh lại các tiêu chí lọc danh mục, mức giá hoặc kích cỡ của bạn.
-                  </p>
-                  <button
-                    type="button"
-                    className="vfit-btn-primary"
-                    style={{ width: 'auto', display: 'inline-flex', padding: '0 1.75rem' }}
-                    onClick={handleResetFilters}
-                  >
-                    Đặt lại bộ lọc
-                  </button>
-                </>
-              )}
-            </div>
-          ) : (
+              <span>🎪 Giá treo 3D</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setDisplayMode('grid')}
+              style={{
+                padding: '0.3rem 0.65rem',
+                borderRadius: '8px',
+                border: 'none',
+                backgroundColor: displayMode === 'grid' ? '#080a61' : 'transparent',
+                color: displayMode === 'grid' ? '#ffffff' : '#64748b',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.25rem',
+                transition: 'all 0.15s ease',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <span>⊞ Lưới</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* ====================================================================
+          MAIN VIEWPORT CONTENT (100% FOCUS VÀO SẢN PHẨM 3D, KHÔNG CUỘN)
+          ==================================================================== */}
+      <main
+        style={{
+          flex: 1,
+          height: 'calc(100% - 52px)',
+          position: 'relative',
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        {filteredProducts.length === 0 ? (
+          <div
+            style={{
+              margin: 'auto',
+              textAlign: 'center',
+              padding: '3rem 2rem',
+              backgroundColor: '#ffffff',
+              borderRadius: '20px',
+              maxWidth: '460px',
+              boxShadow: '0 8px 30px rgba(0, 0, 0, 0.05)',
+            }}
+          >
+            {catalogViewTab === 'favorites' ? (
+              <>
+                <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🤍</div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#1e293b' }}>
+                  Hàng đợi thử đồ đang trống
+                </h3>
+                <p style={{ color: '#64748b', fontSize: '0.85rem', margin: '0.5rem 0 1.25rem 0' }}>
+                  Hãy bấm biểu tượng ❤️ trên các sản phẩm bạn thích để lưu vào hàng đợi và dễ dàng chọn phối áo - quần!
+                </p>
+                <button
+                  type="button"
+                  className="vfit-btn-primary"
+                  style={{ width: 'auto', display: 'inline-flex', padding: '0 1.5rem', height: '40px', fontSize: '0.85rem' }}
+                  onClick={() => setCatalogViewTab('all')}
+                >
+                  Khám phá tất cả sản phẩm
+                </button>
+              </>
+            ) : (
+              <>
+                <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🔍</div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#1e293b' }}>
+                  Không tìm thấy trang phục phù hợp
+                </h3>
+                <p style={{ color: '#64748b', fontSize: '0.85rem', margin: '0.5rem 0 1.25rem 0' }}>
+                  Thử điều chỉnh lại các tiêu chí lọc danh mục, mức giá hoặc kích cỡ của bạn.
+                </p>
+                <button
+                  type="button"
+                  className="vfit-btn-primary"
+                  style={{ width: 'auto', display: 'inline-flex', padding: '0 1.5rem', height: '40px', fontSize: '0.85rem' }}
+                  onClick={handleResetFilters}
+                >
+                  Đặt lại bộ lọc
+                </button>
+              </>
+            )}
+          </div>
+        ) : displayMode === 'showroom' ? (
+          /* Chế độ Giá treo 3D Immersive Fullscreen */
+          <VirtualShowroomRail
+            products={filteredProducts.map((fp) => fp.product)}
+            anchorProduct={anchorProduct}
+            enableAiPairing={enableAiPairing}
+            onSelectProductForTryOn={onSelectProductForTryOn}
+            onViewProductDetail={onViewProductDetail}
+            onToggleDockItem={handleToggleDockItem}
+            isInDock={(p) => dock.top?.product.id === p.id || dock.bottom?.product.id === p.id}
+            isFavorite={(id) => favorites.includes(id)}
+            onToggleFavorite={(id) => favoriteStorage.toggleFavorite(id)}
+            onSetAnchorProduct={(p) => {
+              setAnchorProduct(anchorProduct?.id === p?.id ? null : p);
+              setEnableAiPairing(true);
+            }}
+          />
+        ) : (
+          /* Chế độ Lưới Grid Cuộn nội bộ */
+          <div
+            style={{
+              height: '100%',
+              overflowY: 'auto',
+              padding: '1.5rem 2rem 6rem 2rem',
+              boxSizing: 'border-box',
+            }}
+          >
             <div
               style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
                 gap: '1.5rem',
+                maxWidth: '1440px',
+                margin: '0 auto',
               }}
             >
               {filteredProducts.map(({ product, pairing, isAnchor }) => {
@@ -688,131 +651,93 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                       style={{ cursor: onViewProductDetail ? 'pointer' : 'default', position: 'relative' }}
                       onClick={() => onViewProductDetail && onViewProductDetail(product)}
                     >
-                      <img src={product.imageUrl} alt={product.name} style={product.fittingMode ? { objectFit: 'contain', backgroundColor: '#f3f4f6' } : undefined} />
+                      <img src={product.imageUrl} alt={product.name} />
 
-                      {/* AI Pair Badge or In-Dock Badge */}
-                      {isInDock ? (
-                        <span className="ai-anchor-badge" style={{ background: 'linear-gradient(135deg, #059669 0%, #10b981 100%)' }}>
-                          <span>✓ Đã trong khay</span>
-                        </span>
-                      ) : isAnchor ? (
-                        <span className="ai-anchor-badge">
-                          <span>🎯 Món chủ đạo</span>
-                        </span>
-                      ) : pairing?.isRecommended ? (
-                        <span className="ai-pair-badge">
-                          <span>✨ Hợp {pairing.score}% · {pairing.tag}</span>
-                        </span>
-                      ) : null}
-
-                      {/* Nút Yêu thích / Hàng đợi thử (Heart Icon) */}
+                      {/* Favorite Button */}
                       <button
                         type="button"
-                        aria-label={isFav ? 'Bỏ lưu' : 'Lưu vào hàng đợi thử'}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          favoriteStorage.toggleFavorite(product.id);
-                        }}
+                        className={`vfit-favorite-btn ${isFav ? 'active' : ''}`}
+                        title={isFav ? 'Bỏ lưu khỏi hàng đợi' : 'Lưu vào hàng đợi để phối đồ'}
                         style={{
                           position: 'absolute',
-                          top: '0.65rem',
-                          right: '0.65rem',
+                          top: '10px',
+                          right: '10px',
+                          zIndex: 5,
+                          background: isFav ? '#ffffff' : 'rgba(255, 255, 255, 0.85)',
+                          border: isFav ? '1.5px solid #e11d48' : '1px solid #cbd5e1',
+                          borderRadius: '50%',
                           width: '32px',
                           height: '32px',
-                          borderRadius: '50%',
-                          backgroundColor: 'rgba(255, 255, 255, 0.9)',
-                          backdropFilter: 'blur(4px)',
-                          border: 'none',
-                          cursor: 'pointer',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          fontSize: '1rem',
-                          boxShadow: '0 2px 6px rgba(0,0,0,0.15)',
-                          transition: 'transform 0.15s ease',
-                          zIndex: 5,
+                          cursor: 'pointer',
+                          fontSize: '0.85rem',
+                          color: isFav ? '#e11d48' : '#64748b',
+                          boxShadow: '0 2px 6px rgba(0,0,0,0.1)',
+                        }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          favoriteStorage.toggleFavorite(product.id);
                         }}
                       >
                         {isFav ? '❤️' : '🤍'}
                       </button>
 
-                      {/* Material Pill */}
-                      <span
-                        style={{
-                          position: 'absolute',
-                          bottom: '0.75rem',
-                          left: '0.75rem',
-                          backgroundColor: 'rgba(2, 4, 9, 0.75)',
-                          backdropFilter: 'blur(6px)',
-                          color: '#ffffff',
-                          fontSize: '0.7rem',
-                          fontWeight: 600,
-                          padding: '0.2rem 0.55rem',
-                          borderRadius: '9999px',
-                        }}
-                      >
-                        {product.material}
-                      </span>
+                      {/* AI Style Pairing Badge */}
+                      {pairing?.isRecommended && (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            top: '10px',
+                            left: '10px',
+                            background: 'linear-gradient(135deg, #7c3aed 0%, #db2777 100%)',
+                            color: '#ffffff',
+                            padding: '0.2rem 0.5rem',
+                            borderRadius: '6px',
+                            fontSize: '0.7rem',
+                            fontWeight: 800,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.25rem',
+                            boxShadow: '0 2px 8px rgba(124, 58, 237, 0.35)',
+                          }}
+                        >
+                          <span>✨ {pairing.score}%</span>
+                        </div>
+                      )}
                     </div>
 
-                    {/* Info */}
+                    {/* Card Content */}
                     <div className="vfit-product-info">
-                      <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ fontSize: '0.7rem', textTransform: 'uppercase', color: 'var(--vfit-secondary)', letterSpacing: '0.05em' }}>
-                            {product.categoryLabel}
-                          </span>
-                          <div style={{ display: 'flex', gap: '0.25rem' }}>
-                            {product.sizes.map((s) => (
-                              <span key={s} style={{ fontSize: '0.65rem', color: 'var(--vfit-outline)' }}>
-                                {s}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-
-                        <h3
-                          style={{
-                            fontSize: '0.98rem',
-                            fontWeight: 700,
-                            color: 'var(--vfit-on-surface)',
-                            margin: '0.35rem 0 0.4rem 0',
-                            lineHeight: '1.3',
-                            cursor: onViewProductDetail ? 'pointer' : 'default',
-                          }}
-                          onClick={() => onViewProductDetail && onViewProductDetail(product)}
-                        >
-                          {product.name}
-                        </h3>
-
-                        {pairing?.isRecommended && (
-                          <div className="ai-pair-reason-tag" style={{ marginBottom: '0.4rem' }}>
-                            💡 {pairing.reason}
-                          </div>
-                        )}
-
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
-                          <span style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--vfit-primary-container)' }}>
-                            {product.fittingMode ? 'Có sẵn để thử' : `${product.price.toLocaleString('vi-VN')}₫`}
-                          </span>
-                          {product.originalPrice && (
-                            <span style={{ fontSize: '0.8rem', color: 'var(--vfit-outline)', textDecoration: 'line-through' }}>
-                              {product.originalPrice.toLocaleString('vi-VN')}₫
-                            </span>
-                          )}
-                        </div>
+                      <div className="vfit-product-meta" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span className="vfit-product-category">{product.categoryLabel}</span>
+                        <span style={{ fontSize: '0.72rem', color: '#059669', fontWeight: 700 }}>
+                          {product.sizes.join(' · ')}
+                        </span>
                       </div>
 
-                      {/* Action Buttons: Đưa vào Khay + Món Chủ Đạo Phối + AI Size */}
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto', gap: '0.4rem', marginTop: '0.85rem' }}>
-                        {/* Nút Chính: Đưa vào khay đồ */}
+                      <h3
+                        className="vfit-product-name"
+                        style={{ cursor: onViewProductDetail ? 'pointer' : 'default' }}
+                        onClick={() => onViewProductDetail && onViewProductDetail(product)}
+                      >
+                        {product.name}
+                      </h3>
+
+                      <div className="vfit-product-price">
+                        {product.fittingMode ? 'Có sẵn để thử 3D' : `${product.price.toLocaleString('vi-VN')}₫`}
+                      </div>
+
+                      {/* Nút thao tác trực tiếp */}
+                      <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.75rem', alignItems: 'center' }}>
                         <button
                           type="button"
                           className="vfit-btn-primary"
                           style={{
-                            height: '2.5rem',
+                            flex: 1,
                             fontSize: '0.78rem',
-                            borderRadius: 'var(--vfit-radius-md)',
+                            height: '2.4rem',
                             background: isInDock
                               ? '#059669'
                               : isBottom && hasAnchorTop
@@ -829,17 +754,16 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                           ) : isBottom && hasAnchorTop ? (
                             <span>+ Ghép với Áo</span>
                           ) : (
-                            <span>+ Thử món này</span>
+                            <span>+ Khay đồ</span>
                           )}
                         </button>
 
-                        {/* Nút chọn làm món chủ đạo phối đồ */}
                         <button
                           type="button"
-                          title={isAnchor ? 'Đang chọn làm món chủ đạo' : 'Chọn món này làm tâm điểm để AI gợi ý đồ đi cùng'}
+                          title="Chọn làm món chủ đạo để AI gợi ý đồ đi cùng"
                           style={{
-                            height: '2.5rem',
-                            padding: '0 0.65rem',
+                            height: '2.4rem',
+                            padding: '0 0.6rem',
                             background: isAnchor ? '#7c3aed' : '#f8fafc',
                             color: isAnchor ? '#ffffff' : '#475569',
                             border: `1px solid ${isAnchor ? '#7c3aed' : '#cbd5e1'}`,
@@ -850,7 +774,6 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                             display: 'flex',
                             alignItems: 'center',
                             gap: '0.2rem',
-                            transition: 'all 0.2s ease',
                           }}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -861,43 +784,311 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                           <span>{isAnchor ? '🎯 Đang phối' : '🎯 Gợi ý'}</span>
                         </button>
 
-                        {/* Nút AI Size */}
-                        <button
-                          type="button"
-                          title="Xem chi tiết & AI Gợi ý size"
-                          style={{
-                            height: '2.5rem',
-                            padding: '0 0.65rem',
-                            background: 'linear-gradient(135deg, #4f46e5, #7c3aed)',
-                            color: '#ffffff',
-                            border: 'none',
-                            borderRadius: 'var(--vfit-radius-md)',
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.25rem',
-                            boxShadow: '0 2px 6px rgba(79, 70, 229, 0.25)',
-                          }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (onViewProductDetail) {
+                        {onViewProductDetail && (
+                          <button
+                            type="button"
+                            title="Xem chi tiết & AI Gợi ý size"
+                            style={{
+                              height: '2.4rem',
+                              padding: '0 0.6rem',
+                              background: 'linear-gradient(135deg, #4f46e5, #7c3aed)',
+                              color: '#ffffff',
+                              border: 'none',
+                              borderRadius: 'var(--vfit-radius-md)',
+                              fontSize: '0.75rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '0.2rem',
+                            }}
+                            onClick={(e) => {
+                              e.stopPropagation();
                               onViewProductDetail(product);
-                            }
-                          }}
-                        >
-                          <span>✨ Size</span>
-                        </button>
+                            }}
+                          >
+                            <span>✨ Size</span>
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
                 );
               })}
             </div>
-          )}
-        </main>
-      </div>
+          </div>
+        )}
+      </main>
+
+      {/* ====================================================================
+          MODAL DRAWER BỘ LỌC CHI TIẾT (SLIDING FLYOUT)
+          ==================================================================== */}
+      {isFilterDrawerOpen && (
+        <>
+          {/* Backdrop */}
+          <div
+            onClick={() => setIsFilterDrawerOpen(false)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 60,
+              backgroundColor: 'rgba(15, 23, 42, 0.4)',
+              backdropFilter: 'blur(3px)',
+            }}
+          />
+
+          {/* Drawer Body */}
+          <aside
+            style={{
+              position: 'fixed',
+              top: '5rem',
+              right: 0,
+              width: '320px',
+              bottom: 0,
+              zIndex: 61,
+              backgroundColor: '#ffffff',
+              boxShadow: '-8px 0 28px rgba(0, 0, 0, 0.15)',
+              display: 'flex',
+              flexDirection: 'column',
+              boxSizing: 'border-box',
+              animation: 'slideInRight 0.25s ease',
+            }}
+          >
+            {/* Drawer Header */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '1.25rem 1.5rem',
+                borderBottom: '1px solid #e2e8f0',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <span style={{ fontSize: '1.1rem' }}>⚡</span>
+                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#1e293b' }}>
+                  BỘ LỌC CHI TIẾT
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsFilterDrawerOpen(false)}
+                style={{
+                  background: '#f1f5f9',
+                  border: 'none',
+                  borderRadius: '50%',
+                  width: '32px',
+                  height: '32px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  fontWeight: 700,
+                  color: '#475569',
+                }}
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Drawer Scrollable Content */}
+            <div style={{ flex: 1, overflowY: 'auto', padding: '1.25rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+              {/* 1. Dòng trang phục (Gender) */}
+              <div>
+                <label style={{ fontSize: '0.8rem', fontWeight: 800, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '0.65rem' }}>
+                  DÒNG TRANG PHỤC
+                </label>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                  {[
+                    { key: 'all', label: 'Tất cả' },
+                    { key: 'female', label: 'Nữ (Womenswear)' },
+                    { key: 'male', label: 'Nam (Menswear)' },
+                    { key: 'unisex', label: 'Unisex Capsule' },
+                  ].map((g) => (
+                    <label
+                      key={g.key}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        fontSize: '0.85rem',
+                        color: selectedGender === g.key ? '#0f172a' : '#64748b',
+                        fontWeight: selectedGender === g.key ? 700 : 500,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="radio"
+                        name="drawer_gender"
+                        checked={selectedGender === g.key}
+                        onChange={() => setSelectedGender(g.key)}
+                        style={{ accentColor: '#080a61', cursor: 'pointer' }}
+                      />
+                      <span>{g.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* 2. Kích thước (Size) */}
+              <div>
+                <label style={{ fontSize: '0.8rem', fontWeight: 800, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '0.65rem' }}>
+                  KÍCH THƯỚC (SIZE)
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.4rem' }}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSize('all')}
+                    style={{
+                      padding: '0.45rem',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      borderRadius: '8px',
+                      border: selectedSize === 'all' ? '2px solid #080a61' : '1px solid #cbd5e1',
+                      backgroundColor: selectedSize === 'all' ? '#080a61' : '#f8fafc',
+                      color: selectedSize === 'all' ? '#ffffff' : '#334155',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Tất cả
+                  </button>
+                  {sizes.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setSelectedSize(s)}
+                      style={{
+                        padding: '0.45rem',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        borderRadius: '8px',
+                        border: selectedSize === s ? '2px solid #080a61' : '1px solid #cbd5e1',
+                        backgroundColor: selectedSize === s ? '#080a61' : '#f8fafc',
+                        color: selectedSize === s ? '#ffffff' : '#334155',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 3. Màu sắc */}
+              <div>
+                <label style={{ fontSize: '0.8rem', fontWeight: 800, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '0.65rem' }}>
+                  MÀU SẮC
+                </label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                  {colorSwatches.map((color) => {
+                    const active = selectedColor === color.name;
+                    return (
+                      <button
+                        key={color.name}
+                        type="button"
+                        onClick={() => setSelectedColor(color.name)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.35rem',
+                          padding: '0.35rem 0.65rem',
+                          borderRadius: '8px',
+                          border: active ? '1.5px solid #080a61' : '1px solid #cbd5e1',
+                          backgroundColor: active ? '#f1f5f9' : '#ffffff',
+                          fontSize: '0.75rem',
+                          fontWeight: active ? 700 : 500,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {color.hex && (
+                          <span
+                            style={{
+                              width: '12px',
+                              height: '12px',
+                              borderRadius: '50%',
+                              backgroundColor: color.hex,
+                              border: '1px solid rgba(0,0,0,0.15)',
+                              display: 'inline-block',
+                            }}
+                          />
+                        )}
+                        <span>{color.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 4. Mức giá */}
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                  <label style={{ fontSize: '0.8rem', fontWeight: 800, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    MỨC GIÁ TỐI ĐA
+                  </label>
+                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#080a61' }}>
+                    {maxPrice.toLocaleString('vi-VN')}₫
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="2000000"
+                  step="50000"
+                  value={maxPrice}
+                  onChange={(e) => setMaxPrice(Number(e.target.value))}
+                  style={{ width: '100%', accentColor: '#080a61', cursor: 'pointer' }}
+                />
+              </div>
+            </div>
+
+            {/* Drawer Footer Actions */}
+            <div
+              style={{
+                padding: '1rem 1.5rem',
+                borderTop: '1px solid #e2e8f0',
+                display: 'flex',
+                gap: '0.75rem',
+                backgroundColor: '#f8fafc',
+              }}
+            >
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                style={{
+                  flex: 1,
+                  padding: '0.65rem',
+                  borderRadius: '10px',
+                  border: '1px solid #cbd5e1',
+                  backgroundColor: '#ffffff',
+                  color: '#475569',
+                  fontSize: '0.82rem',
+                  fontWeight: 650,
+                  cursor: 'pointer',
+                }}
+              >
+                Đặt lại
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsFilterDrawerOpen(false)}
+                style={{
+                  flex: 1,
+                  padding: '0.65rem',
+                  borderRadius: '10px',
+                  border: 'none',
+                  backgroundColor: '#080a61',
+                  color: '#ffffff',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Áp dụng
+              </button>
+            </div>
+          </aside>
+        </>
+      )}
 
       {/* Floating Game-Style Outfit Dock Bar ở đáy màn hình */}
       <OutfitDockBar
