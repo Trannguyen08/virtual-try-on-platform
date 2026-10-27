@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Product } from '../../data/mockProducts';
 import { useGarmentProducts } from '../../hooks/useGarmentProducts';
 import { evaluateStylePairing, StylePairingResult } from '../../utils/stylePairing';
@@ -109,6 +109,25 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
     setSortBy('popular');
   };
 
+  // Trạng thái AI đang phân tích phối đồ (hiệu ứng quét radar uy tín 1.2s)
+  const [isAiAnalyzing, setIsAiAnalyzing] = useState<boolean>(false);
+  const aiTimerRef = useRef<any>(null);
+
+  const triggerAiPairingWithAnalysis = (product: Product | null) => {
+    if (aiTimerRef.current) clearTimeout(aiTimerRef.current);
+    if (!product) {
+      setAnchorProduct(null);
+      setIsAiAnalyzing(false);
+      return;
+    }
+    setAnchorProduct(product);
+    setIsAiAnalyzing(true);
+    setEnableAiPairing(true);
+    aiTimerRef.current = setTimeout(() => {
+      setIsAiAnalyzing(false);
+    }, 1100);
+  };
+
   // Bấm chọn đưa sản phẩm vào Khay trang bị (Dock)
   const handleToggleDockItem = (product: Product) => {
     const isTop = product.category !== 'pants';
@@ -116,10 +135,18 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
 
     if (currentSlotItem?.product.id === product.id) {
       outfitDockStorage.removeItem(isTop ? 'top' : 'bottom');
+      // Nếu gỡ chính món đang làm anchorProduct:
+      if (anchorProduct?.id === product.id) {
+        const remainingItem = isTop ? dock.bottom?.product : dock.top?.product;
+        triggerAiPairingWithAnalysis(remainingItem || null);
+      }
     } else {
       outfitDockStorage.setItem(product);
-      setAnchorProduct(product);
-      setEnableAiPairing(true);
+      // QUY TẮC: CHỈ GÁN ANCHOR CHO MÓN ĐẦU TIÊN ĐƯỢC ĐƯA VÀO KHAY!
+      // Nếu khay đã có món (VD: đã có áo), khi chọn tiếp quần vào khay thì KHÔNG đổi anchor sang quần.
+      if (!anchorProduct) {
+        triggerAiPairingWithAnalysis(product);
+      }
     }
   };
 
@@ -641,22 +668,53 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
           </div>
         ) : displayMode === 'showroom' ? (
           /* Chế độ Giá treo 3D Immersive Fullscreen */
-          <VirtualShowroomRail
-            products={showroomProducts}
-            anchorProduct={anchorProduct}
-            enableAiPairing={enableAiPairing}
-            hasDockItems={!!(dock.top || dock.bottom)}
-            onSelectProductForTryOn={onSelectProductForTryOn}
-            onViewProductDetail={onViewProductDetail}
-            onToggleDockItem={handleToggleDockItem}
-            isInDock={(p) => dock.top?.product.id === p.id || dock.bottom?.product.id === p.id}
-            isFavorite={(id) => favorites.includes(id)}
-            onToggleFavorite={(id) => favoriteStorage.toggleFavorite(id)}
-            onSetAnchorProduct={(p) => {
-              setAnchorProduct(anchorProduct?.id === p?.id ? null : p);
-              setEnableAiPairing(true);
-            }}
-          />
+          <>
+            {/* Banner Quét Radar AI Phân tích Uy tín */}
+            {isAiAnalyzing && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '4.2rem',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  zIndex: 45,
+                  background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 27, 75, 0.95) 100%)',
+                  border: '1.5px solid #a855f7',
+                  boxShadow: '0 8px 32px rgba(124, 58, 237, 0.45)',
+                  borderRadius: '9999px',
+                  padding: '0.45rem 1.4rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.65rem',
+                  color: '#ffffff',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  backdropFilter: 'blur(10px)',
+                  animation: 'pillPop 0.25s ease',
+                  pointerEvents: 'none',
+                }}
+              >
+                <span style={{ fontSize: '1.05rem', color: '#c084fc' }}>✨</span>
+                <span>AI Stylist đang quét và phân tích phom dáng, màu sắc & chất liệu...</span>
+              </div>
+            )}
+
+            <VirtualShowroomRail
+              products={showroomProducts}
+              anchorProduct={anchorProduct}
+              enableAiPairing={enableAiPairing}
+              hasDockItems={!!(dock.top || dock.bottom)}
+              onSelectProductForTryOn={onSelectProductForTryOn}
+              onViewProductDetail={onViewProductDetail}
+              onToggleDockItem={handleToggleDockItem}
+              isInDock={(p) => dock.top?.product.id === p.id || dock.bottom?.product.id === p.id}
+              isFavorite={(id) => favorites.includes(id)}
+              onToggleFavorite={(id) => favoriteStorage.toggleFavorite(id)}
+              onSetAnchorProduct={(p) => {
+                triggerAiPairingWithAnalysis(anchorProduct?.id === p?.id ? null : p);
+              }}
+            />
+          </>
         ) : (
           /* Chế độ Lưới Grid Cuộn nội bộ */
           <div
@@ -665,8 +723,38 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
               overflowY: 'auto',
               padding: '1.5rem 2rem 6rem 2rem',
               boxSizing: 'border-box',
+              position: 'relative',
             }}
           >
+            {/* Banner Quét Radar AI Phân tích trong Lưới */}
+            {isAiAnalyzing && (
+              <div
+                style={{
+                  position: 'sticky',
+                  top: '0.5rem',
+                  margin: '0 auto 1rem auto',
+                  width: 'fit-content',
+                  zIndex: 35,
+                  background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 27, 75, 0.95) 100%)',
+                  border: '1.5px solid #a855f7',
+                  boxShadow: '0 8px 32px rgba(124, 58, 237, 0.45)',
+                  borderRadius: '9999px',
+                  padding: '0.45rem 1.4rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.65rem',
+                  color: '#ffffff',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  backdropFilter: 'blur(10px)',
+                  animation: 'pillPop 0.25s ease',
+                }}
+              >
+                <span style={{ fontSize: '1.05rem', color: '#c084fc' }}>✨</span>
+                <span>AI Stylist đang quét và phân tích phom dáng, màu sắc & chất liệu...</span>
+              </div>
+            )}
+
             <div
               style={{
                 display: 'grid',
@@ -685,12 +773,16 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                 return (
                   <div
                     key={product.id}
-                    className={`vfit-product-card ${pairing?.isRecommended ? 'ai-recommended' : ''}`}
+                    className={`vfit-product-card ${pairing?.isRecommended ? 'ai-recommended' : ''} ${isAnchor ? 'is-lead-anchor' : ''}`}
                     style={
-                      isInDock
+                      isAnchor
+                        ? {
+                            border: '2.5px solid #7c3aed',
+                            boxShadow: '0 0 0 2px #fbbf24, 0 14px 32px rgba(124, 58, 237, 0.4)',
+                            transform: 'translateY(-2px)',
+                          }
+                        : isInDock
                         ? { border: '2px solid #059669', boxShadow: '0 0 0 1px #059669' }
-                        : isAnchor
-                        ? { border: '2px solid #7c3aed', boxShadow: '0 0 0 1px #7c3aed' }
                         : undefined
                     }
                   >
@@ -733,27 +825,52 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                         {isFav ? '❤️' : '🤍'}
                       </button>
 
-                      {/* AI Style Pairing Badge */}
-                      {pairing?.isRecommended && (
+                      {/* Badge Món chủ đạo đang chọn (Nổi bật vượt trội không bị che khuất) */}
+                      {isAnchor ? (
                         <div
                           style={{
                             position: 'absolute',
                             top: '10px',
                             left: '10px',
-                            background: 'linear-gradient(135deg, #7c3aed 0%, #db2777 100%)',
-                            color: '#ffffff',
-                            padding: '0.2rem 0.5rem',
+                            background: 'linear-gradient(135deg, #1e1b4b 0%, #7c3aed 100%)',
+                            border: '1.5px solid #fbbf24',
+                            color: '#fef08a',
+                            padding: '0.25rem 0.65rem',
                             borderRadius: '6px',
-                            fontSize: '0.7rem',
-                            fontWeight: 800,
+                            fontSize: '0.72rem',
+                            fontWeight: 900,
                             display: 'flex',
                             alignItems: 'center',
-                            gap: '0.25rem',
-                            boxShadow: '0 2px 8px rgba(124, 58, 237, 0.35)',
+                            gap: '0.3rem',
+                            boxShadow: '0 4px 14px rgba(124, 58, 237, 0.55), 0 0 10px rgba(251, 191, 36, 0.6)',
+                            zIndex: 10,
                           }}
                         >
-                          <span>✨ {pairing.score}%</span>
+                          <span>👑 ĐANG CHỌN PHỐI</span>
                         </div>
+                      ) : (
+                        pairing?.isRecommended && (
+                          <div
+                            style={{
+                              position: 'absolute',
+                              top: '10px',
+                              left: '10px',
+                              background: 'linear-gradient(135deg, #7c3aed 0%, #db2777 100%)',
+                              color: '#ffffff',
+                              padding: '0.2rem 0.5rem',
+                              borderRadius: '6px',
+                              fontSize: '0.7rem',
+                              fontWeight: 800,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '0.25rem',
+                              boxShadow: '0 2px 8px rgba(124, 58, 237, 0.35)',
+                              zIndex: 8,
+                            }}
+                          >
+                            <span>✨ {pairing.score}%</span>
+                          </div>
+                        )
                       )}
                     </div>
 

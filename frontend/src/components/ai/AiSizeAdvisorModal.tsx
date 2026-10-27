@@ -95,7 +95,7 @@ export const AiSizeAdvisorModal: React.FC<AiSizeAdvisorModalProps> = ({
     return chart;
   };
 
-  // Hàm gọi API phân tích kích cỡ
+  // Hàm gọi API phân tích kích cỡ (chỉ kích hoạt khi người dùng nhấn nút)
   const runAnalysis = async (useBodyMeasurements: boolean) => {
     if (!product) return;
     setLoading(true);
@@ -121,7 +121,11 @@ export const AiSizeAdvisorModal: React.FC<AiSizeAdvisorModalProps> = ({
         };
       }
 
-      const res = await recommendSize(payload);
+      // Trì hoãn phân tích nhẹ (~1000ms) để hiển thị hiệu ứng AI scanning tạo độ tin cậy và chuyên nghiệp
+      const [res] = await Promise.all([
+        recommendSize(payload),
+        new Promise((resolve) => setTimeout(resolve, 1000)),
+      ]);
       setResult(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể kết nối máy chủ phân tích kích cỡ.');
@@ -130,16 +134,14 @@ export const AiSizeAdvisorModal: React.FC<AiSizeAdvisorModalProps> = ({
     }
   };
 
-  // Tự động phân tích ngay khi mở modal nếu đang ở phòng thử đồ
+  // Reset kết quả mỗi khi mở modal hoặc đổi sản phẩm (không tự chạy tự động)
   useEffect(() => {
-    if (isOpen && product) {
-      if (activeTab === '3d_body' && has3dBody) {
-        void runAnalysis(true);
-      } else {
-        void runAnalysis(false);
-      }
+    if (isOpen) {
+      setResult(null);
+      setError(null);
+      setLoading(false);
     }
-  }, [isOpen, product?.id, activeTab, fitPreference]);
+  }, [isOpen, product?.id]);
 
   if (!isOpen) return null;
 
@@ -267,6 +269,16 @@ export const AiSizeAdvisorModal: React.FC<AiSizeAdvisorModalProps> = ({
                 ))}
               </div>
             </div>
+
+            {/* Nút kích hoạt phân tích cho Tab 3D Body */}
+            <button
+              type="button"
+              onClick={() => runAnalysis(true)}
+              disabled={loading}
+              style={{ ...primaryBtnStyle, marginTop: '1rem', opacity: loading ? 0.7 : 1 }}
+            >
+              {loading ? '🤖 AI đang đối soát số đo 3D...' : '⚡ Bắt đầu phân tích kích cỡ từ Body 3D'}
+            </button>
           </div>
         ) : (
           /* NỘI DUNG CHẾ ĐỘ 2: NHẬP NHANH KHI LỰA ĐỒ / CHƯA CÓ BODY 3D */
@@ -329,8 +341,31 @@ export const AiSizeAdvisorModal: React.FC<AiSizeAdvisorModalProps> = ({
               disabled={loading}
               style={{ ...primaryBtnStyle, opacity: loading ? 0.7 : 1 }}
             >
-              {loading ? 'Đang phân tích số đo...' : '🔍 Dự đoán số đo và tìm size tối ưu'}
+              {loading ? '🤖 AI đang phân tích nhân trắc học...' : '🔍 Dự đoán số đo và tìm size tối ưu'}
             </button>
+          </div>
+        )}
+
+        {/* HIỆU ỨNG AI QUÉT & PHÂN TÍCH UY TÍN */}
+        {loading && (
+          <div style={aiLoadingBoxStyle}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+              <div style={aiRadarPulseStyle}>
+                <span style={{ fontSize: '1.4rem' }}>🤖</span>
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 800, fontSize: '0.88rem', color: '#1e1b4b', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <span>AI Stylist đang phân tích thông số nhân trắc học</span>
+                  <span style={pulseDotStyle} />
+                </div>
+                <div style={{ fontSize: '0.78rem', color: '#6366f1', marginTop: '3px' }}>
+                  Đang đối soát ma trận độ dôi cử động (Ease Allowance) & chuẩn form {product.brand || 'hãng'}
+                </div>
+              </div>
+            </div>
+            <div style={progressTrackStyle}>
+              <div style={progressBarScanStyle} />
+            </div>
           </div>
         )}
 
@@ -490,8 +525,8 @@ export const AiSizeAdvisorModal: React.FC<AiSizeAdvisorModalProps> = ({
 const backdropStyle: React.CSSProperties = {
   position: 'fixed',
   inset: 0,
-  backgroundColor: 'rgba(2, 6, 23, 0.75)',
-  backdropFilter: 'blur(8px)',
+  backgroundColor: 'rgba(15, 23, 42, 0.75)',
+  backdropFilter: 'blur(10px)',
   zIndex: 1100,
   display: 'flex',
   alignItems: 'center',
@@ -502,50 +537,54 @@ const backdropStyle: React.CSSProperties = {
 const modalBoxStyle: React.CSSProperties = {
   backgroundColor: '#ffffff',
   borderRadius: '1.25rem',
-  maxWidth: '580px',
+  maxWidth: '560px',
   width: '100%',
-  maxHeight: '92vh',
+  maxHeight: '90vh',
   overflowY: 'auto',
-  boxShadow: '0 25px 50px -12px rgba(8, 10, 97, 0.25)',
-  padding: '1.75rem',
+  scrollbarWidth: 'thin',
+  scrollbarColor: '#cbd5e1 transparent',
+  boxShadow: '0 25px 60px -15px rgba(15, 23, 42, 0.3), 0 0 0 1px rgba(226, 232, 240, 0.8)',
+  padding: '1.5rem',
   position: 'relative',
 };
 
 const closeBtnStyle: React.CSSProperties = {
   position: 'absolute',
-  top: '1.1rem',
-  right: '1.1rem',
+  top: '1rem',
+  right: '1rem',
   background: '#f1f5f9',
   border: 'none',
   borderRadius: '50%',
   width: '2rem',
   height: '2rem',
   cursor: 'pointer',
-  fontSize: '1rem',
+  fontSize: '0.9rem',
   fontWeight: 'bold',
   color: '#64748b',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
+  transition: 'background 0.2s',
 };
 
 const iconBadgeStyle: React.CSSProperties = {
   width: '2.5rem',
   height: '2.5rem',
-  borderRadius: '0.65rem',
-  background: 'linear-gradient(135deg, #080a61 0%, #3d7eff 100%)',
+  borderRadius: '0.75rem',
+  background: 'linear-gradient(135deg, #1e1b4b 0%, #4338ca 100%)',
   color: '#fff',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  fontSize: '1.25rem',
+  fontSize: '1.2rem',
+  boxShadow: '0 4px 12px rgba(67, 56, 202, 0.25)',
 };
 
 const tabContainerStyle: React.CSSProperties = {
   display: 'flex',
-  gap: '0.5rem',
+  gap: '0.4rem',
   backgroundColor: '#f1f5f9',
-  padding: '0.35rem',
+  padding: '0.3rem',
   borderRadius: '0.75rem',
   marginBottom: '1.25rem',
 };
@@ -554,7 +593,7 @@ const tabBtnStyle: React.CSSProperties = {
   flex: 1,
   padding: '0.55rem 0.75rem',
   border: 'none',
-  borderRadius: '0.5rem',
+  borderRadius: '0.55rem',
   backgroundColor: 'transparent',
   color: '#64748b',
   fontSize: '0.8rem',
@@ -566,9 +605,9 @@ const tabBtnStyle: React.CSSProperties = {
 const activeTabStyle: React.CSSProperties = {
   ...tabBtnStyle,
   backgroundColor: '#ffffff',
-  color: '#080a61',
-  fontWeight: 700,
-  boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
+  color: '#1e1b4b',
+  fontWeight: 800,
+  boxShadow: '0 2px 6px rgba(0,0,0,0.06)',
 };
 
 const badgeRecommendedStyle: React.CSSProperties = {
@@ -583,7 +622,7 @@ const badgeRecommendedStyle: React.CSSProperties = {
 const bodyContextCardStyle: React.CSSProperties = {
   padding: '1rem',
   backgroundColor: '#f8fafc',
-  border: '1px solid #cbd5e1',
+  border: '1px solid #e2e8f0',
   borderRadius: '0.85rem',
   marginBottom: '1rem',
 };
@@ -606,7 +645,7 @@ const metricGridStyle: React.CSSProperties = {
 const metricItemStyle: React.CSSProperties = {
   backgroundColor: '#ffffff',
   border: '1px solid #e2e8f0',
-  borderRadius: '0.5rem',
+  borderRadius: '0.6rem',
   padding: '0.45rem 0.6rem',
   display: 'flex',
   flexDirection: 'column',
@@ -633,33 +672,41 @@ const formLabelStyle: React.CSSProperties = {
 
 const inputStyle: React.CSSProperties = {
   width: '100%',
-  padding: '0.6rem 0.75rem',
-  borderRadius: '0.5rem',
-  border: '1px solid #cbd5e1',
-  fontSize: '0.9rem',
+  padding: '0.65rem 0.85rem',
+  borderRadius: '0.65rem',
+  border: '1.5px solid #e2e8f0',
+  fontSize: '0.88rem',
+  fontWeight: 500,
   outline: 'none',
   boxSizing: 'border-box',
-  backgroundColor: '#fff',
+  backgroundColor: '#f8fafc',
+  color: '#0f172a',
+  transition: 'all 0.2s ease',
 };
 
 const primaryBtnStyle: React.CSSProperties = {
   width: '100%',
-  padding: '0.75rem',
-  background: 'linear-gradient(135deg, #080a61 0%, #1e3a8a 50%, #3d7eff 100%)',
+  padding: '0.8rem',
+  background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4338ca 100%)',
   color: '#fff',
   border: 'none',
-  borderRadius: '0.65rem',
-  fontWeight: 700,
+  borderRadius: '0.75rem',
+  fontWeight: 800,
   fontSize: '0.92rem',
   cursor: 'pointer',
-  boxShadow: '0 4px 12px rgba(8, 10, 97, 0.2)',
+  boxShadow: '0 4px 14px rgba(49, 46, 129, 0.28)',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: '0.5rem',
+  transition: 'transform 0.15s ease',
 };
 
 const errorBoxStyle: React.CSSProperties = {
   padding: '0.75rem',
   backgroundColor: '#fef2f2',
   border: '1px solid #fecaca',
-  borderRadius: '0.5rem',
+  borderRadius: '0.65rem',
   color: '#b91c1c',
   fontSize: '0.82rem',
   marginBottom: '1rem',
@@ -668,9 +715,10 @@ const errorBoxStyle: React.CSSProperties = {
 const resultCardStyle: React.CSSProperties = {
   padding: '1.25rem',
   backgroundColor: '#f8fafc',
-  border: '1px solid #e2e8f0',
-  borderRadius: '0.85rem',
-  marginTop: '0.5rem',
+  border: '1.5px solid #e2e8f0',
+  borderRadius: '1rem',
+  marginTop: '0.75rem',
+  boxShadow: '0 4px 12px rgba(0,0,0,0.02)',
 };
 
 const scoreBadgeStyle: React.CSSProperties = {
@@ -688,7 +736,7 @@ const apply3dBtnStyle: React.CSSProperties = {
   background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
   color: '#fff',
   border: 'none',
-  borderRadius: '0.65rem',
+  borderRadius: '0.75rem',
   fontWeight: 800,
   fontSize: '0.95rem',
   cursor: 'pointer',
@@ -698,12 +746,60 @@ const apply3dBtnStyle: React.CSSProperties = {
 
 const applyCatalogBtnStyle: React.CSSProperties = {
   width: '100%',
-  padding: '0.75rem',
-  backgroundColor: '#10b981',
+  padding: '0.8rem',
+  background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
   color: '#fff',
   border: 'none',
-  borderRadius: '0.5rem',
-  fontWeight: 700,
-  fontSize: '0.9rem',
+  borderRadius: '0.75rem',
+  fontWeight: 800,
+  fontSize: '0.92rem',
   cursor: 'pointer',
+  boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)',
+};
+
+const aiLoadingBoxStyle: React.CSSProperties = {
+  marginTop: '0.85rem',
+  padding: '0.85rem 1rem',
+  background: 'linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%)',
+  border: '1.5px solid #ddd6fe',
+  borderRadius: '0.85rem',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '0.65rem',
+  animation: 'pulse 2s infinite ease-in-out',
+};
+
+const aiRadarPulseStyle: React.CSSProperties = {
+  width: '2.4rem',
+  height: '2.4rem',
+  borderRadius: '50%',
+  background: '#7c3aed',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  boxShadow: '0 0 0 4px rgba(124, 58, 237, 0.2)',
+};
+
+const pulseDotStyle: React.CSSProperties = {
+  width: '8px',
+  height: '8px',
+  borderRadius: '50%',
+  backgroundColor: '#10b981',
+  display: 'inline-block',
+};
+
+const progressTrackStyle: React.CSSProperties = {
+  width: '100%',
+  height: '4px',
+  backgroundColor: '#ddd6fe',
+  borderRadius: '999px',
+  overflow: 'hidden',
+};
+
+const progressBarScanStyle: React.CSSProperties = {
+  width: '65%',
+  height: '100%',
+  background: 'linear-gradient(90deg, #6366f1, #a855f7, #ec4899)',
+  borderRadius: '999px',
+  animation: 'slideAcross 1.5s infinite ease-in-out',
 };

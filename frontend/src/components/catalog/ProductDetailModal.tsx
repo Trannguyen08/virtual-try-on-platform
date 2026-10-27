@@ -245,7 +245,22 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             <div>
               <div className="vfit-product-collection-meta">{product.collection === 'makehuman-20' ? 'MAKEHUMAN COMMUNITY · BỘ SƯU TẬP 20 MẪU' : product.categoryLabel}</div>
               <h2 id="asset-product-title" className="vfit-product-modal-title">{product.name}</h2>
-              <p className="vfit-price-main">Có sẵn để thử</p>
+              <div className="vfit-product-price-box" style={{ margin: '0.85rem 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div>
+                  <span className="vfit-price-main">{product.price ? `${product.price.toLocaleString('vi-VN')}₫` : '389.000₫'}</span>
+                  {product.originalPrice && (
+                    <span className="vfit-price-original">{product.originalPrice.toLocaleString('vi-VN')}₫</span>
+                  )}
+                </div>
+                <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                  <span style={{ fontSize: '0.75rem', color: '#64748b', backgroundColor: '#f1f5f9', padding: '0.25rem 0.6rem', borderRadius: '9999px', fontWeight: 600 }}>
+                    Đã bán 1.2k+
+                  </span>
+                  <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '0.25rem 0.6rem', borderRadius: '9999px', backgroundColor: '#e0e7ff', color: '#3730a3' }}>
+                    FREESHIP
+                  </span>
+                </div>
+              </div>
               <p style={{ lineHeight: 1.8, color: 'var(--vfit-secondary)' }}>
                 {product.fittingMode === 'body_refit' ? 'Trang phục được căn theo dáng mẫu cơ thể của bạn.' : 'Trang phục được căn theo chiều cao, giữ tư thế gốc.'}
                 {' '}Bạn có thể phối cùng một món khác trong phòng thử đồ. Chưa mô phỏng tương tác vải hoặc kiểm chứng độ vừa theo size.
@@ -381,16 +396,21 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 <span>• 120 đánh giá thực tế</span>
               </div>
 
-              <div className="vfit-product-price-box" style={{ margin: '0.85rem 0' }}>
+              <div className="vfit-product-price-box" style={{ margin: '0.85rem 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div>
                   <span className="vfit-price-main">{product.price.toLocaleString('vi-VN')}₫</span>
                   {product.originalPrice && (
                     <span className="vfit-price-original">{product.originalPrice.toLocaleString('vi-VN')}₫</span>
                   )}
                 </div>
-                <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '0.25rem 0.6rem', borderRadius: '9999px', backgroundColor: 'var(--vfit-accent-lavender)', color: 'var(--vfit-primary-container)' }}>
-                  FREESHIP TOÀN QUỐC
-                </span>
+                <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                  <span style={{ fontSize: '0.75rem', color: '#64748b', backgroundColor: '#f1f5f9', padding: '0.25rem 0.6rem', borderRadius: '9999px', fontWeight: 600 }}>
+                    Đã bán 1.2k+
+                  </span>
+                  <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '0.25rem 0.6rem', borderRadius: '9999px', backgroundColor: 'var(--vfit-accent-lavender)', color: 'var(--vfit-primary-container)' }}>
+                    FREESHIP
+                  </span>
+                </div>
               </div>
 
               <div className="vfit-fabric-specs" style={{ marginBottom: '1rem' }}>

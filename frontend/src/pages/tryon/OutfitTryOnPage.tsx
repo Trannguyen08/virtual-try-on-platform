@@ -84,6 +84,8 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
   const [isAiAdvisorOpen, setIsAiAdvisorOpen] = useState(false);
   const [advisorTargetSlot, setAdvisorTargetSlot] = useState<Slot | null>(null);
   const [enableAiPairing, setEnableAiPairing] = useState(true);
+  // Chế độ mở rộng toàn màn hình gương thử đồ (Thu gọn / Mở rộng tủ đồ 70:30)
+  const [isWardrobeCollapsed, setIsWardrobeCollapsed] = useState<boolean>(false);
 
   // Tab phân biệt Tất cả vs Yêu thích trong phòng thử đồ
   const [tryonViewTab, setTryonViewTab] = useState<'all' | 'favorites'>('all');
@@ -470,11 +472,11 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
     {error && <p className="outfit-error" role="alert">{error}</p>}
 
     {body && !editingBody && (
-      <div className="outfit-workspace">
+      <div className={`outfit-workspace studio-layout ${isWardrobeCollapsed ? 'collapsed' : ''}`}>
         {/* ========================================================================= */}
         {/* CỘT 1 (BÊN TRÁI): BỘ CHỌN TRANG PHỤC & TỦ ĐỒ (Wardrobe Picker)             */}
         {/* ========================================================================= */}
-        <section className="outfit-wardrobe outfit-panel">
+        <section className="outfit-wardrobe outfit-panel wardrobe-panel">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
             <span className="outfit-eyebrow">TỦ ĐỒ PHÒNG THỬ</span>
             <small style={{ color: 'var(--vfit-muted)', fontSize: '0.72rem' }}>Đổi áo giữ quần • Đổi quần giữ áo</small>
@@ -764,24 +766,113 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
         {/* ========================================================================= */}
         <section className="outfit-stage outfit-panel">
           <div className="outfit-section-heading">
-            <div>
-              <span className="outfit-eyebrow">GƯƠNG THỬ ĐỒ 3D</span>
-              <h2>Người mẫu & Trang phục</h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              <button
+                type="button"
+                className="vfit-toggle-wardrobe-btn"
+                title={isWardrobeCollapsed ? 'Mở rộng tủ đồ phòng thử' : 'Thu gọn tủ đồ để tập trung ngắm trọn vẹn gương thử 3D'}
+                onClick={() => setIsWardrobeCollapsed(!isWardrobeCollapsed)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  padding: '0.42rem 0.85rem',
+                  fontSize: '0.8rem',
+                  fontWeight: 750,
+                  backgroundColor: isWardrobeCollapsed ? '#7c3aed' : '#ffffff',
+                  color: isWardrobeCollapsed ? '#ffffff' : '#334155',
+                  border: isWardrobeCollapsed ? '1px solid #7c3aed' : '1px solid #cbd5e1',
+                  borderRadius: '10px',
+                  boxShadow: '0 2px 5px rgba(0,0,0,0.06)',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease',
+                }}
+              >
+                {isWardrobeCollapsed ? '👗 Mở tủ đồ' : '◀ Thu gọn tủ đồ'}
+              </button>
+              <div>
+                <span className="outfit-eyebrow">GƯƠNG THỬ ĐỒ 3D</span>
+                <h2>Người mẫu & Trang phục</h2>
+              </div>
             </div>
             <button type="button" disabled={disabled} onClick={() => setEditingBody(true)} style={{ fontSize: '0.75rem', padding: '0.4rem 0.75rem' }}>
               Đổi model
             </button>
           </div>
 
-          {/* 3D Canvas Viewer */}
+          {/* 3D Canvas Viewer with interactive camera & smart tools HUD */}
           <OutfitViewer
             bodyUrl={bodyBuilderApi.assetUrl(body)}
             layers={visibleResults.map((slot) => results[slot]!.layer)}
             fitZones={visibleResults.length > 0 ? fitZones : []}
           />
 
-          {/* Compact Outfit Status Badges (Gọn gàng, loại bỏ khối text rườm rà dưới model) */}
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '0.75rem', padding: '0.5rem 0.75rem', backgroundColor: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+          {/* Quick Size Switcher trực tiếp trên Stage (Đổi size siêu tốc 1-click) */}
+          {visibleResults.length > 0 && (
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '0.5rem',
+              marginTop: '0.75rem',
+              padding: '0.6rem 0.9rem',
+              backgroundColor: '#ffffff',
+              borderRadius: '12px',
+              border: '1px solid #e2e8f0',
+              boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#475569' }}>
+                  ⚡ ĐỔI NHANH SIZE ({choices[tab]?.product?.name ? LABELS[tab] : (visibleResults[0] ? LABELS[visibleResults[0]] : 'Đang mặc')}):
+                </span>
+              </div>
+              <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                {(() => {
+                  const currentSlot = choices[tab] ? tab : visibleResults[0];
+                  const currentChoice = choices[currentSlot];
+                  const availableSizes = currentChoice?.product?.sizeChart 
+                    ? Object.keys(currentChoice.product.sizeChart)
+                    : ['XS', 'S', 'M', 'L', 'XL', '2XL'];
+                  return availableSizes.map((sz) => {
+                    const isSelected = currentChoice?.size === sz;
+                    return (
+                      <button
+                        key={sz}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          if (currentChoice && !isSelected) {
+                            choose(currentSlot, { ...currentChoice, size: sz, key: crypto.randomUUID() });
+                            setTimeout(() => {
+                              void apply();
+                            }, 100);
+                          }
+                        }}
+                        style={{
+                          minWidth: '40px',
+                          padding: '0.35rem 0.65rem',
+                          fontSize: '0.75rem',
+                          fontWeight: isSelected ? 800 : 600,
+                          backgroundColor: isSelected ? '#7c3aed' : '#f8fafc',
+                          color: isSelected ? '#ffffff' : '#334155',
+                          border: isSelected ? '1px solid #7c3aed' : '1px solid #cbd5e1',
+                          borderRadius: '7px',
+                          cursor: busy ? 'not-allowed' : 'pointer',
+                          transition: 'all 0.15s ease',
+                        }}
+                      >
+                        {sz}
+                      </button>
+                    );
+                  });
+                })()}
+              </div>
+            </div>
+          )}
+
+          {/* Compact Outfit Status Badges (Gọn gàng) */}
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '0.65rem', padding: '0.5rem 0.75rem', backgroundColor: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
             <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Đang mặc:</span>
             {!visibleResults.length ? (
               <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Chưa mặc trang phục nào. Hãy chọn áo hoặc quần ở cột bên trái.</span>

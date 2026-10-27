@@ -430,4 +430,225 @@
   }
 }
 
+/* ==========================================================================
+   3D SMART MAGIC MIRROR & STUDIO HUD STYLING
+   ========================================================================== */
 
+.outfit-workspace.studio-layout {
+  display: grid;
+  grid-template-columns: 380px minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+  transition: grid-template-columns 0.32s cubic-bezier(0.16, 1, 0.3, 1), gap 0.32s ease;
+}
+
+.outfit-workspace.studio-layout.collapsed {
+  grid-template-columns: 0px minmax(0, 1fr);
+  gap: 0;
+}
+
+.outfit-workspace.studio-layout.collapsed .outfit-panel.wardrobe-panel {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-20px);
+  padding: 0;
+  border: none;
+  overflow: hidden;
+}
+
+.outfit-panel.wardrobe-panel {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+/* Canvas Chiều cao Studio Gương soi thông minh */
+.outfit-viewer-canvas {
+  height: clamp(520px, 72vh, 850px);
+  border-radius: 20px;
+  overflow: hidden;
+  position: relative;
+  touch-action: none;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06), inset 0 0 40px rgba(0, 0, 0, 0.03);
+  transition: background 0.4s ease;
+}
+
+/* Floating Camera HUD (Top-Left) */
+.vfit-viewer-hud-camera {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 9999px;
+  padding: 4px 6px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+}
+
+.vfit-viewer-hud-camera button {
+  background: transparent;
+  border: none;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #334155;
+  padding: 5px 9px;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.vfit-viewer-hud-camera button:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.vfit-viewer-hud-camera button.active {
+  background: #7c3aed;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(124, 58, 237, 0.35);
+}
+
+/* Floating Tools HUD (Top-Right) */
+.vfit-viewer-hud-tools {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 9999px;
+  padding: 4px 6px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+}
+
+.vfit-viewer-hud-tools button {
+  background: transparent;
+  border: none;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #334155;
+  padding: 5px 10px;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.vfit-viewer-hud-tools button:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.vfit-viewer-hud-tools button.active {
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.35);
+}
+
+.vfit-hud-btn-snapshot {
+  background: linear-gradient(135deg, #059669 0%, #0d9488 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.3) !important;
+}
+
+.vfit-hud-btn-snapshot:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.4) !important;
+}
+
+/* Floating Studio Lighting Presets (Bottom-Left) */
+.vfit-viewer-hud-theme {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 9999px;
+  padding: 3px 5px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+.vfit-viewer-hud-theme button {
+  background: transparent;
+  border: none;
+  font-size: 0.7rem;
+  font-weight: 650;
+  color: #475569;
+  padding: 4px 8px;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.vfit-viewer-hud-theme button:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.vfit-viewer-hud-theme button.active {
+  background: #1e1b4b;
+  color: #ffffff;
+  font-weight: 800;
+}
+
+/* Floating Smart Fit Card */
+.vfit-floating-fit-card {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1.5px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 0.9rem 1.1rem;
+  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.08);
+}
+/* Studio 70:30 Layout & Full Stage Expansion */
+.outfit-workspace.studio-layout {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.9fr) minmax(520px, 2.1fr);
+  align-items: start;
+  gap: 1.5rem;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.outfit-workspace.studio-layout.collapsed {
+  grid-template-columns: 0 minmax(0, 1fr);
+  gap: 0;
+}
+
+.outfit-workspace.studio-layout.collapsed .wardrobe-panel {
+  display: none !important;
+}
+
+.outfit-workspace.studio-layout .outfit-viewer-canvas {
+  height: clamp(520px, 72vh, 850px);
+}
+
+.vfit-toggle-wardrobe-btn:hover {
+  filter: brightness(0.96);
+  transform: translateY(-1px);
+}
+
+@media (max-width: 900px) {
+  .outfit-workspace.studio-layout,
+  .outfit-workspace.studio-layout.collapsed {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+  .outfit-workspace.studio-layout.collapsed .wardrobe-panel {
+    display: none !important;
+  }
+}
