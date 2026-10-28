@@ -12,6 +12,7 @@ import { CatalogPage } from './pages/catalog/CatalogPage';
 import { HomePage } from './pages/home/HomePage';
 import { HistoryPage } from './pages/history/HistoryPage';
 import { OutfitTryOnPage } from './pages/tryon/OutfitTryOnPage';
+import { ModelBuilderPage } from './pages/model/ModelBuilderPage';
 import './styles/auth.css';
 import './styles/home.css';
 import './styles/tryon.css';
@@ -26,6 +27,7 @@ const TAB_PATHS: Record<AppTab, string> = {
   home: '/',
   catalog: '/catalog',
   'try-on': '/try-on',
+  model: '/model',
   'garment-3d': '/garment-3d',
   history: '/history',
   auth: '/auth',
@@ -167,10 +169,20 @@ const MainContent: React.FC = () => {
         )}
 
         {currentTab === 'try-on' && (
-          <div style={{ paddingTop: '4.5rem', width: '100%', boxSizing: 'border-box', padding: '5.5rem 1.5rem 3rem' }}>
+          <div style={{ width: '100vw', height: '100vh', boxSizing: 'border-box', padding: '5rem 0 0 0', overflow: 'hidden' }}>
             <OutfitTryOnPage
               initialGarment={selectedProduct}
               initialSize={selectedSize}
+              onNavigateCatalog={() => navigate('catalog')}
+              onNavigateModel={() => navigate('model')}
+            />
+          </div>
+        )}
+
+        {currentTab === 'model' && (
+          <div style={{ paddingTop: '5.5rem', width: '100%', minHeight: '100vh', boxSizing: 'border-box' }}>
+            <ModelBuilderPage
+              onNavigateTryOn={() => navigate('try-on')}
               onNavigateCatalog={() => navigate('catalog')}
             />
           </div>
@@ -203,8 +215,8 @@ const MainContent: React.FC = () => {
         />
       )}
 
-      {/* Global Footer (Ẩn ở trang Sản phẩm Catalog để màn hình full view 3D không bị cuộn) */}
-      {currentTab !== 'catalog' && <Footer />}
+      {/* Global Footer (Ẩn ở trang Catalog và trang Thử đồ Try-On để màn hình full view 3D không bị cuộn) */}
+      {currentTab !== 'catalog' && currentTab !== 'try-on' && <Footer />}
 
       {/* Floating AI Stylist Chat Widget */}
       <AiStylistChatWidget />

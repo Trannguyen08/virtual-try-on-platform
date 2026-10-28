@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -21,6 +21,37 @@ export interface FitZoneData {
   yRatio: number; // Tỷ lệ chiều cao (0.0 -> 1.0)
   rx: number; // Bán kính ngang elip (m)
   rz: number; // Bán kính sâu elip (m)
+}
+
+export interface OutfitViewerHandle {
+  resetCamera: () => void;
+  toggleRotate: () => void;
+  toggleGarments: () => void;
+  toggleHeatmap: () => void;
+  takeSnapshot: () => void;
+}
+
+export interface StudioSettings {
+  showLaserRing: boolean;
+  showCeilingHalo: boolean;
+  showPodium: boolean;
+  showCameraHud: boolean;
+  showBottomBar: boolean;
+}
+
+export interface OutfitViewerProps {
+  bodyUrl: string;
+  layers: OutfitLayer[];
+  fitZones?: FitZoneData[];
+  initialHeatmap?: boolean;
+  isWardrobeOpen?: boolean;
+  enableAiPairing?: boolean;
+  onToggleAiPairing?: () => void;
+  showBottomBar?: boolean;
+  onToggleBottomBar?: (visible: boolean) => void;
+  onRotateChange?: (rotating: boolean) => void;
+  onGarmentsChange?: (showGarments: boolean) => void;
+  onHeatmapChange?: (showHeatmap: boolean) => void;
 }
 
 interface TooltipState {
@@ -97,13 +128,78 @@ function createPinTexture(status: 'tight' | 'good' | 'loose'): THREE.CanvasTextu
   return texture;
 }
 
+function createPodiumRingTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, 512, 512);
+
+  const cx = 256;
+  const cy = 256;
+
+  // Outer circular glow
+  const grad = ctx.createRadialGradient(cx, cy, 180, cx, cy, 250);
+  grad.addColorStop(0, 'rgba(0, 240, 255, 0.16)');
+  grad.addColorStop(0.8, 'rgba(56, 189, 248, 0.08)');
+  grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 250, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Concentric neon rings
+  ctx.strokeStyle = '#00f0ff';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 195, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Dashed accent ring
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([12, 16]);
+  ctx.beginPath();
+  ctx.arc(cx, cy, 222, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Tech tick marks every 15 degrees
+  ctx.setLineDash([]);
+  ctx.strokeStyle = '#00f0ff';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 24; i++) {
+    const angle = (i * Math.PI * 2) / 24;
+    const r1 = 230;
+    const r2 = i % 2 === 0 ? 246 : 238;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(angle) * r1, cy + Math.sin(angle) * r1);
+    ctx.lineTo(cx + Math.cos(angle) * r2, cy + Math.sin(angle) * r2);
+    ctx.stroke();
+  }
+
+  // Inner subtle cyan circle
+  ctx.strokeStyle = 'rgba(0, 240, 255, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 130, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+  return texture;
+}
+
 const HEATMAP_VERTEX_SHADER = /* glsl */ `
   varying vec3 vWorldPosition;
+  varying vec3 vLocalPosition;
   varying vec3 vNormal;
 
   void main() {
     vNormal = normalize(normalMatrix * normal);
-    vec4 worldPos = modelMatrix * vec4(position, 1.0);
+    vLocalPosition = position;
+    // Đẩy nhẹ đỉnh mesh ra ngoài theo pháp tuyến 1.6mm để triệt tiêu 100% Z-fighting với áo gốc
+    vec3 displacedPos = position + normal * 0.0016;
+    vec4 worldPos = modelMatrix * vec4(displacedPos, 1.0);
     vWorldPosition = worldPos.xyz;
     gl_Position = projectionMatrix * viewMatrix * worldPos;
   }
@@ -111,6 +207,7 @@ const HEATMAP_VERTEX_SHADER = /* glsl */ `
 
 const HEATMAP_FRAGMENT_SHADER = /* glsl */ `
   varying vec3 vWorldPosition;
+  varying vec3 vLocalPosition;
   varying vec3 vNormal;
 
   uniform float uYShoulder;
@@ -127,23 +224,39 @@ const HEATMAP_FRAGMENT_SHADER = /* glsl */ `
 
   void main() {
     float y = vWorldPosition.y;
+    float lx = abs(vLocalPosition.x);
 
-    // Dải đo sắc nét, không nhòe: dùng smoothstep độ rộng hẹp (khoảng 3.5 - 4 cm)
+    // 1. Cầu vai: chỉ hiện ở 2 mỏm vai áo (loại trừ cổ áo ở giữa lx < 0.11 và bắp tay ngoài lx > 0.19)
     float distShoulder = abs(y - uYShoulder);
-    float wShoulder = 1.0 - smoothstep(0.016, 0.040, distShoulder);
-
-    float distChest = abs(y - uYChest);
-    float wChest = 1.0 - smoothstep(0.024, 0.050, distChest);
-    // Mask bắp tay để màu ngực không dính sang hai bên tay áo
-    if (abs(vWorldPosition.x) > 0.17) {
-      wChest *= max(0.0, 1.0 - (abs(vWorldPosition.x) - 0.17) / 0.05);
+    float wShoulder = 1.0 - smoothstep(0.010, 0.030, distShoulder);
+    if (lx < 0.11 || lx > 0.19) {
+      wShoulder = 0.0;
+    } else {
+      // Fade viền mềm mại ở 2 mép
+      if (lx < 0.125) wShoulder *= (lx - 0.11) / 0.015;
+      if (lx > 0.175) wShoulder *= (0.19 - lx) / 0.015;
     }
 
-    float distWaist = abs(y - uYWaist);
-    float wWaist = 1.0 - smoothstep(0.018, 0.042, distWaist);
+    // 2. Vòng ngực: dùng lx độc lập với việc dịch chuyển model, ôm trọn ngực, không lan sang nách
+    float distChest = abs(y - uYChest);
+    float wChest = 1.0 - smoothstep(0.018, 0.042, distChest);
+    if (lx > 0.135) {
+      wChest *= max(0.0, 1.0 - (lx - 0.135) / 0.025);
+    }
 
+    // 3. Vòng eo: dải eo gọn quanh bụng, không chạm vào cánh tay đang buông
+    float distWaist = abs(y - uYWaist);
+    float wWaist = 1.0 - smoothstep(0.015, 0.036, distWaist);
+    if (lx > 0.145) {
+      wWaist *= max(0.0, 1.0 - (lx - 0.145) / 0.025);
+    }
+
+    // 4. Vòng hông
     float distHip = abs(y - uYHip);
-    float wHip = 1.0 - smoothstep(0.024, 0.052, distHip);
+    float wHip = 1.0 - smoothstep(0.018, 0.044, distHip);
+    if (lx > 0.18) {
+      wHip *= max(0.0, 1.0 - (lx - 0.18) / 0.03);
+    }
 
     vec3 col = vec3(0.0);
     col += uColorShoulder * wShoulder;
@@ -164,7 +277,7 @@ const HEATMAP_FRAGMENT_SHADER = /* glsl */ `
     else if (uHoveredZone == 4.0 && wHip > 0.05) hoverBoost = 1.35;
 
     // Màu sắc chuyển sắc pastel dịu nhẹ nhưng rõ nét trên nền vải
-    float alpha = totalWeight * (uHoveredZone > 0.0 ? 0.72 : 0.55) * uOpacity;
+    float alpha = totalWeight * (uHoveredZone > 0.0 ? 0.72 : 0.52) * uOpacity;
 
     gl_FragColor = vec4(col * hoverBoost, alpha);
   }
@@ -187,23 +300,72 @@ function disposeObject(object: THREE.Object3D) {
 }
 
 /** Compose in the exported metre/Y-up frame; never center or scale each garment. */
-export function OutfitViewer({
-  bodyUrl,
-  layers,
-  fitZones = [],
-  initialHeatmap = true,
-}: {
-  bodyUrl: string;
-  layers: OutfitLayer[];
-  fitZones?: FitZoneData[];
-  initialHeatmap?: boolean;
-}) {
+const SETTINGS_KEY = 'vfit.studio_settings';
+const DEFAULT_SETTINGS: StudioSettings = {
+  showLaserRing: true,
+  showCeilingHalo: true,
+  showPodium: true,
+  showCameraHud: true,
+  showBottomBar: true,
+};
+
+/** Compose in the exported metre/Y-up frame; never center or scale each garment. */
+export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(function OutfitViewer(
+  {
+    bodyUrl,
+    layers,
+    fitZones = [],
+    initialHeatmap = false,
+    isWardrobeOpen = false,
+    enableAiPairing = true,
+    onToggleAiPairing,
+    showBottomBar = true,
+    onToggleBottomBar,
+    onRotateChange,
+    onGarmentsChange,
+    onHeatmapChange,
+  },
+  ref
+) {
   const mount = useRef<HTMLDivElement>(null);
   const orbitRef = useRef<OrbitControls | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const modelHeightRef = useRef<number>(1.75);
   const garmentsGroupRef = useRef<THREE.Group | null>(null);
+
+  // Settings hiển thị các hiệu ứng (Vòng laser, Vòng trần, Bục xoay, HUDs)
+  const [settings, setSettings] = useState<StudioSettings>(() => {
+    try {
+      const saved = localStorage.getItem(SETTINGS_KEY);
+      return saved ? { ...DEFAULT_SETTINGS, ...JSON.parse(saved) } : DEFAULT_SETTINGS;
+    } catch {
+      return DEFAULT_SETTINGS;
+    }
+  });
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [openSettingsCat, setOpenSettingsCat] = useState<'decor' | 'hud' | null>('decor');
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
+  const laserMeshRef = useRef<THREE.Mesh | null>(null);
+  const haloMeshRef = useRef<THREE.Mesh | null>(null);
+  const podiumGroupRef = useRef<THREE.Group | null>(null);
+  const heatmapGroupRef = useRef<THREE.Group | null>(null);
+
+  const isWardrobeOpenRef = useRef(isWardrobeOpen);
+  isWardrobeOpenRef.current = isWardrobeOpen;
+
+  useEffect(() => {
+    if (laserMeshRef.current) laserMeshRef.current.visible = settings.showLaserRing;
+    if (haloMeshRef.current) haloMeshRef.current.visible = settings.showCeilingHalo;
+    if (podiumGroupRef.current) podiumGroupRef.current.visible = settings.showPodium;
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      /* ignore storage errors */
+    }
+  }, [settings]);
 
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -216,8 +378,8 @@ export function OutfitViewer({
   const showGarmentsRef = useRef<boolean>(true);
   showGarmentsRef.current = showGarments;
 
-  // Nền Studio thời trang (Boutique ấm, Daylight ban ngày, Runway sàn diễn tối)
-  const [studioTheme, setStudioTheme] = useState<'boutique' | 'daylight' | 'runway'>('boutique');
+  // Nền Studio thời trang (Cyber Lab tương lai, Boutique ấm, Daylight ban ngày, Runway tối)
+  const [studioTheme, setStudioTheme] = useState<'cyber' | 'boutique' | 'daylight' | 'runway'>('cyber');
 
   // Heatmap interactive states
   const [showHeatmap, setShowHeatmap] = useState(initialHeatmap);
@@ -228,13 +390,33 @@ export function OutfitViewer({
     if (garmentsGroupRef.current) {
       garmentsGroupRef.current.visible = showGarments;
     }
-  }, [showGarments]);
+    onGarmentsChange?.(showGarments);
+  }, [showGarments, onGarmentsChange]);
+
+  useEffect(() => {
+    onRotateChange?.(rotate);
+  }, [rotate, onRotateChange]);
+
+  useEffect(() => {
+    if (heatmapGroupRef.current) {
+      heatmapGroupRef.current.visible = showHeatmap && showGarments;
+    }
+    onHeatmapChange?.(showHeatmap);
+  }, [showHeatmap, showGarments, onHeatmapChange]);
 
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
   const hoveredRef = useRef<FitZoneData | null>(null);
 
   const layerKey = JSON.stringify(layers);
   const fitZonesKey = JSON.stringify(fitZones);
+
+  // Khi mới mặc trang phục lên người mẫu, luôn giữ Heatmap ở trạng thái tắt để trang phục sạch đẹp
+  useEffect(() => {
+    setShowHeatmap(false);
+    if (heatmapGroupRef.current) {
+      heatmapGroupRef.current.visible = false;
+    }
+  }, [layerKey]);
 
   useEffect(() => {
     const container = mount.current;
@@ -261,12 +443,34 @@ export function OutfitViewer({
     const scene = new THREE.Scene();
     const group = new THREE.Group();
     const heatmapGroup = new THREE.Group();
+    heatmapGroup.visible = false; // Luôn ẩn mặc định khi khởi tạo để không bao giờ chớp dải màu
+    heatmapGroupRef.current = heatmapGroup;
     group.add(heatmapGroup);
 
-    scene.add(group, new THREE.HemisphereLight(0xffffff, 0xb3b5cd, 2.2));
-    const key = new THREE.DirectionalLight(0xffffff, 2.5);
-    key.position.set(3, 5, 4);
+    // Holo-Podium Group gắn trực tiếp vào group để di chuyển đồng bộ với model
+    const podiumGroup = new THREE.Group();
+    podiumGroupRef.current = podiumGroup;
+    podiumGroup.visible = settingsRef.current.showPodium;
+    group.add(podiumGroup);
+
+    let laserMesh: THREE.Mesh | null = null;
+    let discMesh: THREE.Mesh | null = null;
+    let spotLight: THREE.SpotLight | null = null;
+
+    // Hệ thống chiếu sáng Cyber Studio chuyên nghiệp
+    scene.add(group, new THREE.HemisphereLight(0xbae6fd, 0x0f172a, 1.8));
+
+    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    key.position.set(2.5, 4.5, 3.5);
     scene.add(key);
+
+    const cyberRim = new THREE.DirectionalLight(0x00f0ff, 1.8);
+    cyberRim.position.set(-2.8, 2.5, -2.8);
+    scene.add(cyberRim);
+
+    const warmFill = new THREE.DirectionalLight(0xffedd5, 0.9);
+    warmFill.position.set(0, 1.5, 3.0);
+    scene.add(warmFill);
 
     const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 100);
     camera.position.set(0, 0.9, 3.5);
@@ -350,6 +554,100 @@ export function OutfitViewer({
       camera.position.set(0, modelHeight / 2, Math.max(2.5, modelHeight * 1.8));
       orbit.update();
       orbit.saveState();
+
+      // Xây dựng Holo-Podium công nghệ cao (Circular Glowing Pedestal)
+      podiumGroup.clear();
+
+      // 1. Đế kim loại tròn vát cạnh
+      const baseGeom = new THREE.CylinderGeometry(0.74, 0.82, 0.04, 64);
+      const baseMat = new THREE.MeshStandardMaterial({
+        color: 0x090e1a,
+        metalness: 0.92,
+        roughness: 0.18,
+      });
+      const baseMesh = new THREE.Mesh(baseGeom, baseMat);
+      baseMesh.position.set(0, -0.02, 0);
+      podiumGroup.add(baseMesh);
+
+      // 2. Mặt sàn công nghệ xoay nhẹ với vạch chia độ và vòng tròn ánh sáng
+      const ringTexture = createPodiumRingTexture();
+      const discGeom = new THREE.PlaneGeometry(1.48, 1.48);
+      const discMat = new THREE.MeshBasicMaterial({
+        map: ringTexture,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      discMesh = new THREE.Mesh(discGeom, discMat);
+      discMesh.rotation.x = -Math.PI / 2;
+      discMesh.position.set(0, 0.002, 0);
+      podiumGroup.add(discMesh);
+
+      // 3. Vòng neon đồng tâm xanh ngọc (Cyan Inner Ring)
+      const innerRingGeom = new THREE.RingGeometry(0.44, 0.47, 64);
+      const innerRingMat = new THREE.MeshBasicMaterial({
+        color: 0x00f0ff,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+      });
+      const innerRingMesh = new THREE.Mesh(innerRingGeom, innerRingMat);
+      innerRingMesh.rotation.x = -Math.PI / 2;
+      innerRingMesh.position.set(0, 0.003, 0);
+      podiumGroup.add(innerRingMesh);
+
+      // 4. Vòng neon đồng tâm xanh trời ngoại vi (Sky Outer Accent Ring)
+      const outerRingGeom = new THREE.RingGeometry(0.69, 0.72, 64);
+      const outerRingMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+      });
+      const outerRingMesh = new THREE.Mesh(outerRingGeom, outerRingMat);
+      outerRingMesh.rotation.x = -Math.PI / 2;
+      outerRingMesh.position.set(0, 0.003, 0);
+      podiumGroup.add(outerRingMesh);
+
+      // 5. Vòng tròn máy chiếu lơ lửng trên đỉnh đầu (Overhead Projector Halo)
+      const haloGeom = new THREE.TorusGeometry(0.55, 0.012, 16, 64);
+      const haloMat = new THREE.MeshBasicMaterial({
+        color: 0x00f0ff,
+        transparent: true,
+        opacity: 0.85,
+      });
+      const haloMesh = new THREE.Mesh(haloGeom, haloMat);
+      haloMesh.rotation.x = Math.PI / 2;
+      haloMesh.position.set(0, modelHeight + 0.35, 0);
+      haloMeshRef.current = haloMesh;
+      haloMesh.visible = settingsRef.current.showCeilingHalo;
+      podiumGroup.add(haloMesh);
+
+      // 6. Vòng laser quét dọc người mẫu (Vertical Scanning Laser Ring)
+      const laserGeom = new THREE.RingGeometry(0.50, 0.525, 64);
+      const laserMat = new THREE.MeshBasicMaterial({
+        color: 0x00f0ff,
+        transparent: true,
+        opacity: 0.65,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      laserMesh = new THREE.Mesh(laserGeom, laserMat);
+      laserMesh.rotation.x = -Math.PI / 2;
+      laserMesh.position.set(0, 0.05, 0);
+      laserMeshRef.current = laserMesh;
+      laserMesh.visible = settingsRef.current.showLaserRing;
+      podiumGroup.add(laserMesh);
+
+      // 7. Đèn rọi hội tụ từ trên trần (Overhead Cyber Spotlight)
+      spotLight = new THREE.SpotLight(0x38bdf8, 3.2, 5, Math.PI / 4, 0.45);
+      spotLight.position.set(0, modelHeight + 0.5, 0);
+      spotLight.target.position.set(0, modelHeight * 0.5, 0);
+      scene.add(spotLight);
+      scene.add(spotLight.target);
 
       // Nhóm riêng các layer trang phục để hỗ trợ tính năng So Sánh Mộc vs Đã Mặc
       const garmentsGroup = new THREE.Group();
@@ -614,6 +912,21 @@ export function OutfitViewer({
       orbit.autoRotate = rotateRef.current;
       orbit.update();
 
+      // Hiệu ứng dịch chuyển Model 3D sang bên trái khi mở tủ đồ bên phải để nhường không gian cho bảng chọn đồ
+      const targetX = isWardrobeOpenRef.current ? -0.22 : 0;
+      group.position.x = THREE.MathUtils.lerp(group.position.x, targetX, 0.08);
+
+      // Hiệu ứng Holo-Podium & Laser quét dọc cơ thể
+      if (laserMesh) {
+        const t = performance.now() * 0.0016;
+        const scanY = (Math.sin(t) * 0.48 + 0.5) * currentModelHeight;
+        laserMesh.position.y = Math.max(0.04, Math.min(currentModelHeight * 0.98, scanY));
+        (laserMesh.material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.35 * Math.sin(t * 2);
+      }
+      if (discMesh) {
+        discMesh.rotation.z += 0.0012;
+      }
+
       // Cập nhật hiển thị heatmap theo state (chỉ hiện khi bật heatmap VÀ đang xem đồ mặc)
       const isHeatmapActive = showHeatmapRef.current && showGarmentsRef.current;
       if (heatmapGroup.visible !== isHeatmapActive) {
@@ -663,7 +976,14 @@ export function OutfitViewer({
       renderer.domElement.removeEventListener('webglcontextlost', contextLost);
       orbit.dispose();
       disposeObject(group);
+      disposeObject(podiumGroup);
+      if (spotLight) {
+        scene.remove(spotLight);
+        scene.remove(spotLight.target);
+        spotLight.dispose();
+      }
       renderer.dispose();
+      heatmapGroupRef.current = null;
       if (renderer.domElement.parentElement === container) {
         container.removeChild(renderer.domElement);
       }
@@ -701,13 +1021,27 @@ export function OutfitViewer({
     }
   };
 
+  useImperativeHandle(ref, () => ({
+    resetCamera: () => orbitRef.current?.reset(),
+    toggleRotate: () => setRotate((prev) => !prev),
+    toggleGarments: () => setShowGarments((prev) => !prev),
+    toggleHeatmap: () => {
+      if (fitZones.length > 0) {
+        setShowHeatmap((prev) => !prev);
+      }
+    },
+    takeSnapshot: takeLookbookSnapshot,
+  }));
+
   return (
     <div className="outfit-viewer">
       <div
         className="outfit-viewer-canvas"
         style={{
           background:
-            studioTheme === 'runway'
+            studioTheme === 'cyber'
+              ? 'radial-gradient(ellipse at 50% 38%, #0d1a3a 0%, #070d1e 55%, #02050e 100%)'
+              : studioTheme === 'runway'
               ? 'radial-gradient(ellipse at 50% 35%, #1e1b4b 0%, #0f172a 60%, #020617 100%)'
               : studioTheme === 'daylight'
               ? 'radial-gradient(ellipse at 50% 50%, #ffffff 0%, #f1f5f9 60%, #cbd5e1 100%)'
@@ -716,115 +1050,220 @@ export function OutfitViewer({
         }}
       >
         {/* Floating Camera Presets HUD (Góc trên bên trái) */}
-        <div className="vfit-viewer-hud-camera">
-          <button type="button" onClick={() => applyCameraPreset('full')} title="Xem toàn thân">🧍 Toàn thân</button>
-          <button type="button" onClick={() => applyCameraPreset('upper')} title="Cận cảnh áo">👕 Áo</button>
-          <button type="button" onClick={() => applyCameraPreset('lower')} title="Cận cảnh quần">👖 Quần</button>
-          <button
-            type="button"
-            className={rotate ? 'active' : ''}
-            onClick={() => setRotate(!rotate)}
-            title="Tự động xoay 360 độ"
-          >
-            🔄 {rotate ? 'Dừng' : '360°'}
-          </button>
-        </div>
+        {settings.showCameraHud && (
+          <div className="vfit-viewer-hud-camera">
+            <button type="button" onClick={() => applyCameraPreset('full')} title="Xem toàn thân">🧍 Toàn thân</button>
+            <button type="button" onClick={() => applyCameraPreset('upper')} title="Cận cảnh áo">👕 Áo</button>
+            <button type="button" onClick={() => applyCameraPreset('lower')} title="Cận cảnh quần">👖 Quần</button>
+            <button
+              type="button"
+              className={rotate ? 'active' : ''}
+              onClick={() => setRotate(!rotate)}
+              title="Tự động xoay 360 độ"
+            >
+              🔄 {rotate ? 'Dừng' : '360°'}
+            </button>
+          </div>
+        )}
 
-        {/* Floating Smart Tools HUD (Góc trên bên phải: Mộc vs Mặc, Heatmap, Chụp Lookbook) */}
+        {/* Nút Cài đặt hiển thị các tính năng Studio (Góc trên bên phải) */}
         <div className="vfit-viewer-hud-tools">
           <button
             type="button"
-            className={!showGarments ? 'active' : ''}
-            onClick={() => setShowGarments(!showGarments)}
-            title="So sánh body mộc và trang phục"
+            className={`vfit-hud-btn-settings ${isSettingsOpen ? 'active' : ''}`}
+            onClick={() => setIsSettingsOpen(!isSettingsOpen)}
+            title="Tùy chỉnh bật/tắt các hiệu ứng và công cụ Studio"
           >
-            {showGarments ? '👁️ Đang mặc' : '🧍 Body mộc'}
-          </button>
-
-          {fitZones.length > 0 && (
-            <button
-              type="button"
-              className={showHeatmap ? 'active' : ''}
-              onClick={() => setShowHeatmap(!showHeatmap)}
-              title="Bật / tắt bản đồ nhiệt độ vừa CLO 3D"
-            >
-              {showHeatmap ? '🔥 Heatmap Bật' : '✨ Heatmap Tắt'}
-            </button>
-          )}
-
-          <button
-            type="button"
-            className="vfit-hud-btn-snapshot"
-            onClick={takeLookbookSnapshot}
-            title="Chụp ảnh Lookbook xuất file PNG"
-          >
-            📸 Chụp Lookbook
+            ⚙️ Cài đặt
           </button>
         </div>
+
+        {/* Studio Settings Popover (Menu phân loại 2 mục lớn + AI Pairing siêu gọn chuẩn Hình 3) */}
+        {isSettingsOpen && (
+          <div className="vfit-viewer-settings-popover">
+            <div className="vfit-settings-popover-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ color: '#00f0ff' }}>⚙️</span>
+                <span>CÀI ĐẶT STUDIO</span>
+              </div>
+              <button
+                type="button"
+                className="vfit-settings-close-btn"
+                onClick={() => setIsSettingsOpen(false)}
+                title="Đóng bảng cài đặt"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="vfit-settings-popover-body">
+              {/* PHÂN LOẠI 1: Trang trí & Hiệu ứng Model 3D */}
+              <div>
+                <button
+                  type="button"
+                  className={`vfit-settings-cat-toggle ${openSettingsCat === 'decor' ? 'open' : ''}`}
+                  onClick={() => setOpenSettingsCat(openSettingsCat === 'decor' ? null : 'decor')}
+                  title="Hiệu ứng ánh sáng, laser và bục xoay 3D"
+                >
+                  <span>✨ Trang trí Model</span>
+                  <span className="vfit-settings-cat-arrow">›</span>
+                </button>
+                {openSettingsCat === 'decor' && (
+                  <div className="vfit-settings-sub-list">
+                    <label
+                      className="vfit-setting-compact-row"
+                      title="Vòng laser xanh dao động quét toàn thân người mẫu"
+                    >
+                      <span>⚡ Laser quét dọc</span>
+                      <input
+                        type="checkbox"
+                        className="vfit-setting-compact-checkbox"
+                        checked={settings.showLaserRing}
+                        onChange={(e) => setSettings((s) => ({ ...s, showLaserRing: e.target.checked }))}
+                      />
+                    </label>
+                    <label
+                      className="vfit-setting-compact-row"
+                      title="Vòng chiếu ánh sáng neon lơ lửng trên đỉnh đầu"
+                    >
+                      <span>🔘 Trần Hologram</span>
+                      <input
+                        type="checkbox"
+                        className="vfit-setting-compact-checkbox"
+                        checked={settings.showCeilingHalo}
+                        onChange={(e) => setSettings((s) => ({ ...s, showCeilingHalo: e.target.checked }))}
+                      />
+                    </label>
+                    <label
+                      className="vfit-setting-compact-row"
+                      title="Đế kim loại công nghệ cao và các vòng tròn neon dưới chân"
+                    >
+                      <span>🛸 Bục xoay Podium</span>
+                      <input
+                        type="checkbox"
+                        className="vfit-setting-compact-checkbox"
+                        checked={settings.showPodium}
+                        onChange={(e) => setSettings((s) => ({ ...s, showPodium: e.target.checked }))}
+                      />
+                    </label>
+                  </div>
+                )}
+              </div>
+
+              {/* PHÂN LOẠI 2: Giao diện HUD & Công cụ */}
+              <div>
+                <button
+                  type="button"
+                  className={`vfit-settings-cat-toggle ${openSettingsCat === 'hud' ? 'open' : ''}`}
+                  onClick={() => setOpenSettingsCat(openSettingsCat === 'hud' ? null : 'hud')}
+                  title="Bật / tắt các thanh công cụ điều khiển trên màn hình"
+                >
+                  <span>🎮 Giao diện HUD</span>
+                  <span className="vfit-settings-cat-arrow">›</span>
+                </button>
+                {openSettingsCat === 'hud' && (
+                  <div className="vfit-settings-sub-list">
+                    <label
+                      className="vfit-setting-compact-row"
+                      title="Cụm nút chuyển góc nhìn camera Toàn thân, Áo, Quần, 360°"
+                    >
+                      <span>🎥 Camera Presets</span>
+                      <input
+                        type="checkbox"
+                        className="vfit-setting-compact-checkbox"
+                        checked={settings.showCameraHud}
+                        onChange={(e) => setSettings((s) => ({ ...s, showCameraHud: e.target.checked }))}
+                      />
+                    </label>
+                    <label
+                      className="vfit-setting-compact-row"
+                      title="Ẩn / hiện thanh công cụ điều khiển ở giữa đáy màn hình"
+                    >
+                      <span>🛠️ Thanh công cụ giữa</span>
+                      <input
+                        type="checkbox"
+                        className="vfit-setting-compact-checkbox"
+                        checked={settings.showBottomBar}
+                        onChange={(e) => {
+                          const val = e.target.checked;
+                          setSettings((s) => ({ ...s, showBottomBar: val }));
+                          onToggleBottomBar?.(val);
+                        }}
+                      />
+                    </label>
+                  </div>
+                )}
+              </div>
+
+              {/* PHÂN LOẠI 3: Trợ lý Phối đồ AI */}
+              {onToggleAiPairing && (
+                <label
+                  className="vfit-setting-compact-row"
+                  style={{ marginTop: '2px', background: 'rgba(168, 85, 247, 0.15)', borderColor: 'rgba(168, 85, 247, 0.35)' }}
+                  title="Tự động phân tích và chấm điểm đề xuất phối đồ hợp gu với món đang mặc"
+                >
+                  <span style={{ color: '#e9d5ff', fontWeight: 800 }}>✨ Gợi ý Phối đồ AI</span>
+                  <input
+                    type="checkbox"
+                    className="vfit-setting-compact-checkbox"
+                    checked={enableAiPairing}
+                    onChange={onToggleAiPairing}
+                  />
+                </label>
+              )}
+            </div>
+
+            <div className="vfit-settings-popover-footer">
+              <button
+                type="button"
+                className="vfit-settings-reset-btn"
+                onClick={() => setSettings(DEFAULT_SETTINGS)}
+                title="Khôi phục trạng thái mặc định"
+              >
+                ↺ Khôi phục mặc định
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Floating Legend HUD (Bản đồ nhiệt độ vừa: Đỏ = Chật · Xanh lá = Vừa · Xanh dương = Rộng) */}
         {showHeatmap && showGarments && fitZones.length > 0 && (
           <div
             style={{
               position: 'absolute',
-              top: '64px',
-              right: '14px',
-              zIndex: 24,
+              top: '16px',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 35,
               display: 'flex',
               alignItems: 'center',
-              gap: '8px',
-              background: 'rgba(255, 255, 255, 0.88)',
-              backdropFilter: 'blur(12px)',
-              WebkitBackdropFilter: 'blur(12px)',
-              border: '1px solid rgba(0, 0, 0, 0.08)',
+              gap: '10px',
+              background: 'rgba(11, 17, 32, 0.92)',
+              backdropFilter: 'blur(16px)',
+              WebkitBackdropFilter: 'blur(16px)',
+              border: '1.5px solid rgba(0, 240, 255, 0.4)',
               borderRadius: '9999px',
-              padding: '4px 10px',
-              fontSize: '0.72rem',
-              fontWeight: 700,
-              color: '#334155',
-              boxShadow: '0 4px 12px rgba(15, 23, 42, 0.06)',
+              padding: '5px 16px',
+              fontSize: '0.74rem',
+              fontWeight: 800,
+              color: '#e2e8f0',
+              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.6), 0 0 16px rgba(0, 240, 255, 0.25)',
+              whiteSpace: 'nowrap',
+              pointerEvents: 'none',
             }}
           >
-            <span style={{ color: '#64748b', fontSize: '0.68rem', textTransform: 'uppercase' }}>Vừa vặn:</span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#f87171' }} /> Chật
+            <span style={{ color: '#00f0ff', fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Vừa vặn:</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#f87171', boxShadow: '0 0 6px #f87171' }} /> Chật
             </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#34d399' }} /> Vừa
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#34d399', boxShadow: '0 0 6px #34d399' }} /> Vừa
             </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#60a5fa' }} /> Rộng
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#60a5fa', boxShadow: '0 0 6px #60a5fa' }} /> Rộng
             </span>
           </div>
         )}
-
-        {/* Floating Studio Lighting Presets HUD (Góc dưới bên trái) */}
-        <div className="vfit-viewer-hud-theme">
-          <button
-            type="button"
-            className={studioTheme === 'boutique' ? 'active' : ''}
-            onClick={() => setStudioTheme('boutique')}
-            title="Ánh đèn Boutique ấm áp"
-          >
-            🏛️ Boutique
-          </button>
-          <button
-            type="button"
-            className={studioTheme === 'daylight' ? 'active' : ''}
-            onClick={() => setStudioTheme('daylight')}
-            title="Ánh sáng ban ngày tự nhiên"
-          >
-            ☀️ Daylight
-          </button>
-          <button
-            type="button"
-            className={studioTheme === 'runway' ? 'active' : ''}
-            onClick={() => setStudioTheme('runway')}
-            title="Sàn diễn thời trang Runway"
-          >
-            🌃 Runway
-          </button>
-        </div>
 
         {/* Vùng gắn canvas Three.js */}
         <div
@@ -879,4 +1318,4 @@ export function OutfitViewer({
       </div>
     </div>
   );
-}
+});
