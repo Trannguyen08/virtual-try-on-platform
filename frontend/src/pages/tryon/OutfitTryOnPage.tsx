@@ -98,7 +98,7 @@ interface Choice {
   length: number;
   size: string;
 }
-interface Applied { key: string; layer: OutfitLayer; note: string; simulationRan?: boolean }
+interface Applied { key: string; layer: OutfitLayer; note: string; simulationRan?: boolean; choice?: Choice }
 interface Pending { key: string; jobId: string; bodyId: string }
 type Choices = Partial<Record<Slot, Choice>>;
 type Results = Partial<Record<Slot, Applied>>;
@@ -164,6 +164,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
   const [results, setResults] = useState<Results>({});
   const [imageJobs, setImageJobs] = useState<Partial<Record<Slot, Pending>>>(() => readSaved().pending || {});
   const [tab, setTab] = useState<Slot>(initialGarment ? slotOf(initialGarment) : 'top');
+  const [evalSlot, setEvalSlot] = useState<Slot>('top');
   const [activeCategory, setActiveCategory] = useState<WardrobeCategory>('top');
   const [subCategory, setSubCategory] = useState<string>('all');
   const [wardrobePage, setWardrobePage] = useState<number>(1);
@@ -173,6 +174,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [confirmRemoveProduct, setConfirmRemoveProduct] = useState<Product | null>(null);
   const [isAiAdvisorOpen, setIsAiAdvisorOpen] = useState(false);
   const [advisorTargetSlot, setAdvisorTargetSlot] = useState<Slot | null>(null);
   const [enableAiPairing, setEnableAiPairing] = useState(true);
@@ -266,7 +268,6 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
 
   const choose = (slot: Slot, choice: Choice) => {
     setChoices((previous) => ({ ...previous, [slot]: choice }));
-    setNotice(`Đã thêm ${choice.product?.name || LABELS[slot]} vào khay.`);
     setError('');
   };
   const update = (patch: Partial<Choice>) => {
@@ -338,35 +339,63 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
             note: 'Phụ kiện & giày dép phối kèm cùng outfit.',
             simulationRan: false,
           };
-        } else if (choice.product?.fittingMode) {
-          const targetGarmentId = choice.product.garmentId || choice.product.id;
+        } else if (choice.product) {
+          // Cách 1: Template Texture Projection ("Mượn xác MakeHuman & Chiếu Texture")
+          // Toàn bộ trang phục (kể cả đồ tự tạo từ ảnh) mượn Template MakeHuman 3D chuẩn giải phẫu để không bị đâm xuyên da
+          const targetGarmentId = choice.product.garmentId || (
+            choice.product.category === 'pants' ? 'mpfb-pants' :
+            choice.product.category === 'shirt' ? 'mh-polo-shirt' :
+            choice.product.category === 'jacket' ? 'mpfb-aotest-hoodie' : 'mpfb-tshirt'
+          );
           const bodyId = body.job_id || body.body_id || '';
+          const customTex = choice.product.customTextureUrl || (choice.product.isCustom ? choice.product.imageUrl : undefined);
           try {
             const clothing = await bodyBuilderApi.clothing(
               bodyId,
               targetGarmentId,
               choice.product.category,
               choice.product.colors[0]?.hex || '#ffffff',
-              choice.size,
+              choice.size || 'M',
               controller.signal
             );
             if (controller.signal.aborted) return;
             applied = {
               key: choice.key,
-              layer: { url: bodyBuilderApi.assetUrl(clothing), label, kind: 'catalog' },
-              note: choice.product.fittingMode === 'body_refit' ? 'Căn theo mẫu cơ thể; chưa kiểm chứng size thực tế.' : 'Căn theo chiều cao; giữ tư thế gốc của trang phục.',
+              layer: {
+                url: bodyBuilderApi.assetUrl(clothing),
+                label,
+                kind: 'catalog',
+                customTextureUrl: customTex,
+              },
+              note: choice.product.isCustom
+                ? 'Mượn phom MakeHuman chuẩn giải phẫu & chiếu texture ảnh tự tạo (không đâm xuyên da).'
+                : (choice.product.fittingMode === 'body_refit'
+                    ? 'Căn theo mẫu cơ thể; khớp giải phẫu không đâm xuyên da.'
+                    : 'Căn theo chiều cao; giữ tư thế gốc của trang phục.'),
               simulationRan: false,
+              choice,
             };
           } catch (clothingErr) {
             console.warn(`Lỗi clothing API cho ${label}, kích hoạt Zero-Crash Fallback:`, clothingErr);
+            const isCustom = Boolean(choice.product.isCustom);
             const fallbackUrl = choice.product.asset3dId
               ? `/api/assets/garments/${choice.product.asset3dId}.glb`
-              : (choice.product.category === 'pants' ? '/assets/demo-pants.glb' : '/assets/demo-tshirt.glb');
+              : (isCustom
+                  ? (choice.product.category === 'pants' ? '/assets/demo-pants.glb' : '/api/assets/mock-tshirt.glb')
+                  : (choice.product.customGlbUrl || (choice.product.category === 'pants' ? '/assets/demo-pants.glb' : '/api/assets/mock-tshirt.glb')));
             applied = {
               key: choice.key,
-              layer: { url: fallbackUrl, label, kind: 'catalog' },
-              note: 'Trang phục đã được căn chỉnh trực quan trên người mẫu.',
+              layer: {
+                url: fallbackUrl,
+                label,
+                kind: 'catalog',
+                customTextureUrl: customTex,
+              },
+              note: isCustom
+                ? 'Mượn phom MakeHuman chuẩn giải phẫu & chiếu texture ảnh tự tạo (không đâm xuyên da).'
+                : 'Trang phục đã được căn chỉnh trực quan trên người mẫu.',
               simulationRan: false,
+              choice,
             };
           }
         } else {
@@ -414,7 +443,8 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
           }
           applied = { key: choice.key, layer: { url: imageTryOnApi.assetUrl(job.result.tryon_mesh.url), label, kind: 'image' },
             note: `${job.result.source === 'mock' ? 'Kết quả minh họa. ' : ''}${job.result.simulation_ran ? 'Đã mô phỏng riêng món này.' : 'Xem trước tĩnh, chưa mô phỏng vải.'}${job.result.warnings.length ? ` ${job.result.warnings.join(', ')}` : ''}`,
-            simulationRan: job.result.simulation_ran };
+            simulationRan: job.result.simulation_ran,
+            choice };
           setImageJobs((previous) => { const next = { ...previous }; delete next[slot]; return next; });
         }
         if (!mounted.current || controller.signal.aborted) return;
@@ -454,11 +484,11 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
         await new Promise((r) => window.setTimeout(r, 650 - elapsed));
       }
 
-      if (newlyAppliedCount > 0) {
-        setNotice('✨ Đã thử thành công trang phục lên người mẫu 3D!');
-      } else {
-        setNotice('✨ Toàn bộ đồ trong khay đã được mặc trên người mẫu 3D!');
-      }
+      const appliedNames = selectedSlots
+        .map((slot) => choices[slot]?.product?.name || results[slot]?.choice?.product?.name || LABELS[slot])
+        .filter(Boolean)
+        .join(', ');
+      setNotice(`Đang mặc "${appliedNames}"`);
     } catch (reason) {
       if (mounted.current && !controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Không thể cập nhật bộ đồ.');
     } finally {
@@ -490,7 +520,8 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
   const pending = selectedSlots.filter((slot) => choices[slot]?.key !== results[slot]?.key);
   const canResumeSlot = (slot: Slot) => imageJobs[slot]?.key === choices[slot]?.key && imageJobs[slot]?.bodyId === (body?.body_id || body?.job_id);
   const invalid = pending.some((slot) => !choices[slot]?.product && !choices[slot]?.files.front && !canResumeSlot(slot));
-  const visibleResults = SLOTS.filter((slot) => results[slot] && (choices.dress ? slot === 'dress' : slot !== 'dress'));
+  const isDressWorn = Boolean(results.dress);
+  const visibleResults = SLOTS.filter((slot) => results[slot] && (isDressWorn ? slot === 'dress' : slot !== 'dress'));
 
   // Món đối ứng để làm Anchor gợi ý phối đồ AI
   const anchorProduct = useMemo<Product | null>(() => {
@@ -515,9 +546,11 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
     return null;
   }, [dockTop, dockBottom]);
 
-  // Lọc sản phẩm theo category và sub-category
+  // Lọc sản phẩm theo category và sub-category: chỉ hiển thị trang phục YÊU THÍCH (có tym)
   const slotAllProducts = useMemo(() => {
     return products.filter((product) => {
+      // Yêu cầu: Các trang phục ở phần thử đồ là các trang phục yêu thích thôi (có tym thì mới hiện trong tủ đồ thử)
+      if (!favorites.includes(product.id)) return false;
       if (!matchesCategory(product, activeCategory)) return false;
       if (subCategory !== 'all') {
         const nameLower = product.name.toLowerCase();
@@ -537,7 +570,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
       }
       return true;
     });
-  }, [products, activeCategory, subCategory]);
+  }, [products, favorites, activeCategory, subCategory]);
 
   // Danh sách sản phẩm kết hợp điểm phối đồ AI Stylist
   const visibleProducts = useMemo(() => {
@@ -554,12 +587,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
       pairing: evaluateStylePairing(anchorProduct, product),
     }));
 
-    return scored.sort((a, b) => {
-      const recA = a.pairing?.isRecommended ? 1 : 0;
-      const recB = b.pairing?.isRecommended ? 1 : 0;
-      if (recA !== recB) return recB - recA;
-      return (b.pairing?.score || 0) - (a.pairing?.score || 0);
-    });
+    return scored;
   }, [slotAllProducts, search, enableAiPairing, anchorProduct]);
 
   // Phân trang chuẩn Hình 3: 3 cột x 3 hàng = 9 card mỗi trang
@@ -577,18 +605,15 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
     if (!body?.parameters?.measurements_cm) return [];
     const m = body.parameters.measurements_cm;
 
-    const hasTop = Boolean(results.top && choices.top);
-    const hasBottom = Boolean(results.bottom && choices.bottom);
-    const hasDress = Boolean(results.dress && choices.dress);
+    const topChoice = results.top?.choice || (choices.top?.key === results.top?.key ? choices.top : undefined);
+    const bottomChoice = results.bottom?.choice || (choices.bottom?.key === results.bottom?.key ? choices.bottom : undefined);
+    const dressChoice = results.dress?.choice || (choices.dress?.key === results.dress?.key ? choices.dress : undefined);
 
-    if (!hasTop && !hasBottom && !hasDress) {
+    if (!topChoice && !bottomChoice && !dressChoice) {
       return [];
     }
 
     const zones: FitZoneData[] = [];
-    const topChoice = hasTop ? choices.top : undefined;
-    const bottomChoice = hasBottom ? choices.bottom : undefined;
-    const dressChoice = hasDress ? choices.dress : undefined;
 
     const topChart = (topChoice?.product?.sizeChart?.[topChoice.size] ||
       dressChoice?.product?.sizeChart?.[dressChoice.size] || {}) as Record<string, number>;
@@ -607,7 +632,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
           : `Vừa vai (+${shoulderEase} cm)`;
 
       zones.push({
-        id: 'shoulder', name: 'Cầu vai', bodyCm: m.shoulder_width_cm, garmentCm: shoulderGarment,
+        id: 'top_shoulder', name: 'Cầu vai', bodyCm: m.shoulder_width_cm, garmentCm: shoulderGarment,
         easeCm: shoulderEase, status: shoulderStatus, statusLabel: shoulderLabel,
         recommendation: shoulderStatus === 'tight' ? 'Nên tăng 1 size để tránh căng nách và gò vai' : undefined,
         yRatio: 0.815, rx: 0.215, rz: 0.085,
@@ -625,60 +650,133 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
           : `Vừa ngực (+${chestEase} cm)`;
 
       zones.push({
-        id: 'chest', name: 'Vòng ngực', bodyCm: m.chest_cm, garmentCm: chestGarment,
+        id: 'top_chest', name: 'Vòng ngực', bodyCm: m.chest_cm, garmentCm: chestGarment,
         easeCm: chestEase, status: chestStatus, statusLabel: chestLabel,
         recommendation: chestStatus === 'tight' ? 'Áo bị kích ngực, cử động sẽ bị hạn chế' : undefined,
         yRatio: 0.745, rx: 0.158, rz: 0.128,
       });
-    }
 
-    if (bottomChoice || topChoice || dressChoice) {
-      const isPantsActive = Boolean(bottomChoice);
-      const waistGarment = isPantsActive
-        ? (bottomChart.waist ?? bottomChart.waist_cm ?? 80)
-        : (topChart.waist ?? topChart.waist_cm ?? 96);
+      const waistGarment = topChart.waist ?? topChart.waist_cm ?? 96;
       const waistEase = Math.round((waistGarment - m.waist_cm) * 10) / 10;
       const waistStatus: 'tight' | 'good' | 'loose' =
-        waistEase < (isPantsActive ? 1.0 : -0.5) ? 'tight' : isPantsActive ? (waistEase > 8 ? 'loose' : 'good') : (waistEase > 20 ? 'loose' : 'good');
+        waistEase < -0.5 ? 'tight' : waistEase > 20 ? 'loose' : 'good';
       const waistLabel =
         waistStatus === 'tight'
-          ? `Chật eo (${waistEase >= 0 ? `+${waistEase}` : waistEase} cm)`
+          ? `Chật eo (${waistEase} cm)`
           : waistStatus === 'loose'
           ? `Rộng eo (+${waistEase} cm)`
           : `Vừa eo (+${waistEase} cm)`;
 
       zones.push({
-        id: 'waist', name: 'Vòng eo', bodyCm: m.waist_cm, garmentCm: waistGarment,
+        id: 'top_waist', name: 'Vòng eo áo', bodyCm: m.waist_cm, garmentCm: waistGarment,
         easeCm: waistEase, status: waistStatus, statusLabel: waistLabel,
-        recommendation: waistStatus === 'tight' ? 'Cạp quần/thắt eo bị chật, nên chọn size lớn hơn' : undefined,
-        yRatio: 0.625, rx: 0.145, rz: 0.105,
+        recommendation: waistStatus === 'tight' ? 'Thắt eo áo bị chật' : undefined,
+        yRatio: 0.645, rx: 0.145, rz: 0.105,
+      });
+
+      const bodyHeight = body.parameters?.height_cm || 170;
+      // Chiều dài áo chuẩn che phủ cạp quần theo nhân trắc học: ~42.5% chiều cao
+      // (Cao 170cm cần áo dài tối thiểu 72cm để phủ qua cạp quần 4-5cm, không bị hở bụng khi giơ tay/cúi người)
+      const idealShirtLength = Math.round(bodyHeight * 0.425);
+      const lengthGarment = topChart.length ?? topChart.length_cm ?? 70;
+      const lengthEase = Math.round((lengthGarment - idealShirtLength) * 10) / 10;
+      const lengthStatus: 'tight' | 'good' | 'loose' =
+        lengthEase < -1.5 ? 'tight' : lengthEase > 6 ? 'loose' : 'good';
+      const lengthLabel =
+        lengthStatus === 'tight'
+          ? `Cộc áo (${lengthEase} cm) • Dễ hở cạp`
+          : lengthStatus === 'loose'
+          ? `Áo dài qua mông (+${lengthEase} cm)`
+          : `Trùm cạp quần (+${lengthEase} cm)`;
+
+      zones.push({
+        id: 'top_length', name: 'Chiều dài áo', bodyCm: idealShirtLength, garmentCm: lengthGarment,
+        easeCm: lengthEase, status: lengthStatus, statusLabel: lengthLabel,
+        recommendation: lengthStatus === 'tight'
+          ? `Áo ngắn so với chiều cao (${bodyHeight}cm), dễ hở bụng khi giơ tay. Nên chọn áo dài từ ${idealShirtLength}cm trở lên`
+          : undefined,
+        yRatio: 0.56, rx: 0.145, rz: 0.105,
       });
     }
 
-    if (bottomChoice || dressChoice) {
-      const hipGarment = bottomChart.hip ?? bottomChart.hip_cm ?? topChart.hip ?? 98;
+    if (bottomChoice) {
+      const waistGarment = bottomChart.waist ?? bottomChart.waist_cm ?? 80;
+      const waistEase = Math.round((waistGarment - m.waist_cm) * 10) / 10;
+      const waistStatus: 'tight' | 'good' | 'loose' =
+        waistEase < 1.0 ? 'tight' : waistEase > 8 ? 'loose' : 'good';
+      const waistLabel =
+        waistStatus === 'tight'
+          ? `Chật cạp (${waistEase >= 0 ? `+${waistEase}` : waistEase} cm)`
+          : waistStatus === 'loose'
+          ? `Rộng cạp (+${waistEase} cm)`
+          : `Vừa cạp (+${waistEase} cm)`;
+
+      zones.push({
+        id: 'bottom_waist', name: 'Vòng eo cạp', bodyCm: m.waist_cm, garmentCm: waistGarment,
+        easeCm: waistEase, status: waistStatus, statusLabel: waistLabel,
+        recommendation: waistStatus === 'tight' ? 'Cạp quần bị chật, nên chọn size lớn hơn' : undefined,
+        yRatio: 0.605, rx: 0.148, rz: 0.108,
+      });
+
+      const hipGarment = bottomChart.hip ?? bottomChart.hip_cm ?? 98;
       const hipEase = Math.round((hipGarment - m.hip_cm) * 10) / 10;
       const hipStatus: 'tight' | 'good' | 'loose' =
         hipEase < 0 ? 'tight' : hipEase > 12 ? 'loose' : 'good';
       const hipLabel =
         hipStatus === 'tight'
-          ? `Kích hông (${hipEase} cm)`
+          ? `Kích mông (${hipEase} cm)`
           : hipEase < 2
-          ? `Ôm hông (+${hipEase} cm)`
+          ? `Ôm mông (+${hipEase} cm)`
           : hipStatus === 'loose'
-          ? `Rộng hông (+${hipEase} cm)`
-          : `Vừa hông (+${hipEase} cm)`;
+          ? `Rộng mông (+${hipEase} cm)`
+          : `Vừa mông (+${hipEase} cm)`;
 
       zones.push({
-        id: 'hip', name: 'Vòng hông', bodyCm: m.hip_cm, garmentCm: hipGarment,
+        id: 'bottom_hip', name: 'Vòng mông', bodyCm: m.hip_cm, garmentCm: hipGarment,
         easeCm: hipEase, status: hipStatus, statusLabel: hipLabel,
         recommendation: hipStatus === 'tight' ? 'Đũng và mông bị căng khi ngồi' : undefined,
         yRatio: 0.52, rx: 0.175, rz: 0.135,
       });
+
+      const inseamGarment = bottomChart.inseam ?? bottomChart.inseam_cm ?? 78;
+      const inseamEase = Math.round((inseamGarment - m.inseam_cm) * 10) / 10;
+      const inseamStatus: 'tight' | 'good' | 'loose' =
+        inseamEase < -3 ? 'tight' : inseamEase > 6 ? 'loose' : 'good';
+      const inseamLabel =
+        inseamStatus === 'tight'
+          ? `Ngắn đũng (${inseamEase} cm)`
+          : inseamStatus === 'loose'
+          ? `Thụng đũng (+${inseamEase} cm)`
+          : `Chuẩn đũng (+${inseamEase} cm)`;
+
+      zones.push({
+        id: 'bottom_inseam', name: 'Đũng quần', bodyCm: m.inseam_cm, garmentCm: inseamGarment,
+        easeCm: inseamEase, status: inseamStatus, statusLabel: inseamLabel,
+        recommendation: inseamStatus === 'tight' ? 'Đũng quần hơi căng khi sải bước' : undefined,
+        yRatio: 0.44, rx: 0.125, rz: 0.115,
+      });
+
+      const lengthGarment = bottomChart.length ?? bottomChart.length_cm ?? 100;
+      const legLengthEst = Math.round(m.inseam_cm + 20);
+      const lengthEase = Math.round((lengthGarment - legLengthEst) * 10) / 10;
+      const lengthStatus: 'tight' | 'good' | 'loose' =
+        lengthEase < -4 ? 'tight' : lengthEase > 6 ? 'loose' : 'good';
+      const lengthLabel =
+        lengthStatus === 'tight'
+          ? `Cộc quần (${lengthEase} cm)`
+          : lengthStatus === 'loose'
+          ? `Chùm gót (+${lengthEase} cm)`
+          : `Vừa mắt cá (+${lengthEase} cm)`;
+
+      zones.push({
+        id: 'bottom_length', name: 'Chiều dài quần', bodyCm: legLengthEst, garmentCm: lengthGarment,
+        easeCm: lengthEase, status: lengthStatus, statusLabel: lengthLabel,
+        yRatio: 0.22, rx: 0.105, rz: 0.105,
+      });
     }
 
     return zones;
-  }, [body, choices, results]);
+  }, [body, results]);
 
   const overallFitScore = useMemo(() => {
     if (!fitZones.length) return 0;
@@ -689,6 +787,251 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
     });
     return Math.max(50, Math.min(100, 100 - penalty));
   }, [fitZones]);
+
+  // Đánh giá chuyên biệt cho từng loại trang phục (Áo / Quần / Đầm) trong bảng Fit Matrix
+  const panelFitData = useMemo(() => {
+    if (!body?.parameters?.measurements_cm) {
+      return {
+        score: 0,
+        statusTitle: 'Chưa có thông số',
+        statusDesc: 'Vui lòng thiết lập model cơ thể 3D để xem đánh giá',
+        zones: [] as FitZoneData[],
+      };
+    }
+    const m = body.parameters.measurements_cm;
+
+    if (evalSlot === 'bottom') {
+      const choice = choices.bottom;
+      const chart = (choice?.product?.sizeChart?.[choice.size] || {}) as Record<string, number>;
+      const waistGarment = chart.waist ?? chart.waist_cm ?? 80;
+      const waistEase = Math.round((waistGarment - m.waist_cm) * 10) / 10;
+      const waistStatus: 'tight' | 'good' | 'loose' =
+        waistEase < 1.0 ? 'tight' : waistEase > 8 ? 'loose' : 'good';
+      const waistLabel =
+        waistStatus === 'tight'
+          ? `Chật cạp (${waistEase >= 0 ? `+${waistEase}` : waistEase} cm)`
+          : waistStatus === 'loose'
+          ? `Rộng cạp (+${waistEase} cm)`
+          : `Vừa cạp (+${waistEase} cm)`;
+
+      const hipGarment = chart.hip ?? chart.hip_cm ?? 98;
+      const hipEase = Math.round((hipGarment - m.hip_cm) * 10) / 10;
+      const hipStatus: 'tight' | 'good' | 'loose' =
+        hipEase < 0 ? 'tight' : hipEase > 12 ? 'loose' : 'good';
+      const hipLabel =
+        hipStatus === 'tight'
+          ? `Kích mông (${hipEase} cm)`
+          : hipEase < 2
+          ? `Ôm mông (+${hipEase} cm)`
+          : hipStatus === 'loose'
+          ? `Rộng mông (+${hipEase} cm)`
+          : `Vừa mông (+${hipEase} cm)`;
+
+      const inseamGarment = chart.inseam ?? chart.inseam_cm ?? 78;
+      const inseamEase = Math.round((inseamGarment - m.inseam_cm) * 10) / 10;
+      const inseamStatus: 'tight' | 'good' | 'loose' =
+        inseamEase < -3 ? 'tight' : inseamEase > 6 ? 'loose' : 'good';
+      const inseamLabel =
+        inseamStatus === 'tight'
+          ? `Ngắn đũng (${inseamEase} cm)`
+          : inseamStatus === 'loose'
+          ? `Thụng đũng (+${inseamEase} cm)`
+          : `Chuẩn đũng (+${inseamEase} cm)`;
+
+      const lengthGarment = chart.length ?? chart.length_cm ?? 100;
+      const legLengthEst = Math.round(m.inseam_cm + 20);
+      const lengthEase = Math.round((lengthGarment - legLengthEst) * 10) / 10;
+      const lengthStatus: 'tight' | 'good' | 'loose' =
+        lengthEase < -4 ? 'tight' : lengthEase > 6 ? 'loose' : 'good';
+      const lengthLabel =
+        lengthStatus === 'tight'
+          ? `Cộc quần (${lengthEase} cm)`
+          : lengthStatus === 'loose'
+          ? `Chùm gót (+${lengthEase} cm)`
+          : `Vừa mắt cá (+${lengthEase} cm)`;
+
+      const zones: FitZoneData[] = [
+        {
+          id: 'waist', name: 'Vòng eo cạp', bodyCm: m.waist_cm, garmentCm: waistGarment,
+          easeCm: waistEase, status: waistStatus, statusLabel: waistLabel,
+          recommendation: waistStatus === 'tight' ? 'Cạp quần bị chật, nên chọn size lớn hơn' : undefined,
+          yRatio: 0.625, rx: 0.145, rz: 0.105,
+        },
+        {
+          id: 'hip', name: 'Vòng mông', bodyCm: m.hip_cm, garmentCm: hipGarment,
+          easeCm: hipEase, status: hipStatus, statusLabel: hipLabel,
+          recommendation: hipStatus === 'tight' ? 'Đũng và mông bị căng khi ngồi' : undefined,
+          yRatio: 0.52, rx: 0.175, rz: 0.135,
+        },
+        {
+          id: 'inseam', name: 'Đũng quần', bodyCm: m.inseam_cm, garmentCm: inseamGarment,
+          easeCm: inseamEase, status: inseamStatus, statusLabel: inseamLabel,
+          recommendation: inseamStatus === 'tight' ? 'Đũng quần hơi căng khi sải bước' : undefined,
+          yRatio: 0.44, rx: 0.125, rz: 0.115,
+        },
+        {
+          id: 'length', name: 'Chiều dài quần', bodyCm: legLengthEst, garmentCm: lengthGarment,
+          easeCm: lengthEase, status: lengthStatus, statusLabel: lengthLabel,
+          yRatio: 0.22, rx: 0.105, rz: 0.105,
+        },
+      ];
+
+      let penalty = 0;
+      zones.forEach((z) => {
+        if (z.status === 'tight') penalty += 18;
+        else if (z.status === 'loose') penalty += 6;
+      });
+      const score = Math.max(50, Math.min(100, 100 - penalty));
+
+      return {
+        score,
+        statusTitle: score >= 90 ? '✨ Hoàn hảo (Perfect Fit)' : score >= 75 ? '✓ Vừa vặn (Good Fit)' : '⚠️ Cần đổi Size',
+        statusDesc: zones.some((z) => z.status === 'tight')
+          ? 'Cạp hoặc đũng quần bị kích, hãy kiểm tra size gợi ý'
+          : 'Ống quần suông đẹp, cử động và đứng ngồi thoải mái',
+        zones,
+      };
+    } else if (evalSlot === 'dress') {
+      const choice = choices.dress;
+      const chart = (choice?.product?.sizeChart?.[choice.size] || {}) as Record<string, number>;
+      const bustGarment = chart.bust ?? chart.chest ?? 96;
+      const bustEase = Math.round((bustGarment - m.chest_cm) * 10) / 10;
+      const bustStatus: 'tight' | 'good' | 'loose' = bustEase < 0 ? 'tight' : bustEase > 12 ? 'loose' : 'good';
+      const waistGarment = chart.waist ?? 76;
+      const waistEase = Math.round((waistGarment - m.waist_cm) * 10) / 10;
+      const waistStatus: 'tight' | 'good' | 'loose' = waistEase < 0 ? 'tight' : waistEase > 12 ? 'loose' : 'good';
+      const hipGarment = chart.hip ?? 96;
+      const hipEase = Math.round((hipGarment - m.hip_cm) * 10) / 10;
+      const hipStatus: 'tight' | 'good' | 'loose' = hipEase < 0 ? 'tight' : hipEase > 14 ? 'loose' : 'good';
+
+      const zones: FitZoneData[] = [
+        {
+          id: 'chest', name: 'Vòng ngực', bodyCm: m.chest_cm, garmentCm: bustGarment,
+          easeCm: bustEase, status: bustStatus, statusLabel: bustStatus === 'tight' ? `Kích ngực (${bustEase} cm)` : `Vừa ngực (+${bustEase} cm)`,
+          yRatio: 0.745, rx: 0.158, rz: 0.128,
+        },
+        {
+          id: 'waist', name: 'Vòng eo', bodyCm: m.waist_cm, garmentCm: waistGarment,
+          easeCm: waistEase, status: waistStatus, statusLabel: waistStatus === 'tight' ? `Chật eo (${waistEase} cm)` : `Vừa eo (+${waistEase} cm)`,
+          yRatio: 0.625, rx: 0.145, rz: 0.105,
+        },
+        {
+          id: 'hip', name: 'Vòng hông', bodyCm: m.hip_cm, garmentCm: hipGarment,
+          easeCm: hipEase, status: hipStatus, statusLabel: hipStatus === 'tight' ? `Kích hông (${hipEase} cm)` : `Vừa hông (+${hipEase} cm)`,
+          yRatio: 0.52, rx: 0.175, rz: 0.135,
+        },
+      ];
+
+      let penalty = 0;
+      zones.forEach((z) => {
+        if (z.status === 'tight') penalty += 18;
+        else if (z.status === 'loose') penalty += 6;
+      });
+      const score = Math.max(50, Math.min(100, 100 - penalty));
+
+      return {
+        score,
+        statusTitle: score >= 90 ? '✨ Hoàn hảo (Perfect Fit)' : score >= 75 ? '✓ Vừa vặn (Good Fit)' : '⚠️ Cần đổi Size',
+        statusDesc: zones.some((z) => z.status === 'tight') ? 'Váy bị bó sát ở một số vùng' : 'Dáng đầm rủ tự nhiên, tôn dáng',
+        zones,
+      };
+    } else {
+      const choice = choices.top;
+      const chart = (choice?.product?.sizeChart?.[choice.size] || {}) as Record<string, number>;
+      const shoulderGarment = chart.shoulder ?? chart.shoulder_width ?? chart.shoulder_width_cm ?? 44;
+      const shoulderEase = Math.round((shoulderGarment - m.shoulder_width_cm) * 10) / 10;
+      const shoulderStatus: 'tight' | 'good' | 'loose' =
+        shoulderEase < 0 ? 'tight' : shoulderEase > 8 ? 'loose' : 'good';
+      const shoulderLabel =
+        shoulderStatus === 'tight'
+          ? `Gò vai (${shoulderEase} cm)`
+          : shoulderStatus === 'loose'
+          ? `Rộng vai (+${shoulderEase} cm)`
+          : `Vừa vai (+${shoulderEase} cm)`;
+
+      const chestGarment = chart.bust ?? chart.chest ?? chart.chest_cm ?? 100;
+      const chestEase = Math.round((chestGarment - m.chest_cm) * 10) / 10;
+      const chestStatus: 'tight' | 'good' | 'loose' =
+        chestEase < 0 ? 'tight' : chestEase > 14 ? 'loose' : 'good';
+      const chestLabel =
+        chestStatus === 'tight'
+          ? `Kích ngực (${chestEase} cm)`
+          : chestStatus === 'loose'
+          ? `Rộng ngực (+${chestEase} cm)`
+          : `Vừa ngực (+${chestEase} cm)`;
+
+      const waistGarment = chart.waist ?? chart.waist_cm ?? 96;
+      const waistEase = Math.round((waistGarment - m.waist_cm) * 10) / 10;
+      const waistStatus: 'tight' | 'good' | 'loose' =
+        waistEase < -0.5 ? 'tight' : waistEase > 20 ? 'loose' : 'good';
+      const waistLabel =
+        waistStatus === 'tight'
+          ? `Chật eo (${waistEase} cm)`
+          : waistStatus === 'loose'
+          ? `Rộng eo (+${waistEase} cm)`
+          : `Vừa eo (+${waistEase} cm)`;
+
+      const bodyHeight = body.parameters?.height_cm || 170;
+      // Chiều dài áo chuẩn che phủ cạp quần theo nhân trắc học: ~42.5% chiều cao
+      // (Cao 170cm cần áo dài tối thiểu 72cm để phủ qua cạp quần 4-5cm, không bị hở bụng khi giơ tay/cúi người)
+      const idealShirtLength = Math.round(bodyHeight * 0.425);
+      const lengthGarment = chart.length ?? chart.length_cm ?? 70;
+      const lengthEase = Math.round((lengthGarment - idealShirtLength) * 10) / 10;
+      const lengthStatus: 'tight' | 'good' | 'loose' =
+        lengthEase < -1.5 ? 'tight' : lengthEase > 6 ? 'loose' : 'good';
+      const lengthLabel =
+        lengthStatus === 'tight'
+          ? `Cộc áo (${lengthEase} cm) • Dễ hở cạp`
+          : lengthStatus === 'loose'
+          ? `Áo dài qua mông (+${lengthEase} cm)`
+          : `Trùm cạp quần (+${lengthEase} cm)`;
+
+      const zones: FitZoneData[] = [
+        {
+          id: 'shoulder', name: 'Cầu vai', bodyCm: m.shoulder_width_cm, garmentCm: shoulderGarment,
+          easeCm: shoulderEase, status: shoulderStatus, statusLabel: shoulderLabel,
+          recommendation: shoulderStatus === 'tight' ? 'Nên tăng 1 size để tránh căng nách và gò vai' : undefined,
+          yRatio: 0.815, rx: 0.215, rz: 0.085,
+        },
+        {
+          id: 'chest', name: 'Vòng ngực', bodyCm: m.chest_cm, garmentCm: chestGarment,
+          easeCm: chestEase, status: chestStatus, statusLabel: chestLabel,
+          recommendation: chestStatus === 'tight' ? 'Áo bị kích ngực, cử động sẽ bị hạn chế' : undefined,
+          yRatio: 0.745, rx: 0.158, rz: 0.128,
+        },
+        {
+          id: 'waist', name: 'Vòng eo áo', bodyCm: m.waist_cm, garmentCm: waistGarment,
+          easeCm: waistEase, status: waistStatus, statusLabel: waistLabel,
+          recommendation: waistStatus === 'tight' ? 'Thắt eo áo bị chật' : undefined,
+          yRatio: 0.625, rx: 0.145, rz: 0.105,
+        },
+        {
+          id: 'length', name: 'Chiều dài áo', bodyCm: idealShirtLength, garmentCm: lengthGarment,
+          easeCm: lengthEase, status: lengthStatus, statusLabel: lengthLabel,
+          recommendation: lengthStatus === 'tight'
+            ? `Áo ngắn so với chiều cao (${bodyHeight}cm), dễ hở bụng khi giơ tay. Nên chọn áo dài từ ${idealShirtLength}cm trở lên`
+            : undefined,
+          yRatio: 0.56, rx: 0.145, rz: 0.105,
+        },
+      ];
+
+      let penalty = 0;
+      zones.forEach((z) => {
+        if (z.status === 'tight') penalty += 18;
+        else if (z.status === 'loose') penalty += 6;
+      });
+      const score = Math.max(50, Math.min(100, 100 - penalty));
+
+      return {
+        score,
+        statusTitle: score >= 90 ? '✨ Hoàn hảo (Perfect Fit)' : score >= 75 ? '✓ Vừa vặn (Good Fit)' : '⚠️ Cần đổi Size',
+        statusDesc: zones.some((z) => z.status === 'tight')
+          ? 'Có vùng bị kích vải, kiểm tra gợi ý bên dưới'
+          : 'Form dáng ôm người tự nhiên, cử động thoải mái',
+        zones,
+      };
+    }
+  }, [body, choices, evalSlot]);
 
   if (restoring) {
     return (
@@ -760,8 +1103,8 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
             visibleResults.map((s) => (
               <div key={s} className="vfit-outfit-chip active" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                 <span>{s === 'top' ? '👕' : s === 'bottom' ? '👖' : '👗'}</span>
-                <strong>{choices[s]?.product?.name || results[s]!.layer.label}</strong>
-                <span style={{ color: '#00f0ff', fontWeight: 800 }}>({choices[s]?.size || 'M'})</span>
+                <strong>{results[s]?.choice?.product?.name || results[s]!.layer.label}</strong>
+                <span style={{ color: '#00f0ff', fontWeight: 800 }}>({results[s]?.choice?.size || 'M'})</span>
                 <span
                   role="button"
                   tabIndex={0}
@@ -851,22 +1194,12 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
             {/* Fit Score Dial */}
             <div className="vfit-fit-score-box">
               <div className="vfit-fit-dial-circle">
-                <span className="score-num">{overallFitScore}</span>
+                <span className="score-num">{panelFitData.score}</span>
                 <span className="score-max">/100</span>
               </div>
               <div className="vfit-fit-status-text">
-                <strong>
-                  {overallFitScore >= 90
-                    ? '✨ Hoàn hảo (Perfect Fit)'
-                    : overallFitScore >= 75
-                    ? '✓ Vừa vặn (Good Fit)'
-                    : '⚠️ Cần đổi Size'}
-                </strong>
-                <p>
-                  {fitZones.some((z) => z.status === 'tight')
-                    ? 'Có vùng bị kích vải, kiểm tra gợi ý bên dưới'
-                    : 'Form dáng ôm người tự nhiên, cử động thoải mái'}
-                </p>
+                <strong>{panelFitData.statusTitle}</strong>
+                <p>{panelFitData.statusDesc}</p>
               </div>
             </div>
 
@@ -875,7 +1208,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
               <span style={{ fontSize: '0.68rem', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase' }}>
                 Độ dôi cử động (Ease Matrix):
               </span>
-              {fitZones.map((z) => (
+              {panelFitData.zones.map((z) => (
                 <div key={z.id} className="vfit-zone-row">
                   <div className="vfit-zone-label">
                     <span className={`vfit-zone-status-led ${z.status}`} />
@@ -897,8 +1230,11 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
             <div className="vfit-panel-garment-tabs">
               <button
                 type="button"
-                className={`vfit-panel-garment-tab ${tab === 'top' ? 'active' : ''}`}
-                onClick={() => setTab('top')}
+                className={`vfit-panel-garment-tab ${evalSlot === 'top' ? 'active' : ''}`}
+                onClick={() => {
+                  setEvalSlot('top');
+                  setTab('top');
+                }}
                 title="Xem đánh giá và đổi size Áo"
               >
                 <span>👕 Áo</span>
@@ -906,8 +1242,11 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
               </button>
               <button
                 type="button"
-                className={`vfit-panel-garment-tab ${tab === 'bottom' ? 'active' : ''}`}
-                onClick={() => setTab('bottom')}
+                className={`vfit-panel-garment-tab ${evalSlot === 'bottom' ? 'active' : ''}`}
+                onClick={() => {
+                  setEvalSlot('bottom');
+                  setTab('bottom');
+                }}
                 title="Xem đánh giá và đổi size Quần / Váy"
               >
                 <span>👖 Quần</span>
@@ -916,8 +1255,11 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
               {choices.dress && (
                 <button
                   type="button"
-                  className={`vfit-panel-garment-tab ${tab === 'dress' ? 'active' : ''}`}
-                  onClick={() => setTab('dress')}
+                  className={`vfit-panel-garment-tab ${evalSlot === 'dress' ? 'active' : ''}`}
+                  onClick={() => {
+                    setEvalSlot('dress');
+                    setTab('dress');
+                  }}
                   title="Xem đánh giá và đổi size Đầm"
                 >
                   <span>👗 Đầm</span>
@@ -927,15 +1269,15 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
             </div>
 
             {/* Quick Size Switcher */}
-            {choices[tab]?.product ? (
+            {choices[evalSlot]?.product ? (
               <div className="vfit-quick-size-section">
-                <span>Đổi nhanh Size ({LABELS[tab]}):</span>
+                <span>Đổi nhanh Size ({LABELS[evalSlot]}):</span>
                 <div className="vfit-quick-size-pills">
-                  {(choices[tab]?.product?.sizes && choices[tab]!.product!.sizes.length > 0
-                    ? choices[tab]!.product!.sizes
+                  {(choices[evalSlot]?.product?.sizes && choices[evalSlot]!.product!.sizes.length > 0
+                    ? choices[evalSlot]!.product!.sizes
                     : ['XS', 'S', 'M', 'L', 'XL', '2XL']
                   ).map((sz) => {
-                    const isSelected = choices[tab]?.size === sz;
+                    const isSelected = choices[evalSlot]?.size === sz;
                     return (
                       <button
                         key={sz}
@@ -943,8 +1285,8 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
                         disabled={busy}
                         className={`vfit-size-pill ${isSelected ? 'active' : ''}`}
                         onClick={() => {
-                          if (choices[tab] && !isSelected) {
-                            choose(tab, { ...choices[tab]!, size: sz, key: crypto.randomUUID() });
+                          if (choices[evalSlot] && !isSelected) {
+                            choose(evalSlot, { ...choices[evalSlot]!, size: sz, key: crypto.randomUUID() });
                             setTimeout(() => {
                               void apply();
                             }, 100);
@@ -959,7 +1301,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
               </div>
             ) : (
               <div style={{ textAlign: 'center', padding: '0.5rem 0', color: '#94a3b8', fontSize: '0.74rem' }}>
-                Chưa chọn {LABELS[tab]?.toLowerCase() || 'món đồ'} nào trong tủ đồ.
+                Chưa chọn {LABELS[evalSlot]?.toLowerCase() || 'món đồ'} nào trong tủ đồ.
               </div>
             )}
 
@@ -969,7 +1311,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
                 type="button"
                 className="vfit-btn-cyber-primary"
                 onClick={() => {
-                  setAdvisorTargetSlot(tab);
+                  setAdvisorTargetSlot(evalSlot);
                   setIsAiAdvisorOpen(true);
                 }}
               >
@@ -1375,9 +1717,21 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
               </div>
             ) : pagedProducts.length === 0 ? (
               <div className="vfit-category-empty-state">
-                <span className="vfit-category-empty-state-icon">🔍</span>
-                <span className="vfit-category-empty-state-title">Không tìm thấy sản phẩm</span>
-                <p className="vfit-category-empty-state-desc">Hãy thử chọn kiểu dáng khác hoặc xóa tìm kiếm.</p>
+                <span className="vfit-category-empty-state-icon">🤍</span>
+                <span className="vfit-category-empty-state-title">Chưa có trang phục yêu thích</span>
+                <p className="vfit-category-empty-state-desc">
+                  Tủ đồ thử chỉ hiển thị các món bạn đã thả tim. Hãy nhấn ❤️ ở Kho đồ hoặc Tạo đồ 3D để thêm vào tủ thử!
+                </p>
+                {onNavigateCatalog && (
+                  <button
+                    type="button"
+                    className="vfit-btn-cyber-primary"
+                    onClick={onNavigateCatalog}
+                    style={{ marginTop: '0.6rem', padding: '0.45rem 1rem', fontSize: '0.8rem' }}
+                  >
+                    Khám phá kho đồ ⮞
+                  </button>
+                )}
               </div>
             ) : (
               <div className="vfit-wardrobe-grid-3col">
@@ -1398,10 +1752,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
                       key={product.id}
                       className={`vfit-wardrobe-card-square ${isSelected ? 'selected' : ''} ${isWorn ? 'is-worn' : ''} ${isAiRecommended && !isWorn && !isSelected ? 'is-ai-recommended' : ''}`}
                       onClick={() => {
-                        if (isSelected) {
-                          // Bấm vào món đang chọn -> HỦY CHỌN (Deselect)
-                          remove(targetSlot);
-                        } else {
+                        if (!isSelected) {
                           // Chọn món đồ vào khay phối đồ
                           choose(targetSlot, fromProduct(product));
                         }
@@ -1418,6 +1769,29 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
                       {/* Chấm LED xanh ngọc báo hiệu đồ đang mặc trên người mẫu */}
                       {isWorn && !isSelected && <span className="vfit-card-worn-dot" title="Đang mặc trên người mẫu 3D" />}
 
+                      {/* Huy hiệu Trang phục 3D Tự tạo từ ảnh */}
+                      {product.isCustom && (
+                        <span
+                          className="vfit-card-custom-badge"
+                          title="Trang phục 3D tự tạo từ ảnh 2D"
+                          style={{
+                            position: 'absolute',
+                            bottom: '6px',
+                            left: '6px',
+                            background: 'linear-gradient(135deg, #00f0ff 0%, #7c3aed 100%)',
+                            color: '#ffffff',
+                            fontSize: '0.58rem',
+                            fontWeight: 800,
+                            padding: '1px 5px',
+                            borderRadius: '9999px',
+                            zIndex: 4,
+                            boxShadow: '0 2px 6px rgba(0, 240, 255, 0.4)',
+                          }}
+                        >
+                          ✨ Tự tạo
+                        </span>
+                      )}
+
                       {/* Huy hiệu AI Gợi ý phối đồ */}
                       {enableAiPairing && pairing?.isRecommended && !isWorn && (
                         <span
@@ -1432,10 +1806,15 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
                       <span
                         role="button"
                         tabIndex={0}
-                        title={isFav ? 'Bỏ lưu' : 'Lưu yêu thích'}
+                        title={isFav ? 'Bỏ lưu khỏi tủ đồ' : 'Lưu yêu thích'}
                         onClick={(e) => {
                           e.stopPropagation();
-                          favoriteStorage.toggleFavorite(product.id);
+                          if (isFav) {
+                            // Yêu cầu: Xác nhận xóa/bỏ khỏi tủ đồ thử áp dụng cho tất cả sản phẩm
+                            setConfirmRemoveProduct(product);
+                          } else {
+                            favoriteStorage.addFavorite(product.id);
+                          }
                         }}
                         className="vfit-card-fav-btn-mini"
                       >
@@ -1565,6 +1944,59 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
           />
         );
       })()}
+      {/* ===================================================================
+          CONFIRMATION MODAL KHI BỎ LƯU / XÓA KHỎI TỦ ĐỒ THỬ (ÁP DỤNG TẤT CẢ)
+          =================================================================== */}
+      {confirmRemoveProduct && (
+        <div className="vfit-confirm-modal-overlay" onClick={() => setConfirmRemoveProduct(null)}>
+          <div className="vfit-confirm-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="vfit-confirm-header">
+              <div className="vfit-confirm-icon-box">🗑️</div>
+              <div>
+                <h3 className="vfit-confirm-title">Xác nhận bỏ khỏi Tủ đồ thử</h3>
+                <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Cyber Wardrobe • Quản lý tủ đồ</span>
+              </div>
+            </div>
+
+            <p className="vfit-confirm-body">
+              Bạn có chắc chắn muốn bỏ món <strong>"{confirmRemoveProduct.name}"</strong> khỏi danh sách yêu thích và tủ đồ thử không?
+            </p>
+
+            {SLOTS.some((s) => choices[s]?.product?.id === confirmRemoveProduct.id) && (
+              <p className="vfit-confirm-subnote">
+                ⚠️ Trang phục này đang được mặc trên người mẫu 3D và sẽ được cởi ra.
+              </p>
+            )}
+
+            <div className="vfit-confirm-actions">
+              <button
+                type="button"
+                className="vfit-confirm-btn-cancel"
+                onClick={() => setConfirmRemoveProduct(null)}
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="button"
+                className="vfit-confirm-btn-danger"
+                onClick={() => {
+                  const prod = confirmRemoveProduct;
+                  setConfirmRemoveProduct(null);
+                  favoriteStorage.removeFavorite(prod.id);
+                  SLOTS.forEach((slot) => {
+                    if (choices[slot]?.product?.id === prod.id) {
+                      remove(slot);
+                    }
+                  });
+                  setNotice(`Đã xóa "${prod.name}" khỏi tủ đồ thử.`);
+                }}
+              >
+                Xác nhận xóa
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

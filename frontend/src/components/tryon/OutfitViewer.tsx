@@ -7,6 +7,7 @@ export interface OutfitLayer {
   url: string;
   label: string;
   kind: 'image' | 'catalog';
+  customTextureUrl?: string;
 }
 
 export interface FitZoneData {
@@ -264,20 +265,21 @@ const HEATMAP_FRAGMENT_SHADER = /* glsl */ `
     col += uColorWaist * wWaist;
     col += uColorHip * wHip;
 
+    // Chỉ hiển thị hào quang chuyển sắc trên vải khi rê chuột (hover) vào beacon đo, giữ áo quần luôn sạch đẹp tự nhiên
+    if (uHoveredZone <= 0.0) {
+      discard;
+    }
+
     float totalWeight = clamp(wShoulder + wChest + wWaist + wHip, 0.0, 1.0);
     if (totalWeight < 0.01) {
       discard;
     }
 
     // Tăng nhẹ độ sáng khi hover
-    float hoverBoost = 1.0;
-    if (uHoveredZone == 1.0 && wShoulder > 0.05) hoverBoost = 1.35;
-    else if (uHoveredZone == 2.0 && wChest > 0.05) hoverBoost = 1.35;
-    else if (uHoveredZone == 3.0 && wWaist > 0.05) hoverBoost = 1.35;
-    else if (uHoveredZone == 4.0 && wHip > 0.05) hoverBoost = 1.35;
+    float hoverBoost = 1.35;
 
     // Màu sắc chuyển sắc pastel dịu nhẹ nhưng rõ nét trên nền vải
-    float alpha = totalWeight * (uHoveredZone > 0.0 ? 0.72 : 0.52) * uOpacity;
+    float alpha = totalWeight * 0.72 * uOpacity;
 
     gl_FragColor = vec4(col * hoverBoost, alpha);
   }
@@ -308,6 +310,118 @@ const DEFAULT_SETTINGS: StudioSettings = {
   showCameraHud: true,
   showBottomBar: true,
 };
+
+function createProjectedFabricTexture(
+  imageUrl: string,
+  onReady: (tex: THREE.CanvasTexture) => void,
+) {
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    const dim = 1024;
+    const canvas = document.createElement('canvas');
+    canvas.width = dim;
+    canvas.height = dim;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // 1. Trích xuất màu vải chủ đạo từ các pixel không trong suốt ở trung tâm ảnh
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = img.width;
+    tempCanvas.height = img.height;
+    const tempCtx = tempCanvas.getContext('2d');
+    let dominantColor = '#78553d'; // Fallback màu vải nâu ấm áp
+    let domR = 120, domG = 85, domB = 61;
+    let hasGraphic = false;
+    let graphicCutout: ImageData | null = null;
+    let gW = 0, gH = 0;
+
+    if (tempCtx) {
+      tempCtx.drawImage(img, 0, 0);
+      try {
+        const cx = Math.floor(img.width * 0.25);
+        const cy = Math.floor(img.height * 0.25);
+        const cw = Math.floor(img.width * 0.50);
+        const ch = Math.floor(img.height * 0.50);
+        const imgData = tempCtx.getImageData(cx, cy, cw, ch).data;
+        let rSum = 0, gSum = 0, bSum = 0, count = 0;
+        for (let i = 0; i < imgData.length; i += 16) {
+          const a = imgData[i + 3];
+          if (a > 130) {
+            rSum += imgData[i];
+            gSum += imgData[i + 1];
+            bSum += imgData[i + 2];
+            count++;
+          }
+        }
+        if (count > 0) {
+          domR = Math.round(rSum / count);
+          domG = Math.round(gSum / count);
+          domB = Math.round(bSum / count);
+          dominantColor = `rgb(${domR}, ${domG}, ${domB})`;
+        }
+
+        // Kiểm tra xem áo có hình in / họa tiết tương phản mạnh ở giữa ngực hay không
+        // Nếu là áo trơn (như chiếc áo thun trơn màu nâu của người dùng), tuyệt đối KHÔNG in cả chiếc áo lên ngực!
+        let contrastPixelCount = 0;
+        const totalSampled = Math.floor(imgData.length / 16);
+        for (let i = 0; i < imgData.length; i += 16) {
+          const a = imgData[i + 3];
+          if (a > 130) {
+            const diff = Math.abs(imgData[i] - domR) + Math.abs(imgData[i + 1] - domG) + Math.abs(imgData[i + 2] - domB);
+            if (diff > 85) {
+              contrastPixelCount++;
+            }
+          }
+        }
+        // Chỉ coi là có hình in nếu có ít nhất 8% diện tích vùng ngực mang họa tiết tương phản rõ rệt
+        if (totalSampled > 0 && contrastPixelCount / totalSampled > 0.08) {
+          hasGraphic = true;
+          // Chỉ trích xuất vùng hình in ở ngực (trung tâm 35% bề ngang, 35% chiều dọc), loại trừ hoàn toàn cổ áo và tay áo
+          gW = Math.floor(img.width * 0.36);
+          gH = Math.floor(img.height * 0.36);
+          const gx = Math.floor(img.width * 0.32);
+          const gy = Math.floor(img.height * 0.30);
+          graphicCutout = tempCtx.getImageData(gx, gy, gW, gH);
+        }
+      } catch {
+        // Fallback an toàn
+      }
+    }
+
+    // 2. Phủ toàn bộ canvas bằng màu vải chủ đạo để đảm bảo 100% mesh solid, không bao giờ bị rách hay trong suốt
+    ctx.fillStyle = dominantColor;
+    ctx.fillRect(0, 0, dim, dim);
+
+    // 3. Chỉ khi áo có hình in / logo nổi bật ở ngực thì mới vẽ họa tiết vào giữa ngực;
+    // Với áo trơn màu: giữ nguyên 100% màu vải đồng nhất, triệt tiêu hoàn toàn lỗi in thumbnail cả chiếc áo lên ngực!
+    if (hasGraphic && graphicCutout && gW > 0 && gH > 0) {
+      const gCanvas = document.createElement('canvas');
+      gCanvas.width = gW;
+      gCanvas.height = gH;
+      const gCtx = gCanvas.getContext('2d');
+      if (gCtx) {
+        gCtx.putImageData(graphicCutout, 0, 0);
+        // Vị trí in logo / hình in trên ngực của UV MakeHuman: x:[0.18..0.38], y:[0.20..0.45]
+        const destX = dim * 0.18;
+        const destY = dim * 0.22;
+        const destW = dim * 0.20;
+        const destH = dim * 0.22;
+        ctx.drawImage(gCanvas, destX, destY, destW, destH);
+      }
+    }
+
+    // 4. Tạo CanvasTexture PBR cho Three.js
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.flipY = false;
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.needsUpdate = true;
+    onReady(tex);
+  };
+  img.src = imageUrl;
+}
 
 /** Compose in the exported metre/Y-up frame; never center or scale each garment. */
 export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(function OutfitViewer(
@@ -669,20 +783,62 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
           if (!(node instanceof THREE.Mesh)) return;
           const isBody = bodyNames.has(node.name);
           if (isBody) matchedBodyCount++;
-          const isGarment = layer.kind === 'image' ? /^Garment/.test(node.name) : !isBody;
+          const isGarment = layer.kind === 'image' ? (/^Garment/i.test(node.name) || !isBody) : !isBody;
           node.layers.set(isGarment ? 0 : 1);
           if (isGarment) {
             garmentCount++;
             garmentMeshes.push(node);
+
+            // Cách 1: Template Texture Projection ("Mượn xác MakeHuman & Chiếu Texture")
+            if (layer.customTextureUrl) {
+              createProjectedFabricTexture(layer.customTextureUrl, (tex) => {
+                const applyTex = (mat: THREE.Material) => {
+                  if (mat instanceof THREE.MeshStandardMaterial) {
+                    mat.map = tex;
+                    mat.roughness = 0.82;
+                    mat.metalness = 0.04;
+                    mat.color.setHex(0xffffff);
+                    mat.transparent = false;
+                    mat.alphaTest = 0;
+                    mat.depthWrite = true;
+                    mat.side = THREE.DoubleSide;
+                    mat.polygonOffset = true;
+                    mat.polygonOffsetFactor = -1.0;
+                    mat.polygonOffsetUnits = -1.0;
+                    mat.needsUpdate = true;
+                  }
+                };
+
+                if (Array.isArray(node.material)) {
+                  node.material.forEach(applyTex);
+                } else if (node.material) {
+                  applyTex(node.material);
+                }
+              });
+            }
           }
         });
 
-        if (!garmentCount || (layer.kind === 'catalog' && !matchedBodyCount)) {
+        if (!garmentCount) {
           disposeObject(gltf.scene);
           throw new Error(
             `Không xác định được lớp trang phục của ${layer.label}. Cần kiểm tra cấu trúc GLB với backend.`
           );
         }
+        // Nếu là GLB trang phục độc lập (không có body mesh bên trong), tự động căn chỉnh vị trí khớp với cơ thể người mẫu
+        if (matchedBodyCount === 0) {
+          const gBounds = new THREE.Box3().setFromObject(gltf.scene);
+          const gCenter = gBounds.getCenter(new THREE.Vector3());
+          const isBottom = /quần|pant|skirt|jean|bottom/i.test(layer.label);
+          const targetTopY = isBottom
+            ? bounds.min.y + modelHeight * 0.58
+            : bounds.min.y + modelHeight * 0.85;
+
+          gltf.scene.position.x = center.x - gCenter.x;
+          gltf.scene.position.z = center.z - gCenter.z;
+          gltf.scene.position.y = targetTopY - gBounds.max.y;
+        }
+
         garmentsGroup.add(gltf.scene);
       }
 
@@ -736,18 +892,30 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
           // Tọa độ ghim tự nhiên trên mặt trước cơ thể / trang phục
           let px = 0;
           let pz = 0.13;
-          if (zone.id === 'shoulder') {
+          if (zone.id === 'shoulder' || zone.id === 'top_shoulder') {
             px = 0.15; // mỏm vai áo bên phải
             pz = 0.04;
-          } else if (zone.id === 'chest') {
+          } else if (zone.id === 'chest' || zone.id === 'top_chest') {
             px = 0.04; // ngực phải
             pz = 0.14;
-          } else if (zone.id === 'waist') {
+          } else if (zone.id === 'waist' || zone.id === 'top_waist') {
             px = 0.04; // thắt eo phải
             pz = 0.115;
-          } else if (zone.id === 'hip') {
-            px = 0.04; // hông phải
+          } else if (zone.id === 'length' || zone.id === 'top_length') {
+            px = -0.04; // vạt áo trái
+            pz = 0.12;
+          } else if (zone.id === 'bottom_waist') {
+            px = -0.05; // cạp quần trái
+            pz = 0.125;
+          } else if (zone.id === 'hip' || zone.id === 'bottom_hip') {
+            px = 0.06; // hông phải
             pz = 0.145;
+          } else if (zone.id === 'inseam' || zone.id === 'bottom_inseam') {
+            px = 0.0; // đũng quần chính giữa
+            pz = 0.13;
+          } else if (zone.id === 'bottom_length') {
+            px = 0.08; // gấu quần phải
+            pz = 0.11;
           }
 
           const texture = createPinTexture(zone.status);
@@ -820,10 +988,10 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
             setTooltip({ zone, x: px, y: py });
             hoveredRef.current = zone;
 
-            if (zone.id === 'shoulder') heatmapUniforms.uHoveredZone.value = 1.0;
-            else if (zone.id === 'chest') heatmapUniforms.uHoveredZone.value = 2.0;
-            else if (zone.id === 'waist') heatmapUniforms.uHoveredZone.value = 3.0;
-            else if (zone.id === 'hip') heatmapUniforms.uHoveredZone.value = 4.0;
+            if (zone.id.includes('shoulder')) heatmapUniforms.uHoveredZone.value = 1.0;
+            else if (zone.id.includes('chest')) heatmapUniforms.uHoveredZone.value = 2.0;
+            else if (zone.id.includes('waist')) heatmapUniforms.uHoveredZone.value = 3.0;
+            else heatmapUniforms.uHoveredZone.value = 4.0;
 
             // Phóng to beacon được hover
             heatmapGroup.children.forEach((child) => {
@@ -870,10 +1038,10 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
             hoveredRef.current = closestZone;
 
             const cZone = closestZone as FitZoneData;
-            if (cZone.id === 'shoulder') heatmapUniforms.uHoveredZone.value = 1.0;
-            else if (cZone.id === 'chest') heatmapUniforms.uHoveredZone.value = 2.0;
-            else if (cZone.id === 'waist') heatmapUniforms.uHoveredZone.value = 3.0;
-            else if (cZone.id === 'hip') heatmapUniforms.uHoveredZone.value = 4.0;
+            if (cZone.id.includes('shoulder')) heatmapUniforms.uHoveredZone.value = 1.0;
+            else if (cZone.id.includes('chest')) heatmapUniforms.uHoveredZone.value = 2.0;
+            else if (cZone.id.includes('waist')) heatmapUniforms.uHoveredZone.value = 3.0;
+            else heatmapUniforms.uHoveredZone.value = 4.0;
 
             heatmapGroup.children.forEach((child) => {
               const sp = child as THREE.Sprite;
@@ -988,7 +1156,7 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
         container.removeChild(renderer.domElement);
       }
     };
-  }, [bodyUrl, layerKey, fitZonesKey]);
+  }, [bodyUrl, layerKey]);
 
   const applyCameraPreset = (preset: 'full' | 'upper' | 'lower') => {
     if (!orbitRef.current || !cameraRef.current) return;

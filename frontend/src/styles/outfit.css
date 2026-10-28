@@ -223,7 +223,8 @@
   background: rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border-radius: 9999px;
+  border-radius: 9999px !important;
+  outline: none !important;
   padding: 0.35rem 0.8rem;
   display: flex;
   align-items: center;
@@ -307,7 +308,8 @@
   color: #6d28d9;
   border: 1px solid #ddd6fe;
   padding: 0.2rem 0.55rem;
-  border-radius: 9999px;
+  border-radius: 9999px !important;
+  outline: none !important;
   font-size: 0.72rem;
   font-weight: 700;
   cursor: pointer;
@@ -375,7 +377,8 @@
   font-size: 0.65rem;
   font-weight: 750;
   padding: 0.2rem 0.5rem;
-  border-radius: 9999px;
+  border-radius: 9999px !important;
+  outline: none !important;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
   z-index: 10;
   display: flex;
@@ -394,7 +397,8 @@
   font-size: 0.65rem;
   font-weight: 750;
   padding: 0.2rem 0.5rem;
-  border-radius: 9999px;
+  border-radius: 9999px !important;
+  outline: none !important;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
   z-index: 10;
   display: flex;
@@ -486,7 +490,8 @@
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 9999px;
+  border-radius: 9999px !important;
+  outline: none !important;
   padding: 4px 6px;
   box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
 }
@@ -498,7 +503,8 @@
   font-weight: 700;
   color: #334155;
   padding: 5px 9px;
-  border-radius: 9999px;
+  border-radius: 9999px !important;
+  outline: none !important;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -527,7 +533,8 @@
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 9999px;
+  border-radius: 9999px !important;
+  outline: none !important;
   padding: 4px 6px;
   box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
 }
@@ -539,7 +546,8 @@
   font-weight: 700;
   color: #334155;
   padding: 5px 10px;
-  border-radius: 9999px;
+  border-radius: 9999px !important;
+  outline: none !important;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -579,7 +587,8 @@
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 9999px;
+  border-radius: 9999px !important;
+  outline: none !important;
   padding: 3px 5px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
 }
@@ -591,7 +600,8 @@
   font-weight: 650;
   color: #475569;
   padding: 4px 8px;
-  border-radius: 9999px;
+  border-radius: 9999px !important;
+  outline: none !important;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -718,7 +728,8 @@
   background: linear-gradient(135deg, rgba(0, 240, 255, 0.2) 0%, rgba(168, 85, 247, 0.2) 100%);
   border: 1px solid rgba(0, 240, 255, 0.6);
   color: #00f0ff;
-  border-radius: 9999px;
+  border-radius: 9999px !important;
+  outline: none !important;
   padding: 0.2rem 0.65rem;
   font-size: 0.68rem;
   font-weight: 850;
@@ -740,7 +751,8 @@
   gap: 0.4rem;
   background: rgba(15, 23, 42, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 9999px;
+  border-radius: 9999px !important;
+  outline: none !important;
   padding: 0.3rem 0.75rem;
   font-size: 0.75rem;
   color: #e2e8f0;
@@ -826,9 +838,10 @@
   background: rgba(10, 16, 30, 0.92) !important;
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(0, 240, 255, 0.4) !important;
+  border: 1.5px solid #00f0ff !important;
   color: #f1f5f9 !important;
-  border-radius: 9999px;
+  border-radius: 9999px !important;
+  outline: none !important;
   padding: 8px 16px;
   display: flex;
   align-items: center;
@@ -844,10 +857,10 @@
   background: rgba(0, 240, 255, 0.18) !important;
   border-color: #00f0ff !important;
   color: #00f0ff !important;
-  transform: scale(1.03);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.7), 0 0 22px rgba(0, 240, 255, 0.45);
+
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.7), 0 0 22px rgba(0, 240, 255, 0.45); }
 }
-  transform: scale(1.03);
+
 }
 
 .vfit-panel-toggle-btn {
@@ -1106,7 +1119,7 @@
   margin-top: auto;
 }
 
-.vfit-btn-cyber-primary {
+.vfit-btn-cyber-primary, .vfit-btn-cyber-primary span {
   background: linear-gradient(135deg, #00f0ff 0%, #0284c7 60%, #6366f1 100%) !important;
   color: #ffffff !important;
   font-weight: 900 !important;
@@ -1179,7 +1192,8 @@
   font-size: 0.6rem;
   font-weight: 900;
   padding: 1px 5px;
-  border-radius: 9999px;
+  border-radius: 9999px !important;
+  outline: none !important;
   line-height: 1.2;
 }
 
@@ -1246,7 +1260,8 @@
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid rgba(0, 240, 255, 0.3);
-  border-radius: 9999px;
+  border-radius: 9999px !important;
+  outline: none !important;
   padding: 6px 14px;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6), 0 0 15px rgba(0, 240, 255, 0.18);
   max-width: 95%;
@@ -1510,7 +1525,8 @@
   font-size: 0.58rem;
   font-weight: 900;
   padding: 2px 5px;
-  border-radius: 9999px;
+  border-radius: 9999px !important;
+  outline: none !important;
   box-shadow: 0 2px 8px rgba(236, 72, 153, 0.55);
   white-space: nowrap;
   animation: aiGlowPulse 2.6s infinite ease-in-out;
@@ -1621,7 +1637,8 @@
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid rgba(0, 240, 255, 0.4);
-  border-radius: 9999px;
+  border-radius: 9999px !important;
+  outline: none !important;
   padding: 6px 16px;
   font-size: 0.78rem;
   font-weight: 800;
@@ -1799,7 +1816,8 @@
   background: rgba(0, 240, 255, 0.12);
   border: 1px solid rgba(0, 240, 255, 0.35);
   color: #e2e8f0;
-  border-radius: 9999px;
+  border-radius: 9999px !important;
+  outline: none !important;
   padding: 2px 8px;
   font-size: 0.68rem;
   font-weight: 700;
@@ -1932,7 +1950,8 @@
 }
 .vfit-wardrobe-grid-3col::-webkit-scrollbar-thumb {
   background: rgba(0, 240, 255, 0.25);
-  border-radius: 9999px;
+  border-radius: 9999px !important;
+  outline: none !important;
 }
 
 .vfit-wardrobe-card-square {
@@ -2565,4 +2584,577 @@
   border-color: #00f0ff !important;
   color: #00f0ff !important;
   box-shadow: 0 0 10px rgba(0, 240, 255, 0.3) !important;
+}
+
+
+/* ==========================================================================
+   DELETE / UNFAVORITE CONFIRMATION MODAL (NEO-FIT CYBER GLASS)
+   ========================================================================== */
+.vfit-confirm-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 8, 20, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  animation: vfitFadeIn 0.18s ease-out;
+}
+
+.vfit-confirm-modal-card {
+  width: 90%;
+  max-width: 440px;
+  background: linear-gradient(145deg, rgba(15, 23, 42, 0.96) 0%, rgba(10, 16, 30, 0.98) 100%);
+  border: 1.5px solid rgba(0, 240, 255, 0.35);
+  box-shadow: 0 0 35px rgba(0, 240, 255, 0.2), 0 20px 40px rgba(0, 0, 0, 0.7);
+  border-radius: 20px;
+  padding: 1.75rem;
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  animation: vfitModalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes vfitFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes vfitModalPop {
+  from { opacity: 0; transform: scale(0.92) translateY(12px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.vfit-confirm-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.vfit-confirm-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  flex-shrink: 0;
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.25);
+}
+
+.vfit-confirm-title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+
+.vfit-confirm-body {
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: #cbd5e1;
+  margin: 0;
+}
+
+.vfit-confirm-body strong {
+  color: #00f0ff;
+  font-weight: 700;
+}
+
+.vfit-confirm-subnote {
+  font-size: 0.78rem;
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  border-radius: 10px;
+  padding: 0.6rem 0.8rem;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.vfit-confirm-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.vfit-confirm-btn-cancel {
+  padding: 0.65rem 1.25rem !important;
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  color: #cbd5e1 !important;
+  font-size: 0.84rem !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+
+.vfit-confirm-btn-cancel:hover {
+  background: rgba(255, 255, 255, 0.15) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.3) !important;
+}
+
+.vfit-confirm-btn-danger {
+  padding: 0.65rem 1.35rem !important;
+  border-radius: 10px !important;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important;
+  border: 1px solid #f87171 !important;
+  color: #ffffff !important;
+  font-size: 0.84rem !important;
+  font-weight: 800 !important;
+  cursor: pointer !important;
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.45) !important;
+  transition: all 0.15s ease !important;
+}
+
+.vfit-confirm-btn-danger:hover {
+  background: linear-gradient(135deg, #f87171 0%, #ef4444 100%) !important;
+  box-shadow: 0 0 24px rgba(239, 68, 68, 0.7) !important;
+  transform: translateY(-1px);
+}
+
+
+/* ==========================================================================
+   COMPACT BALANCED FIT MATRIX (NO SCROLL REQUIRED)
+   ========================================================================== */
+.vfit-floating-assessment-panel {
+  overflow-y: auto !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.vfit-floating-assessment-panel::-webkit-scrollbar {
+  display: none !important;
+}
+
+.vfit-holo-body-card {
+  padding: 0.7rem 0.85rem !important;
+  gap: 0.38rem !important;
+}
+
+.vfit-holo-card-header {
+  padding-bottom: 0.35rem !important;
+}
+
+.vfit-body-quick-specs {
+  padding: 0.35rem 0.45rem !important;
+  gap: 0.35rem !important;
+}
+
+.vfit-spec-item {
+  padding: 0.35rem 0.3rem !important;
+}
+
+.vfit-spec-item strong {
+  font-size: 0.82rem !important;
+}
+
+.vfit-spec-item span {
+  font-size: 0.6rem !important;
+}
+
+.vfit-fit-score-box {
+  padding: 0.5rem 0.75rem !important;
+  gap: 0.7rem !important;
+  border-radius: 12px !important;
+}
+
+.vfit-fit-dial-circle {
+  width: 46px !important;
+  height: 46px !important;
+}
+
+.vfit-fit-dial-circle .score-num {
+  font-size: 1.05rem !important;
+}
+
+.vfit-fit-dial-circle .score-max {
+  font-size: 0.52rem !important;
+}
+
+.vfit-fit-status-text strong {
+  font-size: 0.8rem !important;
+}
+
+.vfit-fit-status-text p {
+  font-size: 0.68rem !important;
+  margin: 0.1rem 0 0 !important;
+  line-height: 1.35 !important;
+}
+
+.vfit-zone-matrix {
+  gap: 0.24rem !important;
+}
+
+.vfit-zone-row {
+  padding: 0.32rem 0.55rem !important;
+  font-size: 0.72rem !important;
+  border-radius: 8px !important;
+}
+
+.vfit-zone-values {
+  gap: 0.45rem !important;
+  font-size: 0.7rem !important;
+}
+
+.vfit-zone-ease {
+  font-size: 0.68rem !important;
+  padding: 0.08rem 0.35rem !important;
+}
+
+.vfit-panel-garment-tabs {
+  padding: 2px !important;
+  margin: 0.18rem 0 0.1rem !important;
+  gap: 4px !important;
+}
+
+.vfit-panel-garment-tab {
+  padding: 4px 6px !important;
+  font-size: 0.72rem !important;
+}
+
+.vfit-quick-size-section {
+  gap: 0.2rem !important;
+}
+
+.vfit-quick-size-section span {
+  font-size: 0.64rem !important;
+}
+
+.vfit-quick-size-pills {
+  gap: 0.25rem !important;
+}
+
+.vfit-size-pill {
+  min-width: 32px !important;
+  padding: 0.25rem 0.45rem !important;
+  font-size: 0.7rem !important;
+  border-radius: 6px !important;
+}
+
+.vfit-holo-actions {
+  gap: 0.32rem !important;
+  margin-top: 0.2rem !important;
+}
+
+.vfit-btn-cyber-primary {
+  padding: 0.52rem 0.85rem !important;
+  font-size: 0.76rem !important;
+  border-radius: 10px !important;
+}
+
+.vfit-btn-cyber-secondary {
+  padding: 0.42rem 0.75rem !important;
+  font-size: 0.72rem !important;
+  border-radius: 8px !important;
+}
+
+
+/* ==========================================================================
+   PERFECT FIT MATRIX PANEL ZERO-SCROLL OVERRIDE
+   ========================================================================== */
+.vfit-floating-assessment-panel {
+  top: 14px !important;
+  bottom: 14px !important;
+  height: auto !important;
+  max-height: none !important;
+  width: 360px !important;
+  border-radius: 24px !important;
+  justify-content: space-between !important;
+  overflow-y: hidden !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.vfit-floating-assessment-panel::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.vfit-holo-body-card {
+  padding: 1rem 1.15rem !important;
+  gap: 0.55rem !important;
+  height: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.vfit-holo-card-header {
+  padding-bottom: 0.4rem !important;
+}
+
+.vfit-holo-title {
+  font-size: 0.76rem !important;
+}
+
+.vfit-body-quick-specs {
+  padding: 0.22rem 0.35rem !important;
+  gap: 0.25rem !important;
+}
+
+.vfit-spec-item {
+  padding: 0.18rem 0.22rem !important;
+}
+
+.vfit-spec-item strong {
+  font-size: 0.78rem !important;
+}
+
+.vfit-spec-item span {
+  font-size: 0.58rem !important;
+}
+
+.vfit-fit-score-box {
+  padding: 0.32rem 0.55rem !important;
+  gap: 0.45rem !important;
+  border-radius: 10px !important;
+}
+
+.vfit-fit-dial-circle {
+  width: 40px !important;
+  height: 40px !important;
+}
+
+.vfit-fit-dial-circle .score-num {
+  font-size: 0.95rem !important;
+}
+
+.vfit-fit-dial-circle .score-max {
+  font-size: 0.48rem !important;
+}
+
+.vfit-fit-status-text strong {
+  font-size: 0.75rem !important;
+}
+
+.vfit-fit-status-text p {
+  font-size: 0.64rem !important;
+  margin: 0 !important;
+  line-height: 1.25 !important;
+}
+
+.vfit-zone-matrix {
+  gap: 0.16rem !important;
+}
+
+.vfit-zone-row {
+  padding: 0.22rem 0.45rem !important;
+  font-size: 0.68rem !important;
+  border-radius: 6px !important;
+}
+
+.vfit-zone-values {
+  gap: 0.35rem !important;
+  font-size: 0.66rem !important;
+}
+
+.vfit-zone-ease {
+  font-size: 0.64rem !important;
+  padding: 0.05rem 0.3rem !important;
+}
+
+.vfit-panel-garment-tabs {
+  padding: 2px !important;
+  margin: 0.08rem 0 !important;
+  gap: 3px !important;
+}
+
+.vfit-panel-garment-tab {
+  padding: 3px 6px !important;
+  font-size: 0.68rem !important;
+}
+
+.vfit-quick-size-section {
+  gap: 0.12rem !important;
+}
+
+.vfit-quick-size-section span {
+  font-size: 0.6rem !important;
+}
+
+.vfit-quick-size-pills {
+  gap: 0.18rem !important;
+}
+
+.vfit-size-pill {
+  min-width: 28px !important;
+  padding: 0.18rem 0.35rem !important;
+  font-size: 0.66rem !important;
+  border-radius: 5px !important;
+}
+
+.vfit-holo-actions {
+  gap: 0.22rem !important;
+  margin-top: 0.12rem !important;
+}
+
+.vfit-btn-cyber-primary {
+  padding: 0.42rem 0.75rem !important;
+  font-size: 0.72rem !important;
+  border-radius: 8px !important;
+}
+
+.vfit-btn-cyber-secondary {
+  padding: 0.32rem 0.65rem !important;
+  font-size: 0.68rem !important;
+  border-radius: 7px !important;
+}
+
+
+/* ==========================================================================
+   FULL-HEIGHT SYMMETRICAL FIT MATRIX PANEL (EXPANDED TO MATCH RIGHT WARDROBE)
+   ========================================================================== */
+.vfit-floating-assessment-panel {
+  position: absolute !important;
+  top: 14px !important;
+  left: 14px !important;
+  bottom: 14px !important;
+  width: 360px !important;
+  max-width: calc(100vw - 32px) !important;
+  z-index: 20 !important;
+  padding: 1.15rem 1.25rem !important;
+  border-radius: 24px !important;
+  background: rgba(10, 16, 30, 0.92) !important;
+  backdrop-filter: blur(28px) !important;
+  -webkit-backdrop-filter: blur(28px) !important;
+  border: 1px solid rgba(0, 240, 255, 0.28) !important;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.75), inset 0 0 20px rgba(0, 240, 255, 0.05) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 0.65rem !important;
+  overflow: hidden !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.vfit-floating-assessment-panel .vfit-holo-card-header {
+  padding-bottom: 0.4rem !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+.vfit-floating-assessment-panel .vfit-holo-title {
+  font-size: 0.85rem !important;
+  font-weight: 900 !important;
+}
+
+.vfit-floating-assessment-panel .vfit-body-quick-specs {
+  padding: 0.5rem 0.6rem !important;
+  gap: 0.45rem !important;
+  border-radius: 12px !important;
+}
+
+.vfit-floating-assessment-panel .vfit-spec-item strong {
+  font-size: 0.92rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-spec-item span {
+  font-size: 0.66rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-fit-score-box {
+  padding: 0.65rem 0.9rem !important;
+  gap: 0.85rem !important;
+  border-radius: 14px !important;
+}
+
+.vfit-floating-assessment-panel .vfit-fit-dial-circle {
+  width: 54px !important;
+  height: 54px !important;
+}
+
+.vfit-floating-assessment-panel .vfit-fit-dial-circle .score-num {
+  font-size: 1.15rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-fit-dial-circle .score-max {
+  font-size: 0.55rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-fit-status-text strong {
+  font-size: 0.85rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-fit-status-text p {
+  font-size: 0.72rem !important;
+  line-height: 1.35 !important;
+}
+
+.vfit-floating-assessment-panel .vfit-zone-matrix {
+  gap: 0.35rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-zone-row {
+  padding: 0.38rem 0.65rem !important;
+  font-size: 0.74rem !important;
+  border-radius: 8px !important;
+}
+
+.vfit-floating-assessment-panel .vfit-zone-values {
+  gap: 0.45rem !important;
+  font-size: 0.72rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-zone-ease {
+  font-size: 0.7rem !important;
+  padding: 0.08rem 0.35rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-panel-garment-tabs {
+  padding: 4px !important;
+  margin: 0.25rem 0 0.1rem !important;
+  gap: 6px !important;
+  border-radius: 12px !important;
+}
+
+.vfit-floating-assessment-panel .vfit-panel-garment-tab {
+  padding: 6px 8px !important;
+  font-size: 0.75rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-quick-size-section {
+  gap: 0.35rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-quick-size-section span {
+  font-size: 0.68rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-quick-size-pills {
+  gap: 0.35rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-size-pill {
+  min-width: 34px !important;
+  padding: 0.35rem 0.5rem !important;
+  font-size: 0.72rem !important;
+  border-radius: 8px !important;
+}
+
+.vfit-floating-assessment-panel .vfit-holo-actions {
+  gap: 0.45rem !important;
+  margin-top: 0.35rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-btn-cyber-primary {
+  padding: 0.65rem 1.1rem !important;
+  font-size: 0.8rem !important;
+  border-radius: 12px !important;
+}
+
+.vfit-floating-assessment-panel .vfit-btn-cyber-secondary {
+  padding: 0.52rem 0.85rem !important;
+  font-size: 0.74rem !important;
+  border-radius: 10px !important;
 }

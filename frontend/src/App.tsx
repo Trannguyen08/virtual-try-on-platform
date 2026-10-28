@@ -191,7 +191,10 @@ const MainContent: React.FC = () => {
         {currentTab === 'garment-3d' && (
           <div className="vfit-garment-page">
             <Suspense fallback={<p className="vfit-garment-loading" role="status">Đang mở trang tạo trang phục 3D…</p>}>
-              <Garment3DPage />
+              <Garment3DPage
+                onNavigateTryOn={() => navigate('try-on')}
+                onSelectProductForTryOn={handleSelectProductForTryOn}
+              />
             </Suspense>
           </div>
         )}
