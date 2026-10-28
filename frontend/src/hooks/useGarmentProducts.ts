@@ -1,16 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { API_BASE_URL } from '../api/config';
 import { bodyBuilderApi } from '../api/bodyBuilderApi';
 import { Product } from '../data/mockProducts';
+import { customGarmentStorage } from '../services/customGarmentStorage';
 
 const labels: Record<Product['category'], string> = {
   t_shirt: 'Áo thun', shirt: 'Áo sơ mi', dress: 'Váy đầm', jacket: 'Áo khoác', pants: 'Quần',
 };
 
 export function useGarmentProducts() {
-  const [products, setProducts] = useState<Product[]>([]);
+  const [baseProducts, setBaseProducts] = useState<Product[]>([]);
+  const [customGarments, setCustomGarments] = useState<Product[]>(() => customGarmentStorage.getCustomGarments());
   const [catalogLoaded, setCatalogLoaded] = useState(false);
   const [refitStatus, setRefitStatus] = useState('Đang tải danh sách trang phục…');
+
+  // Đăng ký lắng nghe thay đổi từ kho trang phục tự tạo
+  useEffect(() => {
+    return customGarmentStorage.subscribe(() => {
+      setCustomGarments(customGarmentStorage.getCustomGarments());
+    });
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,7 +54,7 @@ export function useGarmentProducts() {
               isNew: true,
               collection: item.brand,
             }));
-            setProducts(mapped);
+            setBaseProducts(mapped);
             setCatalogLoaded(true);
             setRefitStatus(`Đã nạp ${mapped.length} sản phẩm thương mại từ Database kèm bảng Size Chart.`);
             return;
@@ -72,7 +81,7 @@ export function useGarmentProducts() {
             author: item.author, license: item.license, sourceUrl: item.source?.startsWith('https://') ? item.source : undefined,
             collection: item.collection,
           }));
-        setProducts(ready);
+        setBaseProducts(ready);
         setCatalogLoaded(true);
         setRefitStatus(`Có ${ready.length} mẫu sẵn sàng từ kho trang phục.`);
       }).catch(() => {
@@ -83,6 +92,11 @@ export function useGarmentProducts() {
     loadCatalog();
     return () => { cancelled = true; };
   }, []);
+
+  // Gộp trang phục tự tạo từ ảnh 2D lên đầu danh sách để người dùng thấy ngay trong tủ đồ
+  const products = useMemo(() => {
+    return [...customGarments, ...baseProducts];
+  }, [customGarments, baseProducts]);
 
   return { products, refitStatus, catalogLoaded };
 }

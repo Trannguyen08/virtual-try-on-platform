@@ -1,0 +1,61 @@
+import { Product } from '../data/mockProducts';
+
+const STORAGE_KEY = 'vfit.custom_garments';
+type Listener = () => void;
+const listeners = new Set<Listener>();
+
+function notify() {
+  listeners.forEach((fn) => {
+    try {
+      fn();
+    } catch (e) {
+      console.error('Error in customGarmentStorage listener:', e);
+    }
+  });
+}
+
+export const customGarmentStorage = {
+  getCustomGarments(): Product[] {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  },
+
+  saveCustomGarment(product: Product): void {
+    try {
+      const current = this.getCustomGarments();
+      // Loại bỏ trùng id nếu có
+      const filtered = current.filter((p) => p.id !== product.id);
+      // Đưa sản phẩm mới lên đầu danh sách
+      const updated = [product, ...filtered];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      notify();
+    } catch (err) {
+      console.error('Failed to save custom garment to localStorage:', err);
+    }
+  },
+
+  removeCustomGarment(id: string): void {
+    try {
+      const current = this.getCustomGarments();
+      const updated = current.filter((p) => p.id !== id);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      notify();
+    } catch (err) {
+      console.error('Failed to remove custom garment from localStorage:', err);
+    }
+  },
+
+  subscribe(callback: Listener): () => void {
+    listeners.add(callback);
+    return () => {
+      listeners.delete(callback);
+    };
+  },
+};
+

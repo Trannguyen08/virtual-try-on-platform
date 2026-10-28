@@ -7,6 +7,9 @@ import { useGarmentGeneration } from '../hooks/useGarmentGeneration';
 import { GarmentSize, getGarmentSizeProfile, SizeRegion } from '../data/sizeCharts';
 import { Garment360Viewer } from '../viewer/Garment360Viewer';
 import { buildGarmentAnnotations } from '../viewer/garmentAnnotations';
+import { Product } from '../data/mockProducts';
+import { customGarmentStorage } from '../services/customGarmentStorage';
+import { favoriteStorage } from '../services/favoriteStorage';
 
 const GARMENT_TYPE_LABELS: Record<string, string> = {
   tshirt: 'Áo thun (T-shirt)',
@@ -17,10 +20,21 @@ const GARMENT_TYPE_LABELS: Record<string, string> = {
   dress: 'Đầm/Váy liền (Dress)',
 };
 
-export const Garment3DPage: React.FC = () => {
+export interface Garment3DPageProps {
+  onNavigateTryOn?: () => void;
+  onSelectProductForTryOn?: (product: Product, size?: string) => void;
+}
+
+export const Garment3DPage: React.FC<Garment3DPageProps> = ({
+  onNavigateTryOn,
+  onSelectProductForTryOn,
+}) => {
   const [files, setFiles] = useState<GarmentFiles>({});
   const [sizeRegion, setSizeRegion] = useState<SizeRegion>('asia');
   const [selectedSize, setSelectedSize] = useState<GarmentSize>('M');
+  const [customName, setCustomName] = useState<string>('');
+  const [addedToWardrobe, setAddedToWardrobe] = useState<boolean>(false);
+  const [actionNotice, setActionNotice] = useState<string>('');
   const { job, generation, error, submitting, submit, reset } = useGarmentGeneration();
 
   const resolvedGarmentType: GarmentType =
@@ -29,6 +43,8 @@ export const Garment3DPage: React.FC = () => {
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!files.front) return;
+    setAddedToWardrobe(false);
+    setActionNotice('');
     void submit(files as GarmentImageSet, {
       garmentType: 'auto',
     });
@@ -39,6 +55,70 @@ export const Garment3DPage: React.FC = () => {
     setFiles({});
     setSizeRegion('asia');
     setSelectedSize('M');
+    setCustomName('');
+    setAddedToWardrobe(false);
+    setActionNotice('');
+  };
+
+  const createProductPayload = (): Product | null => {
+    if (!generation?.assets?.glb_url) return null;
+    const templateConfig: Record<string, { garmentId: string; category: Product['category'] }> = {
+      tshirt: { garmentId: 'mpfb-tshirt', category: 't_shirt' },
+      shirt: { garmentId: 'mh-polo-shirt', category: 'shirt' },
+      pants: { garmentId: 'mpfb-pants', category: 'pants' },
+      skirt: { garmentId: 'mpfb-pants', category: 'pants' },
+      dress: { garmentId: 'mpfb-tshirt', category: 'dress' },
+      jacket: { garmentId: 'mpfb-aotest-hoodie', category: 'jacket' },
+    };
+    const resolved = templateConfig[resolvedGarmentType] || templateConfig.tshirt;
+    const cat = resolved.category;
+    const targetGarmentId = resolved.garmentId;
+    const label = GARMENT_TYPE_LABELS[resolvedGarmentType] || 'Trang phục';
+    const name = customName.trim() || `${label} 3D tự tạo`;
+
+    const textureUrl = generation.assets.thumbnail_url || (files.front ? URL.createObjectURL(files.front) : '/images/mpfb-tshirt.svg');
+
+    return {
+      id: `custom-${Date.now()}`,
+      name,
+      category: cat,
+      categoryLabel: label,
+      tagline: 'Chuyển đổi từ ảnh 2D • Mượn xác MakeHuman chuẩn giải phẫu',
+      price: 0,
+      material: 'Vải số hóa 3D • Phom MakeHuman',
+      imageUrl: textureUrl,
+      customGlbUrl: generation.assets.glb_url,
+      customTextureUrl: textureUrl,
+      garmentId: targetGarmentId,
+      gender: 'unisex',
+      sizes: ['S', 'M', 'L', 'XL'],
+      colors: [{ name: 'Màu từ ảnh', hex: '#00f0ff' }],
+      fittingMode: 'body_refit',
+      isCustom: true,
+      isNew: true,
+      collection: 'Tự tạo từ ảnh',
+    };
+  };
+
+  const handleAddToWardrobe = () => {
+    const customProduct = createProductPayload();
+    if (!customProduct) return;
+    customGarmentStorage.saveCustomGarment(customProduct);
+    favoriteStorage.addFavorite(customProduct.id);
+    setAddedToWardrobe(true);
+    setActionNotice('✨ Đã thêm vào Tủ đồ thử thành công! Bạn có thể vào phòng Thử đồ để mặc.');
+  };
+
+  const handleTryOnNow = () => {
+    const customProduct = createProductPayload();
+    if (!customProduct) return;
+    customGarmentStorage.saveCustomGarment(customProduct);
+    favoriteStorage.addFavorite(customProduct.id);
+    if (onSelectProductForTryOn) {
+      onSelectProductForTryOn(customProduct, selectedSize);
+    } else if (onNavigateTryOn) {
+      onNavigateTryOn();
+    }
   };
 
   const sizeProfiles = getGarmentSizeProfile(resolvedGarmentType, sizeRegion);
@@ -58,7 +138,7 @@ export const Garment3DPage: React.FC = () => {
           <h1>Biến ảnh trang phục thành mô hình 3D</h1>
           <p>
             Tải lên từ một đến bốn góc ảnh. Hệ thống tự động tách nền, nhận diện loại trang phục
-            và tạo mesh 3D có thể xem 360° ngay trên trình duyệt.
+            và tạo mesh 3D có thể xem 360° ngay trên trình duyệt và thử đồ trực tiếp trên người mẫu.
           </p>
         </div>
         <div className="g3d-hero__orb" aria-hidden="true">360°</div>
@@ -114,6 +194,54 @@ export const Garment3DPage: React.FC = () => {
               generation.garment?.landmarks,
             )}
           />
+
+          {/* CỤM HÀNH ĐỘNG THỬ ĐỒ 3D (ADD VÀO TỦ ĐỒ HOẶC THỬ NGAY TRÊN MODEL) */}
+          <div className="g3d-tryon-action-card">
+            <div className="g3d-tryon-header">
+              <div>
+                <span className="g3d-tryon-badge">✨ Sẵn Sàng Thử Đồ</span>
+                <h3 className="g3d-tryon-heading">Đưa trang phục vào Phòng Thử Đồ 3D</h3>
+                <p className="g3d-tryon-subtext">
+                  Mô hình 3D đã được số hóa thành công. Bạn có thể thêm vào Tủ đồ thử hoặc mặc trực tiếp lên người mẫu 3D ngay lập tức!
+                </p>
+              </div>
+            </div>
+
+            <div className="g3d-name-input-row">
+              <span className="g3d-name-input-label">Tên trang phục:</span>
+              <input
+                type="text"
+                className="g3d-custom-name-input"
+                value={customName}
+                onChange={(e) => setCustomName(e.target.value)}
+                placeholder={`Ví dụ: ${GARMENT_TYPE_LABELS[resolvedGarmentType] || 'Áo thun'} của tôi`}
+              />
+            </div>
+
+            <div className="g3d-tryon-buttons">
+              <button
+                type="button"
+                className={`g3d-btn-add-wardrobe ${addedToWardrobe ? 'added' : ''}`}
+                onClick={handleAddToWardrobe}
+              >
+                <span>{addedToWardrobe ? '✓ Đã thêm vào Tủ đồ thử' : '✨ Thêm vào tủ đồ thử'}</span>
+              </button>
+              <button
+                type="button"
+                className="g3d-btn-tryon-now"
+                onClick={handleTryOnNow}
+              >
+                <span>👗 Thử ngay trên Model 3D ⮞</span>
+              </button>
+            </div>
+
+            {actionNotice && (
+              <div className="g3d-tryon-notice">
+                {actionNotice}
+              </div>
+            )}
+          </div>
+
           <SizeChartPanel
             garmentType={resolvedGarmentType}
             region={sizeRegion}

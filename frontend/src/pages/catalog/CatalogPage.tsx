@@ -29,8 +29,8 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sortBy, setSortBy] = useState<'newest' | 'price-asc' | 'price-desc' | 'popular'>('popular');
 
-  // Tab phân biệt: Tất cả sản phẩm vs Hàng đợi thử / Yêu thích
-  const [catalogViewTab, setCatalogViewTab] = useState<'all' | 'favorites'>('all');
+  // Tab phân biệt: Tất cả (sản phẩm hệ thống) vs Yêu thích vs Sản phẩm của tôi
+  const [catalogViewTab, setCatalogViewTab] = useState<'all' | 'favorites' | 'custom'>('all');
   const [favorites, setFavorites] = useState<string[]>(() => favoriteStorage.getFavorites());
 
   // Drawer / Popover bộ lọc chi tiết
@@ -99,6 +99,9 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
     return count;
   }, [selectedGender, selectedSize, selectedColor, maxPrice]);
 
+  const systemProducts = useMemo(() => products.filter((p) => !p.isCustom), [products]);
+  const customProducts = useMemo(() => products.filter((p) => p.isCustom), [products]);
+
   const handleResetFilters = () => {
     setSelectedCategory('all');
     setSelectedGender('all');
@@ -162,8 +165,16 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   // Filter and Sort Logic kết hợp AI Style Pairing & Hàng đợi yêu thích
   const filteredProducts = useMemo(() => {
     const raw = products.filter((product) => {
-      // Tab Hàng đợi thử / Yêu thích
+      // Tab 1: "Tất cả" chỉ hiển thị các sản phẩm của hệ thống (không trộn đồ tự tạo)
+      if (catalogViewTab === 'all' && product.isCustom) {
+        return false;
+      }
+      // Tab 2: "Yêu thích" hiển thị sản phẩm đã thả tim
       if (catalogViewTab === 'favorites' && !favorites.includes(product.id)) {
+        return false;
+      }
+      // Tab 3: "Sản phẩm của tôi" chỉ hiển thị các trang phục tự tạo từ ảnh 2D
+      if (catalogViewTab === 'custom' && !product.isCustom) {
         return false;
       }
       // Giới hạn phạm vi gợi ý chỉ từ Hàng đợi yêu thích
@@ -261,12 +272,15 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
     anchorProduct,
   ]);
 
-  // Danh sách sản phẩm thuộc phạm vi tab hiện tại (Tất cả hoặc Hàng đợi) để tính bộ lọc chuẩn xác
+  // Danh sách sản phẩm thuộc phạm vi tab hiện tại (Tất cả, Yêu thích hoặc Của tôi) để tính bộ lọc chuẩn xác
   const baseTabProducts = useMemo(() => {
     if (catalogViewTab === 'favorites') {
       return products.filter((p) => favorites.includes(p.id));
     }
-    return products;
+    if (catalogViewTab === 'custom') {
+      return products.filter((p) => p.isCustom);
+    }
+    return products.filter((p) => !p.isCustom);
   }, [products, catalogViewTab, favorites]);
 
   // Memoize danh sách sản phẩm phẳng cho Showroom 3D để tránh tạo mảng mới mỗi lần re-render
@@ -310,7 +324,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
       >
         {/* Left Section: View Tabs & Quick Category Filter Pills */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', overflowX: 'auto' }}>
-          {/* View Tab Buttons */}
+          {/* View Tab Buttons: 3 mục Tất cả, Yêu thích, Sản phẩm của tôi */}
           <div style={{ display: 'flex', gap: '0.25rem', backgroundColor: '#f1f5f9', padding: '0.2rem', borderRadius: '10px' }}>
             <button
               type="button"
@@ -332,7 +346,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
               }}
             >
               <span>🏷️ Tất cả</span>
-              <span style={{ fontSize: '0.7rem', opacity: 0.85 }}>({products.length})</span>
+              <span style={{ fontSize: '0.7rem', opacity: 0.85 }}>({systemProducts.length})</span>
             </button>
 
             <button
@@ -354,8 +368,31 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                 whiteSpace: 'nowrap',
               }}
             >
-              <span>❤️ Hàng đợi</span>
+              <span>❤️ Yêu thích</span>
               <span style={{ fontSize: '0.7rem', opacity: 0.85 }}>({favorites.length})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCatalogViewTab('custom')}
+              style={{
+                padding: '0.3rem 0.7rem',
+                borderRadius: '8px',
+                border: 'none',
+                backgroundColor: catalogViewTab === 'custom' ? '#7c3aed' : 'transparent',
+                color: catalogViewTab === 'custom' ? '#ffffff' : '#64748b',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+                transition: 'all 0.15s ease',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <span>🎨 Sản phẩm của tôi</span>
+              <span style={{ fontSize: '0.7rem', opacity: 0.85 }}>({customProducts.length})</span>
             </button>
           </div>
 

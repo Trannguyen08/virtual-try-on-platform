@@ -24,6 +24,9 @@ export interface Product {
   license?: string;
   sourceUrl?: string;
   collection?: string;
+  customGlbUrl?: string;
+  customTextureUrl?: string;
+  isCustom?: boolean;
 }
 
 /** Retained for legacy imports; products now come exclusively from the API. */

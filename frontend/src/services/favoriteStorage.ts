@@ -1,19 +1,55 @@
 const FAVORITES_KEY = 'vfit_favorites';
 const EVENT_NAME = 'vfit_favorites_changed';
 
+// Danh sách trang phục mặc định có sẵn trong Tủ đồ khi người dùng mới vào phòng thử đồ
+const DEFAULT_FAVORITES = [
+  'mpfb-tshirt',
+  'mpfb-pants',
+  'mh-male-polo',
+  'mpfb-aotest-hoodie',
+  'prod-coolmate-tshirt',
+  'prod-levis-511',
+];
+
 export const favoriteStorage = {
   getFavorites(): string[] {
     try {
       const data = localStorage.getItem(FAVORITES_KEY);
-      return data ? JSON.parse(data) : [];
+      if (data === null) {
+        localStorage.setItem(FAVORITES_KEY, JSON.stringify(DEFAULT_FAVORITES));
+        return DEFAULT_FAVORITES;
+      }
+      return JSON.parse(data);
     } catch {
-      return [];
+      return DEFAULT_FAVORITES;
     }
   },
 
   isFavorite(productId: string): boolean {
     const favs = this.getFavorites();
     return favs.includes(productId);
+  },
+
+  addFavorite(productId: string): void {
+    try {
+      const favs = this.getFavorites();
+      if (!favs.includes(productId)) {
+        const updated = [...favs, productId];
+        localStorage.setItem(FAVORITES_KEY, JSON.stringify(updated));
+        window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: updated }));
+      }
+    } catch {}
+  },
+
+  removeFavorite(productId: string): void {
+    try {
+      const favs = this.getFavorites();
+      if (favs.includes(productId)) {
+        const updated = favs.filter((id) => id !== productId);
+        localStorage.setItem(FAVORITES_KEY, JSON.stringify(updated));
+        window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: updated }));
+      }
+    } catch {}
   },
 
   toggleFavorite(productId: string): boolean {

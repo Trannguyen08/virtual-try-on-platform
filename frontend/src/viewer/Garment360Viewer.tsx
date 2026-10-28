@@ -1,4 +1,5 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
 import { Canvas, useThree } from '@react-three/fiber';
 import { Bounds, Center, Html, OrbitControls, useGLTF } from '@react-three/drei';
 import { GarmentViewerAnnotation } from './garmentAnnotations';
@@ -27,6 +28,25 @@ function GarmentModel({
   annotationSide: 'front' | 'back';
 }) {
   const gltf = useGLTF(url);
+  useEffect(() => {
+    gltf.scene.traverse((child) => {
+      if (child instanceof THREE.Mesh && child.material) {
+        const applyClothMaterial = (mat: THREE.Material) => {
+          if (mat instanceof THREE.MeshStandardMaterial) {
+            mat.roughness = 0.82;
+            mat.metalness = 0.04;
+            mat.side = THREE.DoubleSide;
+            mat.needsUpdate = true;
+          }
+        };
+        if (Array.isArray(child.material)) {
+          child.material.forEach(applyClothMaterial);
+        } else {
+          applyClothMaterial(child.material);
+        }
+      }
+    });
+  }, [gltf]);
   useEffect(
     () => () => {
       useGLTF.clear(url);
