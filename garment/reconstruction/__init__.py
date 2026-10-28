@@ -11,6 +11,7 @@ from .contracts import (
     TaskState,
 )
 from .errors import ReconstructionError
+from .texture_projector import TemplateTextureProjector
 
 __all__ = [
     "GarmentImage",
@@ -22,4 +23,5 @@ __all__ = [
     "ProviderTaskStatus",
     "ReconstructionError",
     "TaskState",
+    "TemplateTextureProjector",
 ]

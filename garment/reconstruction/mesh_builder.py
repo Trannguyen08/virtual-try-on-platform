@@ -87,11 +87,11 @@ class GarmentMeshBuilder:
             hip_r = landmarks.get("hip_right", (x1 - box_width * 0.25, y0 + box_height * 0.25))
             torso_w_px = max(1.0, abs(hip_r[0] - hip_l[0]))
             torso_w_m = torso_w_px * meters_per_pixel
-            base_depth = max(0.055, min(0.12, torso_w_m * 0.24))
+            base_depth = max(0.08, min(0.14, torso_w_m * 0.28))
             body_depth = base_depth
-            z_edge = 0.0012
+            z_edge = max(0.012, body_depth * 0.12)
             z_shoulder = base_depth
-            z_cuff = base_depth
+            z_cuff = base_depth * 0.65
             left_armpit_x = x0
             right_armpit_x = x1
             armpit_y = y0 + box_height * 0.38
@@ -104,15 +104,15 @@ class GarmentMeshBuilder:
             waist_w_px = abs(waist_r[0] - waist_l[0])
             torso_w_px = max(1.0, max(chest_w_px, waist_w_px))
             torso_w_m = torso_w_px * meters_per_pixel
-            body_depth = max(0.026, min(0.034, torso_w_m * 0.068))
+            body_depth = max(0.095, min(0.14, torso_w_m * 0.28))
             base_depth = body_depth
-            z_apex = 0.005
-            z_edge = 0.0012
+            z_apex = body_depth * 0.15
+            z_edge = max(0.012, body_depth * 0.12)
             left_armpit_x = armpit_l[0]
             right_armpit_x = armpit_r[0]
             armpit_y = min(armpit_l[1], armpit_r[1])
-            z_shoulder = body_depth * 0.60
-            z_cuff = body_depth * 0.40
+            z_shoulder = body_depth * 0.88
+            z_cuff = body_depth * 0.65
 
         def get_depth_factor(v: float) -> float:
             if garment_type in {"pants", "skirt"}:
@@ -348,10 +348,10 @@ class GarmentMeshBuilder:
             )
             seam_uvs.extend(
                 (
-                    (0.0, 0.0),
-                    (1.0, 0.0),
-                    (1.0, 1.0),
-                    (0.0, 1.0),
+                    uvs[first],
+                    uvs[second],
+                    uvs[second],
+                    uvs[first],
                 )
             )
             seam_faces.extend(((base, base + 1, base + 2), (base, base + 2, base + 3)))
@@ -434,8 +434,8 @@ class GarmentMeshBuilder:
             seam_color_img[:] = fabric_color
             seam_texture = Image.fromarray(seam_color_img)
             seam_material = trimesh.visual.material.PBRMaterial(
-                baseColorFactor=[1.0, 1.0, 1.0, 1.0],
-                baseColorTexture=seam_texture,
+                baseColorFactor=[float(c) / 255.0 for c in fabric_color] + [1.0],
+                baseColorTexture=front_texture,
                 metallicFactor=0.0,
                 roughnessFactor=0.92,
                 doubleSided=True,

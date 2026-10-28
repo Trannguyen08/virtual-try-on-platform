@@ -124,6 +124,22 @@ class BlenderBodyJobs:
         with self._lock:
             job = self._jobs.get(job_id)
             if job is None:
+                if re.fullmatch(r"[a-f0-9]{32}", job_id):
+                    glb_path = OUTPUT / f"{job_id}.glb"
+                    if glb_path.is_file():
+                        job = {
+                            "job_id": job_id,
+                            "body_id": job_id,
+                            "action": "body",
+                            "status": "completed",
+                            "source_id": None,
+                            "asset_url": f"/api/body-builder/jobs/{job_id}/asset",
+                            "error": None,
+                            "method": "mpfb",
+                            "source": "module",
+                        }
+                        self._jobs[job_id] = job
+                        return job.copy()
                 raise AppException(404, "JOB_NOT_FOUND", "Blender job not found")
             return job.copy()
 

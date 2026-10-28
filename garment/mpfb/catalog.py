@@ -93,6 +93,16 @@ PRODUCT_GARMENT_ALIASES: dict[str, str] = {
     "zara-ribbed-camisole": "mh-camisole-top",
     "hm-bootcut-flared-jeans": "mh-wool-pants",
     "zara-corset-crop-top": "mh-bodice-top",
+    "mh-male-polo": "mh-polo-shirt",
+    "toigo_basic_tucked_t-shirt": "mpfb-tshirt",
+    "namuhekam_male_polo_shirt": "mh-polo-shirt",
+    "cortu_cargo_pants": "mpfb-pants",
+    "ladieshoodiedown1": "mpfb-aotest-hoodie",
+    "tshirt": "mpfb-tshirt",
+    "shirt": "mh-polo-shirt",
+    "pants": "mpfb-pants",
+    "jacket": "mpfb-aotest-hoodie",
+    "dress": "mpfb-tshirt",
 }
 
 
