@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, forwardRef, useImperativeHandle } f
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { PoseEngine, PoseType } from '../../utils/poseEngine';
 
 export interface OutfitLayer {
   url: string;
@@ -30,6 +31,7 @@ export interface OutfitViewerHandle {
   toggleGarments: () => void;
   toggleHeatmap: () => void;
   takeSnapshot: () => void;
+  setPose: (pose: PoseType) => void;
 }
 
 export interface StudioSettings {
@@ -53,6 +55,8 @@ export interface OutfitViewerProps {
   onRotateChange?: (rotating: boolean) => void;
   onGarmentsChange?: (showGarments: boolean) => void;
   onHeatmapChange?: (showHeatmap: boolean) => void;
+  activePose?: PoseType;
+  onPoseChange?: (pose: PoseType) => void;
 }
 
 interface TooltipState {
@@ -438,6 +442,8 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
     onRotateChange,
     onGarmentsChange,
     onHeatmapChange,
+    activePose = 'stand',
+    onPoseChange,
   },
   ref
 ) {
@@ -447,6 +453,15 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const modelHeightRef = useRef<number>(1.75);
   const garmentsGroupRef = useRef<THREE.Group | null>(null);
+  const poseEngineRef = useRef<PoseEngine | null>(null);
+  const activePoseRef = useRef<PoseType>(activePose);
+  activePoseRef.current = activePose;
+
+  useEffect(() => {
+    if (activePose) {
+      poseEngineRef.current?.setPose(activePose);
+    }
+  }, [activePose]);
 
   // Settings hiển thị các hiệu ứng (Vòng laser, Vòng trần, Bục xoay, HUDs)
   const [settings, setSettings] = useState<StudioSettings>(() => {
@@ -501,6 +516,10 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
   showHeatmapRef.current = showHeatmap;
 
   useEffect(() => {
+    setShowHeatmap(initialHeatmap);
+  }, [initialHeatmap]);
+
+  useEffect(() => {
     if (garmentsGroupRef.current) {
       garmentsGroupRef.current.visible = showGarments;
     }
@@ -521,8 +540,8 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
   const hoveredRef = useRef<FitZoneData | null>(null);
 
-  const layerKey = JSON.stringify(layers);
-  const fitZonesKey = JSON.stringify(fitZones);
+  const layerKey = JSON.stringify(layers || []);
+  const fitZonesKey = JSON.stringify(fitZones || []);
 
   // Khi mới mặc trang phục lên người mẫu, luôn giữ Heatmap ở trạng thái tắt để trang phục sạch đẹp
   useEffect(() => {
@@ -531,6 +550,40 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
       heatmapGroupRef.current.visible = false;
     }
   }, [layerKey]);
+
+  // Cập nhật động dữ liệu và màu sắc/icon của Beacons khi fitZones thay đổi (khi đổi tư thế)
+  // và đồng bộ Realtime Length Morphing (chiều dài áo/quần 3D) theo thông số Ease Matrix
+  useEffect(() => {
+    const currentZones = (fitZones && fitZones.length > 0) ? fitZones : [];
+
+    // Realtime Length Morphing: Cập nhật độ co rút/dài ra của vạt áo và gấu quần trên 3D
+    if (poseEngineRef.current) {
+      const topZone = currentZones.find((z) => z.id === 'top_length' || z.id === 'length');
+      const bottomZone = currentZones.find((z) => z.id === 'bottom_length');
+      const topDeltaM = topZone ? (topZone.easeCm || 0) * 0.01 : 0;
+      const bottomDeltaM = bottomZone ? (bottomZone.easeCm || 0) * 0.01 : 0;
+      poseEngineRef.current.setGarmentLengthDeltas(topDeltaM, bottomDeltaM);
+    }
+
+    if (!heatmapGroupRef.current) return;
+    heatmapGroupRef.current.children.forEach((child) => {
+      const sp = child as THREE.Sprite;
+      if (sp.userData && sp.userData.isBeacon && sp.userData.zone) {
+        const found = currentZones.find((z) => z.id === sp.userData.zone.id);
+        if (found) {
+          sp.userData.zone = found;
+          const tex = createPinTexture(found.status);
+          if (sp.material) {
+            (sp.material as THREE.SpriteMaterial).map = tex;
+            sp.material.needsUpdate = true;
+          }
+          const baseScale = found.status === 'tight' ? 0.062 : 0.046;
+          sp.userData.baseScale = baseScale;
+          sp.scale.set(baseScale, baseScale, 1.0);
+        }
+      }
+    });
+  }, [fitZonesKey]);
 
   useEffect(() => {
     const container = mount.current;
@@ -649,23 +702,51 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
       }
       group.add(base.scene);
 
-      const bodyNames = new Set<string>();
+      // Tính toán Bounding Box chuẩn xác trực tiếp từ mesh hình học (Robust Rest-Pose Bounds)
+      // Khắc phục triệt để lỗi Three.js SkinnedMesh uninitialized bones khiến model bị co rút về 0.41m làm camera chỉ chiếu vào chân
+      base.scene.updateMatrixWorld(true);
+      const bounds = new THREE.Box3();
       base.scene.traverse((node) => {
-        if (node instanceof THREE.Mesh) {
-          bodyNames.add(node.name);
+        if ((node as THREE.Mesh).isMesh && (node as THREE.Mesh).geometry) {
+          const geom = (node as THREE.Mesh).geometry;
+          if (!geom.boundingBox) {
+            geom.computeBoundingBox();
+          }
+          if (geom.boundingBox) {
+            const meshBox = geom.boundingBox.clone().applyMatrix4(node.matrixWorld);
+            bounds.union(meshBox);
+          }
         }
       });
-      if (!bodyNames.size) throw new Error('Model cơ thể không có mesh hợp lệ. Hãy tạo lại model.');
+      if (bounds.isEmpty() || bounds.max.y - bounds.min.y < 0.8) {
+        bounds.setFromObject(base.scene);
+      }
 
-      const bounds = new THREE.Box3().setFromObject(base.scene);
       const center = bounds.getCenter(new THREE.Vector3());
       const modelHeight = bounds.max.y - bounds.min.y;
       currentModelHeight = modelHeight;
       modelHeightRef.current = modelHeight;
 
+      // Khởi tạo PoseEngine cho cử động linh hoạt (Dynamic Fit Motion Posing)
+      const poseEngine = new PoseEngine(modelHeight);
+      poseEngineRef.current = poseEngine;
+      const bodySkeleton = poseEngine.discoverSkeleton(base.scene);
+
+      const bodyNames = new Set<string>();
+      base.scene.traverse((node) => {
+        if (node instanceof THREE.Mesh) {
+          bodyNames.add(node.name);
+          poseEngine.registerMesh(node, false, false);
+        }
+      });
+      if (!bodyNames.size) throw new Error('Model cơ thể không có mesh hợp lệ. Hãy tạo lại model.');
+
       group.position.set(-center.x, -bounds.min.y, -center.z);
-      orbit.target.set(0, modelHeight / 2, 0);
-      camera.position.set(0, modelHeight / 2, Math.max(2.5, modelHeight * 1.8));
+      const targetY = modelHeight * 0.5;
+      const vFovRad = (camera.fov * Math.PI) / 180;
+      const initialCamDist = Math.max(3.5, (modelHeight * 1.38) / (2 * Math.tan(vFovRad / 2)));
+      orbit.target.set(0, targetY, 0);
+      camera.position.set(0, targetY, initialCamDist);
       orbit.update();
       orbit.saveState();
 
@@ -788,6 +869,18 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
           if (isGarment) {
             garmentCount++;
             garmentMeshes.push(node);
+            const isBottom = /quần|pant|skirt|jean|bottom/i.test(layer.label);
+            poseEngine.registerMesh(node, true, isBottom);
+
+            // Đồng bộ SkinnedMesh của trang phục với khung xương cơ thể (Shared Skeleton Binding)
+            if ((node as THREE.SkinnedMesh).isSkinnedMesh && bodySkeleton) {
+              try {
+                const skinnedGarment = node as THREE.SkinnedMesh;
+                skinnedGarment.bind(bodySkeleton, skinnedGarment.bindMatrix || node.matrixWorld);
+              } catch (e) {
+                console.warn('Could not bind garment to body skeleton:', e);
+              }
+            }
 
             // Cách 1: Template Texture Projection ("Mượn xác MakeHuman & Chiếu Texture")
             if (layer.customTextureUrl) {
@@ -842,8 +935,17 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
         garmentsGroup.add(gltf.scene);
       }
 
+      // Đặt tư thế ban đầu đồng bộ giữa người mẫu và trang phục
+      poseEngine.setPose(activePoseRef.current);
+
       // Xây dựng các Điểm ghim tương tác chuẩn Game 3D UI (Interactive Hologram Beacons)
-      const currentZones: FitZoneData[] = JSON.parse(fitZonesKey);
+      const currentZones: FitZoneData[] = JSON.parse(fitZonesKey || '[]');
+
+      // Cập nhật độ co giãn / chiều dài thực tế từ size chart (Realtime Length Morphing)
+      const topZone = currentZones.find((z) => z.id === 'top_length' || z.id === 'length');
+      const bottomZone = currentZones.find((z) => z.id === 'bottom_length');
+      poseEngine.setGarmentLengthDeltas((topZone?.easeCm || 0) * 0.01, (bottomZone?.easeCm || 0) * 0.01);
+
       heatmapGroup.clear();
       pinGroups.length = 0;
 
@@ -1015,12 +1117,12 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
         for (const bHit of bodyIntersects) {
           if (bHit.object.userData.isBeacon) continue;
 
-          const currentZones: FitZoneData[] = JSON.parse(fitZonesKey);
+          const currentZones: FitZoneData[] = JSON.parse(fitZonesKey || '[]');
           let closestZone: FitZoneData | null = null;
           let minDiff = 0.045; // 4.5 cm xung quanh mốc đo
 
           currentZones.forEach((z) => {
-            const targetY = bounds.min.y + currentModelHeight * z.yRatio;
+            const targetY = currentModelHeight * z.yRatio;
             const diff = Math.abs(bHit.point.y - targetY);
             if (diff < minDiff) {
               minDiff = diff;
@@ -1074,11 +1176,16 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
 
     container.addEventListener('pointermove', onPointerMove);
 
+    const clock = new THREE.Clock();
     let frame = 0;
     const animate = () => {
       frame = requestAnimationFrame(animate);
+      const delta = Math.min(clock.getDelta(), 0.05);
       orbit.autoRotate = rotateRef.current;
       orbit.update();
+
+      // Cập nhật hoạt hình chuyển động tư thế cho người mẫu và trang phục
+      poseEngineRef.current?.update(delta);
 
       // Hiệu ứng dịch chuyển Model 3D sang bên trái khi mở tủ đồ bên phải để nhường không gian cho bảng chọn đồ
       const targetX = isWardrobeOpenRef.current ? -0.22 : 0;
@@ -1143,6 +1250,8 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
       container.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('webglcontextlost', contextLost);
       orbit.dispose();
+      poseEngineRef.current?.clear();
+      poseEngineRef.current = null;
       disposeObject(group);
       disposeObject(podiumGroup);
       if (spotLight) {
@@ -1163,15 +1272,17 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
     const h = modelHeightRef.current || 1.75;
     const cam = cameraRef.current;
     const orbit = orbitRef.current;
+    const vFovRad = (cam.fov * Math.PI) / 180;
     if (preset === 'full') {
-      orbit.target.set(0, h / 2, 0);
-      cam.position.set(0, h / 2, Math.max(2.5, h * 1.8));
+      const dist = Math.max(3.5, (h * 1.38) / (2 * Math.tan(vFovRad / 2)));
+      orbit.target.set(0, h * 0.5, 0);
+      cam.position.set(0, h * 0.5, dist);
     } else if (preset === 'upper') {
       orbit.target.set(0, h * 0.72, 0);
-      cam.position.set(0, h * 0.72, 1.35);
+      cam.position.set(0, h * 0.72, 1.45);
     } else if (preset === 'lower') {
       orbit.target.set(0, h * 0.38, 0);
-      cam.position.set(0, h * 0.38, 1.45);
+      cam.position.set(0, h * 0.38, 1.65);
     }
     orbit.update();
   };
@@ -1190,7 +1301,9 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
   };
 
   useImperativeHandle(ref, () => ({
-    resetCamera: () => orbitRef.current?.reset(),
+    resetCamera: () => {
+      applyCameraPreset('full');
+    },
     toggleRotate: () => setRotate((prev) => !prev),
     toggleGarments: () => setShowGarments((prev) => !prev),
     toggleHeatmap: () => {
@@ -1199,6 +1312,11 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
       }
     },
     takeSnapshot: takeLookbookSnapshot,
+    setPose: (pose: PoseType) => {
+      activePoseRef.current = pose;
+      poseEngineRef.current?.setPose(pose);
+      onPoseChange?.(pose);
+    },
   }));
 
   return (
@@ -1210,10 +1328,10 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
             studioTheme === 'cyber'
               ? 'radial-gradient(ellipse at 50% 38%, #0d1a3a 0%, #070d1e 55%, #02050e 100%)'
               : studioTheme === 'runway'
-              ? 'radial-gradient(ellipse at 50% 35%, #1e1b4b 0%, #0f172a 60%, #020617 100%)'
-              : studioTheme === 'daylight'
-              ? 'radial-gradient(ellipse at 50% 50%, #ffffff 0%, #f1f5f9 60%, #cbd5e1 100%)'
-              : 'radial-gradient(ellipse at 50% 45%, #ffffff 0%, #f7f1e6 48%, #e8decb 85%, #d5c8b2 100%)',
+                ? 'radial-gradient(ellipse at 50% 35%, #1e1b4b 0%, #0f172a 60%, #020617 100%)'
+                : studioTheme === 'daylight'
+                  ? 'radial-gradient(ellipse at 50% 50%, #ffffff 0%, #f1f5f9 60%, #cbd5e1 100%)'
+                  : 'radial-gradient(ellipse at 50% 45%, #ffffff 0%, #f7f1e6 48%, #e8decb 85%, #d5c8b2 100%)',
           position: 'relative',
         }}
       >

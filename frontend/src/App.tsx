@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { Footer } from './components/common/Footer';
 import { AppTab, Navbar } from './components/common/Navbar';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ProductDetailModal } from './components/catalog/ProductDetailModal';
 import { AiStylistChatWidget } from './components/chat/AiStylistChatWidget';
 import { AuthProvider } from './context/AuthContext';
@@ -170,31 +171,37 @@ const MainContent: React.FC = () => {
 
         {currentTab === 'try-on' && (
           <div style={{ width: '100vw', height: '100vh', boxSizing: 'border-box', padding: '5rem 0 0 0', overflow: 'hidden' }}>
+            <ErrorBoundary fallbackTitle="Không thể tải phòng thử đồ 3D">
             <OutfitTryOnPage
               initialGarment={selectedProduct}
               initialSize={selectedSize}
               onNavigateCatalog={() => navigate('catalog')}
               onNavigateModel={() => navigate('model')}
             />
+            </ErrorBoundary>
           </div>
         )}
 
         {currentTab === 'model' && (
           <div style={{ paddingTop: '5.5rem', width: '100%', minHeight: '100vh', boxSizing: 'border-box' }}>
+            <ErrorBoundary fallbackTitle="Không thể tải trang tạo model 3D">
             <ModelBuilderPage
               onNavigateTryOn={() => navigate('try-on')}
               onNavigateCatalog={() => navigate('catalog')}
             />
+            </ErrorBoundary>
           </div>
         )}
 
         {currentTab === 'garment-3d' && (
           <div className="vfit-garment-page">
             <Suspense fallback={<p className="vfit-garment-loading" role="status">Đang mở trang tạo trang phục 3D…</p>}>
+            <ErrorBoundary fallbackTitle="Không thể tải trang tạo trang phục 3D">
               <Garment3DPage
                 onNavigateTryOn={() => navigate('try-on')}
                 onSelectProductForTryOn={handleSelectProductForTryOn}
               />
+            </ErrorBoundary>
             </Suspense>
           </div>
         )}

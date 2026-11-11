@@ -86,14 +86,27 @@ export const GeneratedBodyViewer: React.FC<Props> = ({
           materials.forEach((material) => { (material as THREE.MeshStandardMaterial).wireframe = wireframeRef.current; });
         }
       });
-      const bounds = new THREE.Box3().setFromObject(object);
+      object.updateMatrixWorld(true);
+      const bounds = new THREE.Box3();
+      object.traverse((node) => {
+        if ((node as THREE.Mesh).isMesh && (node as THREE.Mesh).geometry) {
+          const geom = (node as THREE.Mesh).geometry;
+          if (!geom.boundingBox) geom.computeBoundingBox();
+          if (geom.boundingBox) {
+            bounds.union(geom.boundingBox.clone().applyMatrix4(node.matrixWorld));
+          }
+        }
+      });
+      if (bounds.isEmpty() || bounds.max.y - bounds.min.y < 0.8) {
+        bounds.setFromObject(object);
+      }
       const center = bounds.getCenter(new THREE.Vector3());
       const size = bounds.getSize(new THREE.Vector3());
       object.position.x -= center.x;
       object.position.z -= center.z;
       object.position.y -= bounds.min.y;
       orbit.target.set(0, size.y * 0.5, 0);
-      camera.position.set(0, size.y * 0.5, Math.max(2.4, size.y * 1.5));
+      camera.position.set(0, size.y * 0.5, Math.max(3.2, size.y * 1.8));
       orbit.update();
       scene.add(object);
       setLoadError('');

@@ -147,7 +147,7 @@ export const FitEvaluationPanel: React.FC<FitEvaluationPanelProps> = ({
     let bestScore = -1;
 
     for (const sz of sizes) {
-      const raw = chart[sz];
+      const raw = chart[sz] as any;
       const sp: GarmentSizeSpecs = {
         chest_cm: raw.bust ?? raw.chest ?? raw.chest_cm,
         waist_cm: raw.waist ?? raw.waist_cm,
