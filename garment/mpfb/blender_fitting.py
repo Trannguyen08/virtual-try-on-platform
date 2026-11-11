@@ -40,10 +40,18 @@ def fit_native_garments(human, services, entry, parameters):
         mapping.load(str(path))
         count = len(human.data.vertices)
         validate_mapping(mapping, count)
-        clothes = services.HumanService.add_mhclo_asset(
-            str(path), human, asset_type="Clothes", subdiv_levels=0,
-            material_type="GAMEENGINE", set_up_rigging=False,
-        )
+        clothes = None
+        try:
+            clothes = services.HumanService.add_mhclo_asset(
+                str(path), human, asset_type="Clothes", subdiv_levels=0,
+                material_type="GAMEENGINE", set_up_rigging=True,
+            )
+        except Exception as exc:
+            print(f"Warning: set_up_rigging=True failed ({exc}), falling back to False")
+            clothes = services.HumanService.add_mhclo_asset(
+                str(path), human, asset_type="Clothes", subdiv_levels=0,
+                material_type="GAMEENGINE", set_up_rigging=False,
+            )
         if clothes is None or clothes.type != "MESH" or not clothes.data.vertices:
             raise ValueError("MHCLO_FIT_INVALID: garment contains no mesh")
         if len(clothes.data.vertices) > 30000:

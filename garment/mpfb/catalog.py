@@ -185,12 +185,13 @@ def resolve_assets(entry, root=None):
             for fb in fallbacks:
                 fb_matches = [p.resolve() for p in paths if p.stem == fb or p.parent.name == fb]
                 if fb_matches:
-                    matches = sorted(set(fb_matches))
+                    matches = [fb_matches[0]]
                     break
             if not matches:
                 raise GarmentConfigError("MHCLO_ASSET_MISSING", f"Chưa cài asset {name}. Chạy bước cài quần áo MPFB mẫu.")
-        if len(matches) != 1:
-            matches = [matches[0]]
+        elif len(matches) > 1:
+            raise GarmentConfigError("MHCLO_ASSET_AMBIGUOUS", f"Tìm thấy nhiều phiên bản cho asset {name} trong kho.")
+
 
         path = matches[0]
         if not path.is_relative_to(root):

@@ -160,6 +160,30 @@ def mpfb_body(params, skin, preserve=False):
     human.location.z -= min(v.z for v in corners)
     human.data.materials.clear()
     human.data.materials.append(skin)
+
+    # Thêm Khung xương (Armature Rig) cho Skeletal Animation / Dynamic Posing
+    rig = None
+    for rig_type in ("game_engine", "default"):
+        try:
+            if hasattr(HumanService, "add_builtin_rig"):
+                rig = HumanService.add_builtin_rig(human, rig_type)
+                if rig:
+                    print(f"MPFB_RIG_ADDED={rig_type}")
+                    break
+            elif hasattr(services, "RigService") and hasattr(services.RigService, "add_builtin_rig"):
+                rig = services.RigService.add_builtin_rig(human, rig_type)
+                if rig:
+                    print(f"MPFB_RIG_ADDED={rig_type}")
+                    break
+        except Exception as exc:
+            print(f"Warning: could not add MPFB rig '{rig_type}': {exc}")
+
+    if rig:
+        try:
+            rig.scale = human.scale
+            rig.location = human.location
+        except Exception:
+            pass
     return human, services
 
 
@@ -331,7 +355,7 @@ def main():
     else:
         report = make_clothing(params, args.source)
     bpy.ops.export_scene.gltf(filepath=args.output, export_format="GLB",
-                              export_apply=True, export_yup=True, export_morph=False)
+                              export_apply=False, export_yup=True, export_skins=True, export_morph=False)
     if report is not None:
         output.with_suffix(".refit.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
