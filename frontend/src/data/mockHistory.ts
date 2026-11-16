@@ -8,7 +8,7 @@ export interface TryOnHistoryItem {
   id: string;
   productId: string;
   productName: string;
-  category: 't_shirt' | 'shirt' | 'dress' | 'jacket' | 'pants';
+  category: 't_shirt' | 'shirt' | 'dress' | 'jacket' | 'pants' | 'shoes' | 'accessories';
   categoryLabel: string;
   price?: number;
   formattedPrice?: string;

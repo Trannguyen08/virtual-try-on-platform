@@ -5,7 +5,7 @@ import { imageTryOnApi, type TryOnGarmentType } from '../../api/imageTryOnApi';
 import { GarmentFiles, GarmentImageInputs } from '../../components/GarmentImageInputs';
 import { BodyBuilderStep } from '../../components/tryon/BodyBuilderStep';
 import { BodyPhotoCapture } from '../../components/tryon/BodyPhotoCapture';
-import { OutfitLayer, OutfitViewer, FitZoneData, OutfitViewerHandle } from '../../components/tryon/OutfitViewer';
+import { OutfitLayer, OutfitViewer, FitZoneData, OutfitViewerHandle, ViewerAccessoryItem } from '../../components/tryon/OutfitViewer';
 import { Product } from '../../data/mockProducts';
 import { TryOnHistoryItem } from '../../data/mockHistory';
 import { useGarmentProducts } from '../../hooks/useGarmentProducts';
@@ -17,7 +17,7 @@ import { evaluateStylePairing, StylePairingResult } from '../../utils/stylePairi
 import { PoseType, POSE_BIOMECHANICS } from '../../utils/poseEngine';
 import '../../styles/outfit.css';
 
-type Slot = 'top' | 'bottom' | 'dress' | 'shoes';
+type Slot = 'top' | 'bottom' | 'dress' | 'shoes' | 'accessories';
 export type WardrobeCategory = 'top' | 'bottom' | 'dress' | 'outerwear' | 'shoes' | 'accessories';
 
 export interface WardrobeCategoryConfig {
@@ -34,7 +34,7 @@ export const WARDROBE_CATEGORIES: WardrobeCategoryConfig[] = [
   { id: 'dress', slot: 'dress', label: 'Dresses', icon: '👗' },
   { id: 'outerwear', slot: 'dress', label: 'Outerwear', icon: '🧥' },
   { id: 'shoes', slot: 'shoes', label: 'Shoes', icon: '👟' },
-  { id: 'accessories', slot: 'shoes', label: 'Accessories', icon: '🧢' },
+  { id: 'accessories', slot: 'accessories', label: 'Accessories', icon: '🧢' },
 ];
 
 export interface SubCategoryFilter {
@@ -103,25 +103,28 @@ interface Applied { key: string; layer: OutfitLayer; note: string; simulationRan
 interface Pending { key: string; jobId: string; bodyId: string }
 type Choices = Partial<Record<Slot, Choice>>;
 type Results = Partial<Record<Slot, Applied>>;
-const SLOTS: Slot[] = ['top', 'bottom', 'dress', 'shoes'];
+const SLOTS: Slot[] = ['top', 'bottom', 'dress', 'shoes', 'accessories'];
 const LABELS: Record<Slot, string> = {
   top: 'Áo',
   bottom: 'Quần / chân váy',
   dress: 'Khoác / Váy',
-  shoes: 'Giày dép / Phụ kiện',
+  shoes: 'Giày dép 3D',
+  accessories: 'Phụ kiện 3D',
 };
 const TYPES: Record<Slot, { value: GarmentType; label: string; length: number }[]> = {
   top: [{ value: 'tshirt', label: 'Áo thun', length: 70 }, { value: 'shirt', label: 'Áo sơ mi', length: 75 }, { value: 'jacket', label: 'Áo khoác', length: 68 }],
   bottom: [{ value: 'pants', label: 'Quần', length: 100 }, { value: 'skirt', label: 'Chân váy', length: 60 }],
   dress: [{ value: 'dress', label: 'Váy liền', length: 115 }, { value: 'jacket', label: 'Áo khoác', length: 70 }],
-  shoes: [{ value: 'auto', label: 'Giày & Phụ kiện', length: 30 }],
+  shoes: [{ value: 'auto', label: 'Giày sneaker / boots', length: 30 }],
+  accessories: [{ value: 'auto', label: 'Kính mát / Mũ', length: 15 }],
 };
 const BODY_KEY = 'tryon.mpfb.body_id';
 const OUTFIT_KEY = 'tryon.outfit.v1';
 const slotOf = (product: Product): Slot => {
   if (product.category === 'pants') return 'bottom';
   if (product.category === 'dress' || product.category === 'jacket') return 'dress';
-  if ((product.category as string) === 'shoes' || (product.category as string) === 'accessories') return 'shoes';
+  if ((product.category as string) === 'accessories') return 'accessories';
+  if ((product.category as string) === 'shoes') return 'shoes';
   return 'top';
 };
 const historyCategory = (type: GarmentType): Product['category'] => {
@@ -243,7 +246,10 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
       const existing = previous[slot];
       const choice = existing?.product?.id === initialGarment.id && (!initialSize || existing.size === initialSize)
         ? existing : fromProduct(initialGarment, initialSize);
-      return { ...(slot === 'dress' ? {} : { top: previous.top, bottom: previous.bottom }), [slot]: choice };
+      return {
+        ...(slot === 'dress' ? { shoes: previous.shoes, accessories: previous.accessories } : previous),
+        [slot]: choice,
+      };
     });
     setTab(slot); setSource('catalog');
   }, [initialGarment, initialSize]);
@@ -333,13 +339,14 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
         setStatus(`Đang thử ${label} lên người mẫu 3D…`);
         let applied: Applied;
 
-        if (slot === 'shoes') {
-          // Phụ kiện / Giày dép phối kèm
+        if (slot === 'shoes' || slot === 'accessories') {
+          // Phụ kiện 3D / Giày dép Three.js Procedural
           applied = {
             key: choice.key,
             layer: { url: '', label, kind: 'catalog' },
-            note: 'Phụ kiện & giày dép phối kèm cùng outfit.',
+            note: `${label} được gắn chuẩn xác vào điểm neo 3D trên cơ thể.`,
             simulationRan: false,
+            choice,
           };
         } else if (choice.product) {
           // Cách 1: Template Texture Projection ("Mượn xác MakeHuman & Chiếu Texture")
@@ -523,7 +530,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
   const canResumeSlot = (slot: Slot) => imageJobs[slot]?.key === choices[slot]?.key && imageJobs[slot]?.bodyId === (body?.body_id || body?.job_id);
   const invalid = pending.some((slot) => !choices[slot]?.product && !choices[slot]?.files.front && !canResumeSlot(slot));
   const isDressWorn = Boolean(results.dress);
-  const visibleResults = SLOTS.filter((slot) => results[slot] && (isDressWorn ? slot === 'dress' : slot !== 'dress'));
+  const visibleResults = SLOTS.filter((slot) => results[slot] && (isDressWorn ? (slot === 'dress' || slot === 'shoes' || slot === 'accessories') : slot !== 'dress'));
 
   // Món đối ứng để làm Anchor gợi ý phối đồ AI
   const anchorProduct = useMemo<Product | null>(() => {
@@ -534,13 +541,14 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
     return choices.top?.product || choices.bottom?.product || choices.dress?.product || null;
   }, [tab, choices]);
 
-  // Khay trang phục đang chọn (Top, Bottom, Dress, Shoes) phục vụ Vertical Equipment Rail
+  // Khay trang phục đang chọn (Top, Bottom, Dress, Shoes, Accessories) phục vụ Vertical Equipment Rail
   const dockTop = choices.top?.product;
   const dockBottom = choices.bottom?.product;
   const dockDress = choices.dress?.product;
   const dockShoes = choices.shoes?.product;
-  const hasAnyChoice = Boolean(dockTop || dockBottom || dockDress || dockShoes);
-  const selectedCount = (dockTop ? 1 : 0) + (dockBottom ? 1 : 0) + (dockDress ? 1 : 0) + (dockShoes ? 1 : 0);
+  const dockAccessories = choices.accessories?.product;
+  const hasAnyChoice = Boolean(dockTop || dockBottom || dockDress || dockShoes || dockAccessories);
+  const selectedCount = (dockTop ? 1 : 0) + (dockBottom ? 1 : 0) + (dockDress ? 1 : 0) + (dockShoes ? 1 : 0) + (dockAccessories ? 1 : 0);
   const dockPairing = useMemo(() => {
     if (dockTop && dockBottom) {
       return evaluateStylePairing(dockTop, dockBottom);
@@ -548,11 +556,44 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
     return null;
   }, [dockTop, dockBottom]);
 
-  // Lọc sản phẩm theo category và sub-category: chỉ hiển thị trang phục YÊU THÍCH (có tym)
+  // Đồng bộ danh sách Phụ kiện 3D Three.js Procedural (Giày Sneaker, Kính mát, Mũ) lên người mẫu
+  const activeAccessories = useMemo(() => {
+    const list: ViewerAccessoryItem[] = [];
+
+    const shoeProd = results.shoes?.choice?.product;
+    if (shoeProd) {
+      list.push({
+        id: shoeProd.id,
+        category: 'shoes',
+        name: shoeProd.name,
+        color: shoeProd.id.includes('black') ? 0x111827 : 0xf8fafc,
+        accentColor: 0x00f0ff,
+      });
+    }
+
+    const accProd = results.accessories?.choice?.product;
+    if (accProd) {
+      const isHat = accProd.name.toLowerCase().includes('mũ') || (accProd.accessoryType === 'hat');
+      list.push({
+        id: accProd.id,
+        category: isHat ? 'hat' : 'glasses',
+        name: accProd.name,
+        color: isHat ? 0x1e293b : 0x111827,
+        accentColor: 0x00f0ff,
+      });
+    }
+
+    return list;
+  }, [results.shoes, results.accessories]);
+
+  // Lọc sản phẩm theo category và sub-category: hiển thị trang phục YÊU THÍCH (có tym) hoặc đang được chọn/mặc
   const slotAllProducts = useMemo(() => {
     return products.filter((product) => {
-      // Yêu cầu: Các trang phục ở phần thử đồ là các trang phục yêu thích thôi (có tym thì mới hiện trong tủ đồ thử)
-      if (!favorites.includes(product.id)) return false;
+      const targetSlot = slotOf(product);
+      const isChosenOrWorn =
+        choices[targetSlot]?.product?.id === product.id ||
+        results[targetSlot]?.choice?.product?.id === product.id;
+      if (!favorites.includes(product.id) && !isChosenOrWorn) return false;
       if (!matchesCategory(product, activeCategory)) return false;
       if (subCategory !== 'all') {
         const nameLower = product.name.toLowerCase();
@@ -569,10 +610,15 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
         if (subCategory === 'jacket') return catLower === 'jacket' || nameLower.includes('khoác') || nameLower.includes('parka');
         if (subCategory === 'blazer') return nameLower.includes('blazer') || nameLower.includes('vest');
         if (subCategory === 'coat') return nameLower.includes('măng tô') || nameLower.includes('coat');
+        if (subCategory === 'sneakers') return (product.accessoryType === 'shoes' || catLower === 'shoes') && (nameLower.includes('sneaker') || nameLower.includes('thể thao') || nameLower.includes('kicks'));
+        if (subCategory === 'boots') return nameLower.includes('boot');
+        if (subCategory === 'glasses') return product.accessoryType === 'glasses' || nameLower.includes('kính');
+        if (subCategory === 'hats') return product.accessoryType === 'hat' || nameLower.includes('mũ') || nameLower.includes('nón');
+        if (subCategory === 'watches') return product.accessoryType === 'watch' || nameLower.includes('đồng hồ');
       }
       return true;
     });
-  }, [products, favorites, activeCategory, subCategory]);
+  }, [products, favorites, activeCategory, subCategory, choices, results]);
 
   // Danh sách sản phẩm kết hợp điểm phối đồ AI Stylist
   const visibleProducts = useMemo(() => {
@@ -1220,22 +1266,47 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
           {visibleResults.length === 0 ? (
             <span style={{ fontSize: '0.74rem', color: '#94a3b8' }}>Chưa mặc trang phục nào</span>
           ) : (
-            visibleResults.map((s) => (
-              <div key={s} className="vfit-outfit-chip active" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                <span>{s === 'top' ? '👕' : s === 'bottom' ? '👖' : '👗'}</span>
-                <strong>{results[s]?.choice?.product?.name || results[s]?.layer?.label || LABELS[s]}</strong>
-                <span style={{ color: '#00f0ff', fontWeight: 800 }}>({results[s]?.choice?.size || 'M'})</span>
-                <span
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => remove(s)}
-                  title={`Cởi ${LABELS[s]} ra khỏi người mẫu`}
-                  style={{ cursor: 'pointer', color: '#f87171', fontWeight: 900, marginLeft: '4px', fontSize: '0.8rem' }}
-                >
-                  ✕
-                </span>
-              </div>
-            ))
+            <>
+              {visibleResults.map((s) => (
+                <div key={s} className="vfit-outfit-chip active" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <span>{s === 'top' ? '👕' : s === 'bottom' ? '👖' : s === 'shoes' ? '👟' : s === 'accessories' ? '🕶️' : '👗'}</span>
+                  <strong>{results[s]?.choice?.product?.name || results[s]?.layer?.label || LABELS[s]}</strong>
+                  <span style={{ color: '#00f0ff', fontWeight: 800 }}>({results[s]?.choice?.size || 'M'})</span>
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => remove(s)}
+                    title={`Cởi ${LABELS[s]} ra khỏi người mẫu`}
+                    style={{ cursor: 'pointer', color: '#f87171', fontWeight: 900, marginLeft: '4px', fontSize: '0.8rem' }}
+                  >
+                    ✕
+                  </span>
+                </div>
+              ))}
+              <button
+                type="button"
+                className="vfit-btn-remove-all-topbar"
+                onClick={removeAll}
+                title="Cởi toàn bộ trang phục ra khỏi người mẫu"
+                style={{
+                  background: 'rgba(239, 68, 68, 0.15)',
+                  border: '1px solid rgba(239, 68, 68, 0.45)',
+                  color: '#fca5a5',
+                  borderRadius: '20px',
+                  padding: '0.2rem 0.65rem',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  transition: 'all 0.2s ease',
+                  marginLeft: '6px',
+                }}
+              >
+                ↺ Cởi hết
+              </button>
+            </>
           )}
         </div>
 
@@ -1481,6 +1552,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
             ref={viewerRef}
             bodyUrl={bodyBuilderApi.assetUrl(body)}
             layers={visibleResults.map((slot) => results[slot]?.layer).filter((l): l is OutfitLayer => Boolean(l))}
+            accessories={activeAccessories}
             fitZones={visibleResults.length > 0 ? fitZones : []}
             initialHeatmap={false}
             isWardrobeOpen={!isWardrobeCollapsed}
@@ -1618,7 +1690,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
 
                 <div className="vfit-rail-slot-connector" />
 
-                {/* KHAY 4: Giày / Phụ kiện (Shoes / Accessories) */}
+                {/* KHAY 4: Giày (Shoes) */}
                 <div className="vfit-rail-slot-wrapper">
                   {choices.shoes?.product ? (
                     <div className="vfit-rail-slot filled" title={choices.shoes.product.name}>
@@ -1627,7 +1699,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
                         type="button"
                         className="vfit-rail-remove-btn"
                         onClick={() => remove('shoes')}
-                        title="Bỏ giày / phụ kiện"
+                        title="Bỏ giày"
                       >
                         ✕
                       </button>
@@ -1636,9 +1708,36 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
                     <div
                       className="vfit-rail-slot empty"
                       onClick={() => { setActiveCategory('shoes'); setTab('shoes'); setIsWardrobeCollapsed(false); }}
-                      title="Khay 4: Giày / Phụ kiện (Shoes / Accessories) - Bấm để chọn mẫu"
+                      title="Khay 4: Giày dép (Shoes) - Bấm để chọn mẫu"
                     >
                       <span className="vfit-rail-empty-icon">👟</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="vfit-rail-slot-connector" />
+
+                {/* KHAY 5: Phụ kiện (Accessories: Kính / Mũ) */}
+                <div className="vfit-rail-slot-wrapper">
+                  {choices.accessories?.product ? (
+                    <div className="vfit-rail-slot filled" title={choices.accessories.product.name}>
+                      <img src={choices.accessories.product.imageUrl} alt="" className="vfit-rail-slot-img" />
+                      <button
+                        type="button"
+                        className="vfit-rail-remove-btn"
+                        onClick={() => remove('accessories')}
+                        title="Bỏ phụ kiện"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ) : (
+                    <div
+                      className="vfit-rail-slot empty"
+                      onClick={() => { setActiveCategory('accessories'); setTab('accessories'); setIsWardrobeCollapsed(false); }}
+                      title="Khay 5: Phụ kiện (Accessories: Kính / Mũ) - Bấm để chọn mẫu"
+                    >
+                      <span className="vfit-rail-empty-icon">🕶️</span>
                     </div>
                   )}
                 </div>
@@ -1682,63 +1781,6 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
             </div>
           )}
 
-          {/* Dynamic Fit Motion & Posing Capsule Bar (Đề xuất 4: Chế độ Kiểm tra Cử động / Tạo dáng) */}
-          <div className="vfit-pose-capsule-bar">
-            <span className="vfit-pose-capsule-label">TƯ THẾ:</span>
-            <div className="vfit-pose-btn-group">
-              <button
-                type="button"
-                className={`vfit-pose-btn ${activePose === 'stand' ? 'active' : ''}`}
-                onClick={() => {
-                  setActivePose('stand');
-                  viewerRef.current?.setPose('stand');
-                }}
-                title="Đứng chuẩn tự nhiên (A-Pose) - Kiểm tra phom dáng tổng thể và độ dài phủ cạp quần"
-              >
-                <span className="vfit-pose-icon">🧍</span>
-                <span className="vfit-pose-text">Đứng</span>
-              </button>
-              <button
-                type="button"
-                className={`vfit-pose-btn ${activePose === 'reach' ? 'active' : ''}`}
-                onClick={() => {
-                  setActivePose('reach');
-                  setIsHeatmapOn(true);
-                  viewerRef.current?.setPose('reach');
-                }}
-                title="Vươn cao / Vận động mạnh - Cánh tay nâng cao, vạt áo co rút kiểm tra hở cạp lưng bụng và căng nách"
-              >
-                <span className="vfit-pose-icon">🙋</span>
-                <span className="vfit-pose-text">Vươn vai</span>
-              </button>
-              <button
-                type="button"
-                className={`vfit-pose-btn ${activePose === 'sit' ? 'active' : ''}`}
-                onClick={() => {
-                  setActivePose('sit');
-                  setIsHeatmapOn(true);
-                  viewerRef.current?.setPose('sit');
-                }}
-                title="Ngồi ghế / Sinh hoạt thường ngày - Ngồi gập gối, kiểm tra căng tức đũng quần, mông nở và co gấu lộ mắt cá chân"
-              >
-                <span className="vfit-pose-icon">🪑</span>
-                <span className="vfit-pose-text">Ngồi</span>
-              </button>
-              <button
-                type="button"
-                className={`vfit-pose-btn ${activePose === 'walk' ? 'active' : ''}`}
-                onClick={() => {
-                  setActivePose('walk');
-                  setIsHeatmapOn(true);
-                  viewerRef.current?.setPose('walk');
-                }}
-                title="Sải bước Runway / Catwalk - Sải bước chân tự nhiên, kiểm tra lực giằng đũng quần và độ rủ ống quần"
-              >
-                <span className="vfit-pose-icon">🚶</span>
-                <span className="vfit-pose-text">Bước đi</span>
-              </button>
-            </div>
-          </div>
 
           {/* Bottom Floating Command Capsule */}
           {showBottomBar && (
@@ -1837,7 +1879,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
                       const size = choice?.size || 'M';
                       return (
                         <span key={s} className="vfit-active-tag" title={name}>
-                          {s === 'top' ? '👕' : s === 'bottom' ? '👖' : '👗'} {(name || '').split(' ')[0]} ({size})
+                          {s === 'top' ? '👕' : s === 'bottom' ? '👖' : s === 'shoes' ? '👟' : s === 'accessories' ? '🕶️' : '👗'} {(name || '').split(' ')[0]} ({size})
                           <span
                             role="button"
                             tabIndex={0}
@@ -1853,16 +1895,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
                   )}
                 </div>
               </div>
-              {visibleResults.length > 0 && (
-                <button
-                  type="button"
-                  className="vfit-btn-remove-all"
-                  onClick={removeAll}
-                  title="Cởi toàn bộ trang phục"
-                >
-                  ↺ Cởi hết
-                </button>
-              )}
+
             </div>
 
             {/* HÀNG 1: Danh mục lớn chuẩn Hình 3 (Tops, Bottoms, Dresses, Outerwear, Shoes, Accessories) */}
@@ -1906,24 +1939,24 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
             </div>
 
             {/* HÀNG 3: Lưới sản phẩm 3 cột rộng rãi chuẩn Hình 3 */}
-            {activeCategory === 'shoes' || activeCategory === 'accessories' ? (
+            {pagedProducts.length === 0 ? (
               <div className="vfit-category-empty-state">
                 <span className="vfit-category-empty-state-icon">
-                  {activeCategory === 'shoes' ? '👟' : '🧢'}
+                  {activeCategory === 'shoes' ? '👟' : activeCategory === 'accessories' ? '🕶️' : '🤍'}
                 </span>
                 <span className="vfit-category-empty-state-title">
-                  {activeCategory === 'shoes' ? 'Giày dép 3D đang cập nhật' : 'Mũ nón & Phụ kiện 3D'}
+                  {activeCategory === 'shoes'
+                    ? 'Chưa có giày dép trong tủ thử'
+                    : activeCategory === 'accessories'
+                    ? 'Chưa có phụ kiện trong tủ thử'
+                    : 'Chưa có trang phục yêu thích'}
                 </span>
                 <p className="vfit-category-empty-state-desc">
-                  Mô hình 3D tương thích với người mẫu đang được hoàn thiện và sẽ xuất hiện trong bản cập nhật tới!
-                </p>
-              </div>
-            ) : pagedProducts.length === 0 ? (
-              <div className="vfit-category-empty-state">
-                <span className="vfit-category-empty-state-icon">🤍</span>
-                <span className="vfit-category-empty-state-title">Chưa có trang phục yêu thích</span>
-                <p className="vfit-category-empty-state-desc">
-                  Tủ đồ thử chỉ hiển thị các món bạn đã thả tim. Hãy nhấn ❤️ ở Kho đồ hoặc Tạo đồ 3D để thêm vào tủ thử!
+                  {activeCategory === 'shoes'
+                    ? 'Hãy thả tim ❤️ ở Kho đồ hoặc đưa giày vào khay để mang thử lên người mẫu 3D!'
+                    : activeCategory === 'accessories'
+                    ? 'Hãy thả tim ❤️ ở Kho đồ hoặc đưa phụ kiện vào khay để đeo thử lên người mẫu 3D!'
+                    : 'Tủ đồ thử chỉ hiển thị các món bạn đã thả tim hoặc thêm vào khay. Hãy nhấn ❤️ ở Kho đồ hoặc Tạo đồ 3D để thêm vào tủ thử!'}
                 </p>
                 {onNavigateCatalog && (
                   <button

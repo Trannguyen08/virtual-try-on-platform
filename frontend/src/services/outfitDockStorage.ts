@@ -4,6 +4,8 @@ const DOCK_KEY = 'vfit_outfit_dock';
 const EVENT_NAME = 'vfit_dock_changed';
 const OUTFIT_KEY = 'tryon.outfit.v1';
 
+export type DockSlot = 'top' | 'bottom' | 'shoes' | 'accessories';
+
 export interface DockItem {
   product: Product;
   size: string;
@@ -12,6 +14,15 @@ export interface DockItem {
 export interface DockState {
   top: DockItem | null;
   bottom: DockItem | null;
+  shoes: DockItem | null;
+  accessories: DockItem | null;
+}
+
+export function dockSlotOf(product: Product): DockSlot {
+  if (product.category === 'shoes' || product.accessoryType === 'shoes') return 'shoes';
+  if (product.category === 'accessories' || product.accessoryType) return 'accessories';
+  if (product.category === 'pants') return 'bottom';
+  return 'top';
 }
 
 export const outfitDockStorage = {
@@ -23,10 +34,12 @@ export const outfitDockStorage = {
         return {
           top: parsed.top || null,
           bottom: parsed.bottom || null,
+          shoes: parsed.shoes || null,
+          accessories: parsed.accessories || null,
         };
       }
     } catch {}
-    return { top: null, bottom: null };
+    return { top: null, bottom: null, shoes: null, accessories: null };
   },
 
   saveDock(dock: DockState) {
@@ -38,23 +51,20 @@ export const outfitDockStorage = {
 
   setItem(product: Product, size?: string): DockState {
     const dock = this.getDock();
-    const defaultSize = size || (product.sizes.includes('M' as any) ? 'M' : product.sizes[0] || 'M');
-    const isBottom = product.category === 'pants';
-    const isDress = product.category === 'dress';
+    const defaultSize = size || (product.sizes?.includes('M' as any) ? 'M' : product.sizes?.[0] || 'M');
+    const slot = dockSlotOf(product);
 
-    if (isDress) {
+    if (product.category === 'dress') {
       dock.top = { product, size: defaultSize };
       dock.bottom = null;
-    } else if (isBottom) {
-      dock.bottom = { product, size: defaultSize };
     } else {
-      dock.top = { product, size: defaultSize };
+      dock[slot] = { product, size: defaultSize };
     }
     this.saveDock(dock);
     return dock;
   },
 
-  updateSize(slot: 'top' | 'bottom', size: string): DockState {
+  updateSize(slot: DockSlot, size: string): DockState {
     const dock = this.getDock();
     if (dock[slot]) {
       dock[slot] = { ...dock[slot]!, size };
@@ -63,7 +73,7 @@ export const outfitDockStorage = {
     return dock;
   },
 
-  removeItem(slot: 'top' | 'bottom'): DockState {
+  removeItem(slot: DockSlot): DockState {
     const dock = this.getDock();
     dock[slot] = null;
     this.saveDock(dock);
@@ -71,14 +81,14 @@ export const outfitDockStorage = {
   },
 
   clear(): DockState {
-    const empty: DockState = { top: null, bottom: null };
+    const empty: DockState = { top: null, bottom: null, shoes: null, accessories: null };
     this.saveDock(empty);
     return empty;
   },
 
   hasAnyItem(): boolean {
     const dock = this.getDock();
-    return Boolean(dock.top || dock.bottom);
+    return Boolean(dock.top || dock.bottom || dock.shoes || dock.accessories);
   },
 
   // Chuẩn bị payload cho phòng thử đồ 3D và lưu vào sessionStorage
@@ -123,6 +133,32 @@ export const outfitDockStorage = {
       choicesCount += 1;
     }
 
+    if (dock.shoes) {
+      const p = dock.shoes.product;
+      choices.shoes = {
+        key: crypto.randomUUID(),
+        product: p,
+        files: {},
+        type: 'auto',
+        length: 30,
+        size: dock.shoes.size,
+      };
+      choicesCount += 1;
+    }
+
+    if (dock.accessories) {
+      const p = dock.accessories.product;
+      choices.accessories = {
+        key: crypto.randomUUID(),
+        product: p,
+        files: {},
+        type: 'auto',
+        length: 15,
+        size: dock.accessories.size,
+      };
+      choicesCount += 1;
+    }
+
     try {
       window.sessionStorage.setItem(
         OUTFIT_KEY,
@@ -135,7 +171,8 @@ export const outfitDockStorage = {
       );
     } catch {}
 
-    const primaryProduct = dock.top?.product || dock.bottom?.product || null;
+    const primaryProduct =
+      dock.top?.product || dock.bottom?.product || dock.shoes?.product || dock.accessories?.product || null;
     return { primaryProduct, choicesCount };
   },
 

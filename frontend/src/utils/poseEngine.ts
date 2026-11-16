@@ -181,6 +181,7 @@ export class PoseEngine {
   private isDeforming: boolean = false;
   private topLengthDeltaM: number = 0;
   private bottomLengthDeltaM: number = 0;
+  private isShoesEquipped: boolean = false;
 
   // Bản đồ xương Skeletal Rigging
   private mappedBones: Partial<Record<BoneKey, MappedBoneRecord>> = {};
@@ -377,6 +378,67 @@ export class PoseEngine {
         posAttr.needsUpdate = true;
         item.mesh.geometry.computeVertexNormals();
       }
+    }
+
+    if (this.isShoesEquipped) {
+      this.setPantsShoeDraping(true);
+    }
+  }
+
+  /**
+   * Continuous Soft Falloff Deformation Field (Mô phỏng đùn vải mềm mại trên cổ giày)
+   * Khi mang giày sneaker, gấu quần uốn lượn cong tự nhiên theo hàm Cosine S-curve trên mu giày,
+   * loe nhẹ quanh cổ giày, không cắt cụt, không đơ cứng.
+   */
+  public setPantsShoeDraping(enabled: boolean): void {
+    this.isShoesEquipped = enabled;
+    for (const item of this.registeredMeshes) {
+      if (!item.isGarment || !item.isBottom) continue;
+      const geom = item.mesh.geometry;
+      const posAttr = geom.attributes.position;
+      if (!posAttr) continue;
+
+      if (!enabled) {
+        posAttr.array.set(item.origPositions);
+        posAttr.needsUpdate = true;
+        geom.computeVertexNormals();
+        continue;
+      }
+
+      const orig = item.origPositions;
+      const count = posAttr.count;
+      const yMax = 0.14; // Chỉ tác động nhẹ vào phần gấu quần tiếp xúc giày (14cm từ sàn)
+      const yMin = 0.01;
+
+      for (let i = 0; i < count; i++) {
+        const ox = orig[i * 3];
+        const oy = orig[i * 3 + 1];
+        const oz = orig[i * 3 + 2];
+
+        // Giữ nguyên toàn bộ phần thân trên của quần, không làm phồng hay biến dạng ống quần
+        if (oy >= yMax || oy < 0.0) {
+          posAttr.setXYZ(i, ox, oy, oz);
+          continue;
+        }
+
+        // 1. Hệ số suy giảm mượt mà Cosine S-curve
+        const t = (yMax - oy) / (yMax - yMin);
+        const w = 0.5 * (1 - Math.cos(Math.PI * t));
+
+        // 2. Nâng nhẹ gấu quần tiếp xúc mu giày (giữ ống quần suông thẳng tự nhiên, zero phồng)
+        // Mức nâng vừa đủ: 3.2cm ở trước mu giày và 1.0cm ở sau gót, không để lộ da cổ chân
+        const isLeftLeg = ox >= 0;
+        const legCenterZ = 0.035;
+        const forwardFactor = Math.max(0, Math.min(1, (oz - legCenterZ + 0.03) / 0.06));
+        const liftAmount = 0.010 + 0.022 * forwardFactor;
+        const newY = oy + w * liftAmount;
+
+        // Giữ nguyên 100% trục X và Z để ống quần buông thẳng đứng tự nhiên, tuyệt đối không loe phồng
+        posAttr.setXYZ(i, ox, newY, oz);
+      }
+
+      posAttr.needsUpdate = true;
+      geom.computeVertexNormals();
     }
   }
 

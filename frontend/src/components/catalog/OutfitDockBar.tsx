@@ -23,14 +23,16 @@ export const OutfitDockBar: React.FC<OutfitDockBarProps> = ({
 
   const hasTop = Boolean(dock.top);
   const hasBottom = Boolean(dock.bottom);
-  const hasAny = hasTop || hasBottom;
+  const hasShoes = Boolean(dock.shoes);
+  const hasAccessories = Boolean(dock.accessories);
+  const hasAny = hasTop || hasBottom || hasShoes || hasAccessories;
   const isFull = hasTop && hasBottom;
 
   // Nếu khay chưa có món nào thì ẩn hoàn toàn để không che khuất màn hình
   if (!hasAny) return null;
 
   const pairing = isFull ? evaluateStylePairing(dock.top!.product, dock.bottom!.product) : null;
-  const itemCount = (hasTop ? 1 : 0) + (hasBottom ? 1 : 0);
+  const itemCount = (hasTop ? 1 : 0) + (hasBottom ? 1 : 0) + (hasShoes ? 1 : 0) + (hasAccessories ? 1 : 0);
 
   return (
     <aside
@@ -41,37 +43,40 @@ export const OutfitDockBar: React.FC<OutfitDockBarProps> = ({
         left: '50%',
         transform: 'translateX(-50%)',
         zIndex: 90,
-        width: 'auto',
-        maxWidth: '560px',
-        minWidth: '320px',
-        backgroundColor: 'rgba(15, 12, 34, 0.92)',
+        width: 'max-content',
+        maxWidth: 'min(96vw, 920px)',
+        minWidth: '280px',
+        boxSizing: 'border-box',
+        backgroundColor: 'rgba(15, 12, 34, 0.94)',
         backdropFilter: 'blur(20px)',
         WebkitBackdropFilter: 'blur(20px)',
-        border: '1px solid rgba(168, 85, 247, 0.4)',
+        border: '1px solid rgba(168, 85, 247, 0.45)',
         borderRadius: '9999px',
         boxShadow: '0 16px 36px -8px rgba(0, 0, 0, 0.6), 0 0 20px rgba(124, 58, 237, 0.3)',
-        padding: '0.35rem 0.65rem 0.35rem 0.9rem',
+        padding: '0.3rem 0.5rem 0.3rem 0.75rem',
         color: '#ffffff',
         display: 'flex',
         alignItems: 'center',
-        gap: '0.65rem',
+        gap: '0.45rem',
         animation: 'modalSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
       }}
     >
-      {/* 2 Equipment Slots */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+      {/* Equipment Slots */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'nowrap', minWidth: 0 }}>
         {/* Slot Áo */}
         <div
           title={hasTop ? `${dock.top!.product.name} (Size ${dock.top!.size})` : 'Chưa có áo'}
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '0.35rem',
+            gap: '0.3rem',
             backgroundColor: hasTop ? 'rgba(124, 58, 237, 0.2)' : 'rgba(255, 255, 255, 0.06)',
             border: hasTop ? '1.5px solid #8b5cf6' : '1px dashed #64748b',
             borderRadius: '9999px',
-            padding: '0.2rem 0.5rem 0.2rem 0.25rem',
-            maxWidth: '140px',
+            padding: '0.18rem 0.45rem 0.18rem 0.22rem',
+            maxWidth: '115px',
+            minWidth: 0,
+            flexShrink: 1,
           }}
         >
           {hasTop ? (
@@ -80,8 +85,8 @@ export const OutfitDockBar: React.FC<OutfitDockBarProps> = ({
                 src={dock.top!.product.imageUrl}
                 alt=""
                 style={{
-                  width: '28px',
-                  height: '28px',
+                  width: '26px',
+                  height: '26px',
                   objectFit: 'contain',
                   borderRadius: '50%',
                   backgroundColor: '#ffffff',
@@ -90,12 +95,13 @@ export const OutfitDockBar: React.FC<OutfitDockBarProps> = ({
               />
               <span
                 style={{
-                  fontSize: '0.72rem',
+                  fontSize: '0.7rem',
                   fontWeight: 700,
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                   color: '#f8fafc',
+                  maxWidth: '65px',
                 }}
               >
                 {dock.top!.product.name}
@@ -109,16 +115,17 @@ export const OutfitDockBar: React.FC<OutfitDockBarProps> = ({
                   border: 'none',
                   color: '#94a3b8',
                   cursor: 'pointer',
-                  fontSize: '0.75rem',
+                  fontSize: '0.72rem',
                   padding: 0,
                   lineHeight: 1,
+                  flexShrink: 0,
                 }}
               >
                 ✕
               </button>
             </>
           ) : (
-            <span style={{ fontSize: '0.7rem', color: '#94a3b8', padding: '0 0.3rem' }}>
+            <span style={{ fontSize: '0.7rem', color: '#94a3b8', padding: '0 0.3rem', whiteSpace: 'nowrap' }}>
               👕 +Áo
             </span>
           )}
@@ -131,19 +138,20 @@ export const OutfitDockBar: React.FC<OutfitDockBarProps> = ({
             style={{
               background: 'linear-gradient(135deg, #7c3aed 0%, #db2777 100%)',
               color: '#ffffff',
-              fontSize: '0.65rem',
+              fontSize: '0.62rem',
               fontWeight: 800,
-              padding: '0.2rem 0.45rem',
+              padding: '0.18rem 0.38rem',
               borderRadius: '9999px',
               boxShadow: '0 2px 6px rgba(124, 58, 237, 0.4)',
               whiteSpace: 'nowrap',
               animation: 'aiGlowPulse 2.8s infinite ease-in-out',
+              flexShrink: 0,
             }}
           >
             <span>✨ {pairing.score}%</span>
           </div>
         ) : (
-          <span style={{ color: '#64748b', fontSize: '0.75rem' }}>+</span>
+          <span style={{ color: '#64748b', fontSize: '0.7rem', flexShrink: 0 }}>+</span>
         )}
 
         {/* Slot Quần */}
@@ -152,12 +160,14 @@ export const OutfitDockBar: React.FC<OutfitDockBarProps> = ({
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '0.35rem',
+            gap: '0.3rem',
             backgroundColor: hasBottom ? 'rgba(124, 58, 237, 0.2)' : 'rgba(255, 255, 255, 0.06)',
             border: hasBottom ? '1.5px solid #8b5cf6' : '1px dashed #64748b',
             borderRadius: '9999px',
-            padding: '0.2rem 0.5rem 0.2rem 0.25rem',
-            maxWidth: '140px',
+            padding: '0.18rem 0.45rem 0.18rem 0.22rem',
+            maxWidth: '115px',
+            minWidth: 0,
+            flexShrink: 1,
           }}
         >
           {hasBottom ? (
@@ -166,8 +176,8 @@ export const OutfitDockBar: React.FC<OutfitDockBarProps> = ({
                 src={dock.bottom!.product.imageUrl}
                 alt=""
                 style={{
-                  width: '28px',
-                  height: '28px',
+                  width: '26px',
+                  height: '26px',
                   objectFit: 'contain',
                   borderRadius: '50%',
                   backgroundColor: '#ffffff',
@@ -176,12 +186,13 @@ export const OutfitDockBar: React.FC<OutfitDockBarProps> = ({
               />
               <span
                 style={{
-                  fontSize: '0.72rem',
+                  fontSize: '0.7rem',
                   fontWeight: 700,
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                   color: '#f8fafc',
+                  maxWidth: '65px',
                 }}
               >
                 {dock.bottom!.product.name}
@@ -195,20 +206,151 @@ export const OutfitDockBar: React.FC<OutfitDockBarProps> = ({
                   border: 'none',
                   color: '#94a3b8',
                   cursor: 'pointer',
-                  fontSize: '0.75rem',
+                  fontSize: '0.72rem',
                   padding: 0,
                   lineHeight: 1,
+                  flexShrink: 0,
                 }}
               >
                 ✕
               </button>
             </>
           ) : (
-            <span style={{ fontSize: '0.7rem', color: '#94a3b8', padding: '0 0.3rem' }}>
+            <span style={{ fontSize: '0.7rem', color: '#94a3b8', padding: '0 0.3rem', whiteSpace: 'nowrap' }}>
               👖 +Quần
             </span>
           )}
         </div>
+
+        {/* Slot Giày (Chỉ hiển thị khi đã chọn giày vào khay) */}
+        {hasShoes && (
+          <>
+            <span style={{ color: '#64748b', fontSize: '0.7rem', flexShrink: 0 }}>+</span>
+            <div
+              title={`${dock.shoes!.product.name} (Size ${dock.shoes!.size})`}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+                backgroundColor: 'rgba(6, 182, 212, 0.2)',
+                border: '1.5px solid #06b6d4',
+                borderRadius: '9999px',
+                padding: '0.18rem 0.45rem 0.18rem 0.22rem',
+                maxWidth: '115px',
+                minWidth: 0,
+                flexShrink: 1,
+              }}
+            >
+              <img
+                src={dock.shoes!.product.imageUrl}
+                alt=""
+                style={{
+                  width: '26px',
+                  height: '26px',
+                  objectFit: 'contain',
+                  borderRadius: '50%',
+                  backgroundColor: '#ffffff',
+                  flexShrink: 0,
+                }}
+              />
+              <span
+                style={{
+                  fontSize: '0.7rem',
+                  fontWeight: 700,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  color: '#f8fafc',
+                  maxWidth: '65px',
+                }}
+              >
+                {dock.shoes!.product.name}
+              </span>
+              <button
+                type="button"
+                onClick={() => outfitDockStorage.removeItem('shoes')}
+                title="Bỏ giày"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#94a3b8',
+                  cursor: 'pointer',
+                  fontSize: '0.72rem',
+                  padding: 0,
+                  lineHeight: 1,
+                  flexShrink: 0,
+                }}
+              >
+                ✕
+              </button>
+            </div>
+          </>
+        )}
+
+        {/* Slot Phụ kiện (Kính / Mũ - Hiển thị khi đã chọn vào khay) */}
+        {hasAccessories && (
+          <>
+            <span style={{ color: '#64748b', fontSize: '0.7rem', flexShrink: 0 }}>+</span>
+            <div
+              title={`${dock.accessories!.product.name} (Size ${dock.accessories!.size})`}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+                backgroundColor: 'rgba(236, 72, 153, 0.2)',
+                border: '1.5px solid #ec4899',
+                borderRadius: '9999px',
+                padding: '0.18rem 0.45rem 0.18rem 0.22rem',
+                maxWidth: '115px',
+                minWidth: 0,
+                flexShrink: 1,
+              }}
+            >
+              <img
+                src={dock.accessories!.product.imageUrl}
+                alt=""
+                style={{
+                  width: '26px',
+                  height: '26px',
+                  objectFit: 'contain',
+                  borderRadius: '50%',
+                  backgroundColor: '#ffffff',
+                  flexShrink: 0,
+                }}
+              />
+              <span
+                style={{
+                  fontSize: '0.7rem',
+                  fontWeight: 700,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  color: '#f8fafc',
+                  maxWidth: '65px',
+                }}
+              >
+                {dock.accessories!.product.name}
+              </span>
+              <button
+                type="button"
+                onClick={() => outfitDockStorage.removeItem('accessories')}
+                title="Bỏ phụ kiện"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#94a3b8',
+                  cursor: 'pointer',
+                  fontSize: '0.72rem',
+                  padding: 0,
+                  lineHeight: 1,
+                  flexShrink: 0,
+                }}
+              >
+                ✕
+              </button>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Main Action Button */}
@@ -220,15 +362,16 @@ export const OutfitDockBar: React.FC<OutfitDockBarProps> = ({
           color: '#ffffff',
           border: 'none',
           borderRadius: '9999px',
-          padding: '0.45rem 0.95rem',
-          fontSize: '0.78rem',
+          padding: '0.42rem 0.85rem',
+          fontSize: '0.76rem',
           fontWeight: 800,
           cursor: 'pointer',
           display: 'flex',
           alignItems: 'center',
-          gap: '0.35rem',
+          gap: '0.3rem',
           boxShadow: '0 3px 10px rgba(124, 58, 237, 0.45)',
           whiteSpace: 'nowrap',
+          flexShrink: 0,
         }}
       >
         <span>✨ THỬ 3D ({itemCount})</span>

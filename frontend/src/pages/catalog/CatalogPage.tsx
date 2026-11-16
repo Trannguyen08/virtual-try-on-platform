@@ -3,7 +3,7 @@ import { Product } from '../../data/mockProducts';
 import { useGarmentProducts } from '../../hooks/useGarmentProducts';
 import { evaluateStylePairing, StylePairingResult } from '../../utils/stylePairing';
 import { favoriteStorage } from '../../services/favoriteStorage';
-import { DockState, outfitDockStorage } from '../../services/outfitDockStorage';
+import { DockState, outfitDockStorage, dockSlotOf } from '../../services/outfitDockStorage';
 import { OutfitDockBar } from '../../components/catalog/OutfitDockBar';
 import { OutfitConfirmationModal } from '../../components/catalog/OutfitConfirmationModal';
 import { VirtualShowroomRail } from '../../components/catalog/VirtualShowroomRail';
@@ -133,14 +133,17 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
 
   // Bấm chọn đưa sản phẩm vào Khay trang bị (Dock)
   const handleToggleDockItem = (product: Product) => {
-    const isTop = product.category !== 'pants';
-    const currentSlotItem = isTop ? dock.top : dock.bottom;
+    const slot = dockSlotOf(product);
+    const currentSlotItem = dock[slot];
 
     if (currentSlotItem?.product.id === product.id) {
-      outfitDockStorage.removeItem(isTop ? 'top' : 'bottom');
+      outfitDockStorage.removeItem(slot);
       // Nếu gỡ chính món đang làm anchorProduct:
       if (anchorProduct?.id === product.id) {
-        const remainingItem = isTop ? dock.bottom?.product : dock.top?.product;
+        const remainingItem =
+          (slot === 'top' ? dock.bottom?.product : dock.top?.product) ||
+          dock.shoes?.product ||
+          dock.accessories?.product;
         triggerAiPairingWithAnalysis(remainingItem || null);
       }
     } else {
@@ -740,11 +743,16 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
               products={showroomProducts}
               anchorProduct={anchorProduct}
               enableAiPairing={enableAiPairing}
-              hasDockItems={!!(dock.top || dock.bottom)}
+              hasDockItems={!!(dock.top || dock.bottom || dock.shoes || dock.accessories)}
               onSelectProductForTryOn={onSelectProductForTryOn}
               onViewProductDetail={onViewProductDetail}
               onToggleDockItem={handleToggleDockItem}
-              isInDock={(p) => dock.top?.product.id === p.id || dock.bottom?.product.id === p.id}
+              isInDock={(p) =>
+                dock.top?.product.id === p.id ||
+                dock.bottom?.product.id === p.id ||
+                dock.shoes?.product.id === p.id ||
+                dock.accessories?.product.id === p.id
+              }
               isFavorite={(id) => favorites.includes(id)}
               onToggleFavorite={(id) => favoriteStorage.toggleFavorite(id)}
               onSetAnchorProduct={(p) => {
@@ -803,7 +811,11 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
             >
               {filteredProducts.map(({ product, pairing, isAnchor }) => {
                 const isFav = favorites.includes(product.id);
-                const isInDock = dock.top?.product.id === product.id || dock.bottom?.product.id === product.id;
+                const isInDock =
+                  dock.top?.product.id === product.id ||
+                  dock.bottom?.product.id === product.id ||
+                  dock.shoes?.product.id === product.id ||
+                  dock.accessories?.product.id === product.id;
                 const isBottom = product.category === 'pants';
                 const hasAnchorTop = anchorProduct && anchorProduct.category !== 'pants';
 

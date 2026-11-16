@@ -858,9 +858,7 @@
   border-color: #00f0ff !important;
   color: #00f0ff !important;
 
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.7), 0 0 22px rgba(0, 240, 255, 0.45); }
-}
-
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.7), 0 0 22px rgba(0, 240, 255, 0.45);
 }
 
 .vfit-panel-toggle-btn {
@@ -3293,4 +3291,26 @@
     opacity: 0.75;
     transform: scale(0.96);
   }
+}
+
+.vfit-hud-vert-nav {
+  display: inline-flex;
+  gap: 2px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(0, 240, 255, 0.2);
+  border-radius: 9999px;
+  padding: 1px 3px;
+  margin: 0 3px;
+}
+
+.vfit-hud-vert-nav button {
+  padding: 4px 8px !important;
+  font-size: 0.70rem !important;
+}
+
+.vfit-btn-remove-all-topbar:hover {
+  background: rgba(239, 68, 68, 0.3) !important;
+  border-color: #ef4444 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.4) !important;
 }

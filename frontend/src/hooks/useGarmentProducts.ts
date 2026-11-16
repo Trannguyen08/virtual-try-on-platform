@@ -6,7 +6,59 @@ import { customGarmentStorage } from '../services/customGarmentStorage';
 
 const labels: Record<Product['category'], string> = {
   t_shirt: 'Áo thun', shirt: 'Áo sơ mi', dress: 'Váy đầm', jacket: 'Áo khoác', pants: 'Quần',
+  shoes: 'Giày dép 3D', accessories: 'Phụ kiện 3D',
 };
+
+export const BUILTIN_ACCESSORIES: Product[] = [
+  {
+    id: 'acc-cyber-sneaker',
+    name: 'Giày Sneaker Cyber Pulse Low-top',
+    brand: 'Neo-Fit Kicks',
+    category: 'shoes',
+    accessoryType: 'shoes',
+    categoryLabel: 'Giày dép 3D',
+    tagline: 'Chunky Sneaker thể thao • Đế đệm khí êm ái',
+    price: 890000,
+    material: 'Da nhân tạo & Cao su lưu hóa',
+    imageUrl: '/images/acc-cyber-sneaker.svg',
+    gender: 'unisex',
+    sizes: ['39', '40', '41', '42'],
+    colors: [{ name: 'Trắng Cyan', hex: '#00f0ff' }, { name: 'Đen Stealth', hex: '#111827' }],
+    isNew: true,
+  },
+  {
+    id: 'acc-cyber-glasses',
+    name: 'Kính Mát Phi Công Cyber Aviator',
+    brand: 'Neo-Fit Optics',
+    category: 'accessories',
+    accessoryType: 'glasses',
+    categoryLabel: 'Phụ kiện kính mắt 3D',
+    tagline: 'Gọng titan siêu nhẹ • Tròng phân cực chống UV',
+    price: 450000,
+    material: 'Hợp kim Titan & Tròng Polycarbonate',
+    imageUrl: '/images/acc-cyber-glasses.svg',
+    gender: 'unisex',
+    sizes: ['Tiêu chuẩn'],
+    colors: [{ name: 'Tròng Xanh Cyan', hex: '#00f0ff' }, { name: 'Tròng Đen Khói', hex: '#1e293b' }],
+    isNew: true,
+  },
+  {
+    id: 'acc-street-cap',
+    name: 'Mũ Lưỡi Trai Classic Streetwear Cap',
+    brand: 'Neo-Fit Headwear',
+    category: 'accessories',
+    accessoryType: 'hat',
+    categoryLabel: 'Mũ nón 3D',
+    tagline: 'Form cứng cáp • Vải kaki cotton cao cấp',
+    price: 250000,
+    material: '100% Kaki Cotton',
+    imageUrl: '/images/acc-street-cap.svg',
+    gender: 'unisex',
+    sizes: ['Freesize'],
+    colors: [{ name: 'Đen Slate', hex: '#1e293b' }, { name: 'Trắng Basic', hex: '#ffffff' }],
+    isNew: true,
+  },
+];
 
 export function useGarmentProducts() {
   const [baseProducts, setBaseProducts] = useState<Product[]>([]);
@@ -95,7 +147,7 @@ export function useGarmentProducts() {
 
   // Gộp trang phục tự tạo từ ảnh 2D lên đầu danh sách để người dùng thấy ngay trong tủ đồ
   const products = useMemo(() => {
-    return [...customGarments, ...baseProducts];
+    return [...customGarments, ...baseProducts, ...BUILTIN_ACCESSORIES];
   }, [customGarments, baseProducts]);
 
   return { products, refitStatus, catalogLoaded };

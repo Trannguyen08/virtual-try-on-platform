@@ -30,10 +30,23 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const [inDock, setInDock] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string>('');
 
+  const getSlotDetails = (p: Product) => {
+    if (p.category === 'shoes' || p.accessoryType === 'shoes') return { name: 'Giày', icon: '👟' };
+    if (p.category === 'accessories' || p.accessoryType) return { name: 'Phụ kiện', icon: '🕶️' };
+    if (p.category === 'pants') return { name: 'Quần', icon: '👖' };
+    if (p.category === 'dress') return { name: 'Váy', icon: '👗' };
+    return { name: 'Áo', icon: '👕' };
+  };
+
   useEffect(() => {
     const checkDock = () => {
       const dock = outfitDockStorage.getDock();
-      setInDock(dock.top?.product.id === product.id || dock.bottom?.product.id === product.id);
+      setInDock(
+        dock.top?.product.id === product.id ||
+        dock.bottom?.product.id === product.id ||
+        dock.shoes?.product.id === product.id ||
+        dock.accessories?.product.id === product.id
+      );
     };
     checkDock();
     const unsubDock = outfitDockStorage.subscribe(checkDock);
@@ -64,7 +77,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       outfitDockStorage.setItem(product, selectedSize);
     }
     setInDock(true);
-    showToast(`✓ Đã đưa vào khay thử (${product.category === 'pants' ? 'Slot Quần' : 'Slot Áo'})`);
+    const details = getSlotDetails(product);
+    showToast(`✓ Đã đưa vào khay thử (${details.icon} Slot ${details.name})`);
   };
 
   const handleSetPairing = () => {
@@ -76,7 +90,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     onClose();
   };
 
-  const slotName = product.category === 'pants' ? 'Quần' : product.category === 'dress' ? 'Váy' : 'Áo';
+  const slotName = getSlotDetails(product).name;
 
   // Common Action Buttons Toolbar component
   const renderActionButtons = () => (

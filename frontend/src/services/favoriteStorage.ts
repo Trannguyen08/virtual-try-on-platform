@@ -19,7 +19,7 @@ export const favoriteStorage = {
         localStorage.setItem(FAVORITES_KEY, JSON.stringify(DEFAULT_FAVORITES));
         return DEFAULT_FAVORITES;
       }
-      return JSON.parse(data);
+      return JSON.parse(data) as string[];
     } catch {
       return DEFAULT_FAVORITES;
     }

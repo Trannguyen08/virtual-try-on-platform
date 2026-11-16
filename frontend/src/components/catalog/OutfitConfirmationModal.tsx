@@ -8,7 +8,7 @@ interface OutfitConfirmationModalProps {
   dock: DockState;
   onClose: () => void;
   onConfirm: () => void;
-  onRemoveItem: (slot: 'top' | 'bottom') => void;
+  onRemoveItem: (slot: 'top' | 'bottom' | 'shoes' | 'accessories') => void;
 }
 
 export const OutfitConfirmationModal: React.FC<OutfitConfirmationModalProps> = ({
@@ -22,6 +22,8 @@ export const OutfitConfirmationModal: React.FC<OutfitConfirmationModalProps> = (
 
   const hasTop = Boolean(dock.top);
   const hasBottom = Boolean(dock.bottom);
+  const hasShoes = Boolean(dock.shoes);
+  const hasAccessories = Boolean(dock.accessories);
   const isFullOutfit = hasTop && hasBottom;
 
   const pairing = isFullOutfit
@@ -46,7 +48,8 @@ export const OutfitConfirmationModal: React.FC<OutfitConfirmationModalProps> = (
       <div
         style={{
           width: '100%',
-          maxWidth: '540px',
+          maxWidth: 'min(94vw, 680px)',
+          boxSizing: 'border-box',
           backgroundColor: '#ffffff',
           borderRadius: '24px',
           overflow: 'hidden',
@@ -124,6 +127,8 @@ export const OutfitConfirmationModal: React.FC<OutfitConfirmationModalProps> = (
                 flexDirection: 'column',
                 gap: '0.5rem',
                 position: 'relative',
+                minWidth: 0,
+                boxSizing: 'border-box',
               }}
             >
               <span
@@ -204,6 +209,8 @@ export const OutfitConfirmationModal: React.FC<OutfitConfirmationModalProps> = (
                 flexDirection: 'column',
                 gap: '0.5rem',
                 position: 'relative',
+                minWidth: 0,
+                boxSizing: 'border-box',
               }}
             >
               <span
@@ -272,6 +279,158 @@ export const OutfitConfirmationModal: React.FC<OutfitConfirmationModalProps> = (
                 </div>
               )}
             </div>
+
+            {/* Slot Giày */}
+            {hasShoes && (
+              <div
+                style={{
+                  border: '2px solid #06b6d4',
+                  borderRadius: '16px',
+                  padding: '0.85rem',
+                  backgroundColor: '#ecfeff',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.5rem',
+                  position: 'relative',
+                  minWidth: 0,
+                  boxSizing: 'border-box',
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: '0.7rem',
+                    fontWeight: 800,
+                    textTransform: 'uppercase',
+                    color: '#0891b2',
+                  }}
+                >
+                  👟 Giày Dép 3D
+                </span>
+                <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center' }}>
+                  <img
+                    src={dock.shoes!.product.imageUrl}
+                    alt=""
+                    style={{
+                      width: '52px',
+                      height: '52px',
+                      objectFit: 'contain',
+                      borderRadius: '10px',
+                      backgroundColor: '#ffffff',
+                      border: '1px solid #cffafe',
+                    }}
+                  />
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <strong
+                      style={{
+                        fontSize: '0.82rem',
+                        display: 'block',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        color: '#1e293b',
+                      }}
+                    >
+                      {dock.shoes!.product.name}
+                    </strong>
+                    <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                      Size: <strong style={{ color: '#0891b2' }}>{dock.shoes!.size}</strong>
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onRemoveItem('shoes')}
+                  style={{
+                    alignSelf: 'flex-start',
+                    background: 'none',
+                    border: 'none',
+                    color: '#ef4444',
+                    fontSize: '0.72rem',
+                    fontWeight: 650,
+                    cursor: 'pointer',
+                    padding: 0,
+                  }}
+                >
+                  Bỏ món này
+                </button>
+              </div>
+            )}
+
+            {/* Slot Phụ kiện */}
+            {hasAccessories && (
+              <div
+                style={{
+                  border: '2px solid #ec4899',
+                  borderRadius: '16px',
+                  padding: '0.85rem',
+                  backgroundColor: '#fdf2f8',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.5rem',
+                  position: 'relative',
+                  minWidth: 0,
+                  boxSizing: 'border-box',
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: '0.7rem',
+                    fontWeight: 800,
+                    textTransform: 'uppercase',
+                    color: '#db2777',
+                  }}
+                >
+                  🕶️ Phụ Kiện 3D
+                </span>
+                <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center' }}>
+                  <img
+                    src={dock.accessories!.product.imageUrl}
+                    alt=""
+                    style={{
+                      width: '52px',
+                      height: '52px',
+                      objectFit: 'contain',
+                      borderRadius: '10px',
+                      backgroundColor: '#ffffff',
+                      border: '1px solid #fce7f3',
+                    }}
+                  />
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <strong
+                      style={{
+                        fontSize: '0.82rem',
+                        display: 'block',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        color: '#1e293b',
+                      }}
+                    >
+                      {dock.accessories!.product.name}
+                    </strong>
+                    <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                      Size: <strong style={{ color: '#db2777' }}>{dock.accessories!.size}</strong>
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onRemoveItem('accessories')}
+                  style={{
+                    alignSelf: 'flex-start',
+                    background: 'none',
+                    border: 'none',
+                    color: '#ef4444',
+                    fontSize: '0.72rem',
+                    fontWeight: 650,
+                    cursor: 'pointer',
+                    padding: 0,
+                  }}
+                >
+                  Bỏ món này
+                </button>
+              </div>
+            )}
           </div>
 
           {/* AI Style Pairing Analysis (nếu chọn cả bộ) */}

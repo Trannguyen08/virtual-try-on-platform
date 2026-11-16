@@ -45,6 +45,7 @@ yarn-error.log*
 *.swo
 
 # Large Data & Output Folders (KHONG commit)
+data/temp/
 data/external/
 data/raw/
 data/synthetic/

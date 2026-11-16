@@ -2,7 +2,8 @@ export interface Product {
   id: string;
   name: string;
   brand?: string;
-  category: 't_shirt' | 'shirt' | 'dress' | 'jacket' | 'pants';
+  category: 't_shirt' | 'shirt' | 'dress' | 'jacket' | 'pants' | 'shoes' | 'accessories';
+  accessoryType?: 'shoes' | 'glasses' | 'hat' | 'watch';
   categoryLabel: string;
   tagline: string;
   price: number;
