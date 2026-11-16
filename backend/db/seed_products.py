@@ -473,13 +473,123 @@ SEED_PRODUCTS_CATALOG: List[Dict[str, Any]] = [
         "fitting_mode": "body_refit",
         "description": "Quần cargo túi hộp phong cách đường phố bụi bặm, hỗ trợ wrap 3D theo dáng người.",
     },
+
+    # 6. BỘ SƯU TẬP MỚI: ÁO SƠ MI OVERSIZED, HOODIE STREETWEAR, QUẦN SHORTS & VÁY ĐẦM
+    {
+        "id": "uniqlo-oversized-oxford-shirt",
+        "name": "Áo Sơ Mi Oxford Dáng Rộng Công Sở (Oversized)",
+        "brand": "UNIQLO",
+        "category": "shirt",
+        "gender": "unisex",
+        "price": 689000,
+        "original_price": 799000,
+        "material": "100% Cotton Oxford dệt thoi cao cấp",
+        "stretch_factor": 1.0,
+        "size_chart": {
+            "S": {"bust": 100.0, "waist": 96.0, "shoulder": 44.5, "length": 73.0},
+            "M": {"bust": 106.0, "waist": 102.0, "shoulder": 46.0, "length": 75.0},
+            "L": {"bust": 112.0, "waist": 108.0, "shoulder": 47.5, "length": 77.0},
+            "XL": {"bust": 120.0, "waist": 116.0, "shoulder": 49.5, "length": 79.0},
+        },
+        "available_sizes": ["S", "M", "L", "XL"],
+        "colors": [
+            {"name": "Trắng Tinh Khiết", "hex": "#ffffff"},
+            {"name": "Xanh Pastel Nhẹ", "hex": "#a4c2f4"},
+            {"name": "Kẻ Sọc Xanh Trắng", "hex": "#7ba4d9"},
+        ],
+        "image_url": "/images/makehuman/namuhekam_male_polo_shirt.png",
+        "asset_3d_id": "namuhekam_male_polo_shirt",
+        "fitting_mode": "body_refit",
+        "description": "Áo sơ mi Oxford phom rộng phóng khoáng, dệt thoi cao cấp đứng phom, chuẩn phong cách Smart Casual văn phòng hiện đại.",
+    },
+    {
+        "id": "coolmate-streetwear-fleece-hoodie",
+        "name": "Áo Hoodie Streetwear Có Mũ Nỉ Bông Dày Dặn",
+        "brand": "Coolmate",
+        "category": "jacket",
+        "gender": "unisex",
+        "price": 499000,
+        "original_price": 599000,
+        "material": "85% Cotton, 15% Polyester (Nỉ bông 380gsm giữ ấm)",
+        "stretch_factor": 1.12,
+        "size_chart": {
+            "S": {"bust": 110.0, "waist": 104.0, "shoulder": 50.0, "length": 68.0},
+            "M": {"bust": 116.0, "waist": 110.0, "shoulder": 52.0, "length": 70.0},
+            "L": {"bust": 122.0, "waist": 116.0, "shoulder": 54.0, "length": 72.0},
+            "XL": {"bust": 130.0, "waist": 124.0, "shoulder": 56.5, "length": 75.0},
+        },
+        "available_sizes": ["S", "M", "L", "XL"],
+        "colors": [
+            {"name": "Đen Titan", "hex": "#111827"},
+            {"name": "Xám Tiêu", "hex": "#6b7280"},
+            {"name": "Xanh Rêu Đậm", "hex": "#2e4a3d"},
+        ],
+        "image_url": "/images/makehuman/ladieshoodiedown1.png",
+        "asset_3d_id": "ladieshoodiedown1",
+        "fitting_mode": "body_refit",
+        "description": "Áo hoodie nỉ bông 380gsm dày dặn, có mũ trùm 2 lớp chống gió, túi kangaroo tiện dụng chuẩn streetwear.",
+    },
+    {
+        "id": "coolmate-active-pro-shorts",
+        "name": "Quần Shorts Thể Thao Nam Nữ Active Pro Co Giãn",
+        "brand": "Coolmate",
+        "category": "pants",
+        "gender": "unisex",
+        "price": 199000,
+        "original_price": 269000,
+        "material": "90% Polyester, 10% Spandex (Vải dệt thể thao Quick-Dry)",
+        "stretch_factor": 1.25,
+        "size_chart": {
+            "S": {"waist": 72.0, "hip": 94.0, "inseam": 18.0, "length": 43.0},
+            "M": {"waist": 78.0, "hip": 100.0, "inseam": 19.0, "length": 45.0},
+            "L": {"waist": 84.0, "hip": 106.0, "inseam": 20.0, "length": 47.0},
+            "XL": {"waist": 90.0, "hip": 112.0, "inseam": 21.0, "length": 49.0},
+        },
+        "available_sizes": ["S", "M", "L", "XL"],
+        "colors": [
+            {"name": "Đen Phantom", "hex": "#0f172a"},
+            {"name": "Xanh Navy Thể Thao", "hex": "#1e3a8a"},
+            {"name": "Xám Khói", "hex": "#475569"},
+        ],
+        "image_url": "/images/makehuman/cortu_jeans_shorts.png",
+        "asset_3d_id": "cortu_jeans_shorts",
+        "fitting_mode": "body_refit",
+        "description": "Quần short thể thao Quick-Dry thoáng khí, cạp thun co giãn kết hợp dây rút tiện lợi cho chạy bộ và tập gym.",
+    },
+    {
+        "id": "zara-floral-summer-dress",
+        "name": "Váy Đầm Nữ Chữ A Mùa Hè Dáng Xòe A-Line",
+        "brand": "Zara",
+        "category": "dress",
+        "gender": "womenswear",
+        "price": 1290000,
+        "original_price": 1490000,
+        "material": "Lụa Chiffon tơ nhân tạo mềm rủ cao cấp",
+        "stretch_factor": 1.05,
+        "size_chart": {
+            "S": {"bust": 82.0, "waist": 64.0, "hip": 90.0, "length": 92.0},
+            "M": {"bust": 88.0, "waist": 70.0, "hip": 96.0, "length": 94.0},
+            "L": {"bust": 94.0, "waist": 76.0, "hip": 102.0, "length": 96.0},
+            "XL": {"bust": 100.0, "waist": 82.0, "hip": 108.0, "length": 98.0},
+        },
+        "available_sizes": ["S", "M", "L", "XL"],
+        "colors": [
+            {"name": "Họa Tiết Hoa Nhí Nền Trắng", "hex": "#fef08a"},
+            {"name": "Đen Huyền Bí", "hex": "#18181b"},
+        ],
+        "image_url": "/images/makehuman/toigo_bodice-style_top.png",
+        "asset_3d_id": "toigo_bodice-style_top",
+        "fitting_mode": "body_refit",
+        "description": "Váy đầm chữ A tôn dáng với chiết eo thanh lịch, chất liệu lụa Chiffon mềm rủ bay bổng cho mùa hè rực rỡ.",
+    },
 ]
 
 
 
-def seed_products(session: Session) -> int:
+def seed_products(session: Session) -> Dict[str, int]:
     """Nạp dữ liệu sản phẩm chuẩn hóa vào PostgreSQL."""
     inserted_count = 0
+    updated_count = 0
     for p in SEED_PRODUCTS_CATALOG:
         existing = session.query(ProductRecord).filter_by(id=p["id"]).first()
         if existing:
@@ -500,6 +610,7 @@ def seed_products(session: Session) -> int:
             existing.fitting_mode = p.get("fitting_mode", "body_refit")
             existing.description = p.get("description")
             existing.is_active = True
+            updated_count += 1
         else:
             record = ProductRecord(
                 id=p["id"],
@@ -524,7 +635,7 @@ def seed_products(session: Session) -> int:
             inserted_count += 1
 
     session.commit()
-    return inserted_count
+    return {"inserted": inserted_count, "updated": updated_count, "total": len(SEED_PRODUCTS_CATALOG)}
 
 
 if __name__ == "__main__":
@@ -535,6 +646,9 @@ if __name__ == "__main__":
     engine = make_engine(settings.database_url)
     SessionFactory = make_session_factory(engine)
     with SessionFactory() as db_session:
-        updated = seed_products(db_session)
-        print(f"Đã cập nhật/nạp thành công {updated} sản phẩm vào PostgreSQL.")
+        stats = seed_products(db_session)
+        print(
+            f"Đã đồng bộ thành công {stats['total']} sản phẩm vào PostgreSQL "
+            f"(Thêm mới: {stats['inserted']}, Cập nhật: {stats['updated']})."
+        )
 

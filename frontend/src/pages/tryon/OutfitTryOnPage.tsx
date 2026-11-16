@@ -805,55 +805,78 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
         yRatio: 0.52, rx: 0.175, rz: 0.135,
       });
 
-      const inseamGarment = bottomChart.inseam ?? bottomChart.inseam_cm ?? 78;
-      const baseInseamEase = Math.round((inseamGarment - m.inseam_cm) * 10) / 10;
+      const isShorts = Boolean(
+        bottomChoice.product?.id?.toLowerCase().includes('short') ||
+        bottomChoice.product?.name?.toLowerCase().includes('short') ||
+        (bottomChart.length ?? 100) < 65
+      );
+
+      const inseamGarment = bottomChart.inseam ?? bottomChart.inseam_cm ?? (isShorts ? 19 : 78);
+      const targetInseam = isShorts ? 19.0 : m.inseam_cm;
+      const baseInseamEase = Math.round((inseamGarment - targetInseam) * 10) / 10;
       const inseamEase = Math.round((baseInseamEase + shift.bottom.inseamEaseDelta) * 10) / 10;
       const inseamStatus: 'tight' | 'good' | 'loose' =
-        inseamEase < -3 ? 'tight' : inseamEase > 6 ? 'loose' : 'good';
+        isShorts
+          ? (inseamEase < -2 ? 'tight' : inseamEase > 3 ? 'loose' : 'good')
+          : (inseamEase < -3 ? 'tight' : inseamEase > 6 ? 'loose' : 'good');
       const inseamLabel =
-        activePose === 'sit' && inseamStatus === 'tight'
-          ? `🚨 Kích đũng khi ngồi (${inseamEase} cm) • Rất căng tức đáy`
-          : activePose === 'walk' && inseamStatus === 'tight'
-          ? `Giằng đũng khi bước (${inseamEase} cm)`
-          : inseamStatus === 'tight'
-          ? `Ngắn đũng (${inseamEase} cm)`
-          : inseamStatus === 'loose'
-          ? `Thụng đũng (+${inseamEase} cm)`
-          : `Chuẩn đũng (+${inseamEase} cm)`;
+        isShorts
+          ? (inseamStatus === 'tight' ? `Ống short ngắn đùi (${inseamEase} cm)` : inseamStatus === 'loose' ? `Ống short chạm gối (+${inseamEase} cm)` : `Độ dài ống vừa đùi (+${inseamEase} cm)`)
+          : (activePose === 'sit' && inseamStatus === 'tight'
+            ? `🚨 Kích đũng khi ngồi (${inseamEase} cm) • Rất căng tức đáy`
+            : activePose === 'walk' && inseamStatus === 'tight'
+            ? `Giằng đũng khi bước (${inseamEase} cm)`
+            : inseamStatus === 'tight'
+            ? `Ngắn đũng (${inseamEase} cm)`
+            : inseamStatus === 'loose'
+            ? `Thụng đũng (+${inseamEase} cm)`
+            : `Chuẩn đũng (+${inseamEase} cm)`);
 
       zones.push({
-        id: 'bottom_inseam', name: 'Đũng quần', bodyCm: m.inseam_cm, garmentCm: inseamGarment,
+        id: 'bottom_inseam', name: isShorts ? 'Độ dài ống đùi' : 'Đũng quần', bodyCm: targetInseam, garmentCm: inseamGarment,
         easeCm: inseamEase, status: inseamStatus, statusLabel: inseamLabel,
-        recommendation: inseamStatus === 'tight'
-          ? (activePose === 'sit'
-              ? 'Đáy quần bị kéo căng quá mức khi ngồi gập người. Nên chọn quần đũng hạ sâu hơn hoặc tăng size.'
-              : 'Đũng quần bị căng giằng khi sải bước chân.')
-          : undefined,
-        yRatio: 0.44, rx: 0.125, rz: 0.115,
+        recommendation: isShorts
+          ? undefined
+          : (inseamStatus === 'tight'
+              ? (activePose === 'sit'
+                  ? 'Đáy quần bị kéo căng quá mức khi ngồi gập người. Nên chọn quần đũng hạ sâu hơn hoặc tăng size.'
+                  : 'Đũng quần bị căng giằng khi sải bước chân.')
+              : undefined),
+        yRatio: isShorts ? 0.42 : 0.44, rx: 0.125, rz: 0.115,
       });
 
-      const lengthGarment = bottomChart.length ?? bottomChart.length_cm ?? 100;
-      const legLengthEst = Math.round(m.inseam_cm + 20);
+      const lengthGarment = bottomChart.length ?? bottomChart.length_cm ?? (isShorts ? 46 : 100);
+      const legLengthEst = isShorts ? Math.round(m.inseam_cm * 0.58) : Math.round(m.inseam_cm + 20);
       const baseLengthEase = Math.round((lengthGarment - legLengthEst) * 10) / 10;
       const lengthEase = Math.round((baseLengthEase + shift.bottom.lengthEaseDelta) * 10) / 10;
       const lengthStatus: 'tight' | 'good' | 'loose' =
-        lengthEase < -4 ? 'tight' : lengthEase > 6 ? 'loose' : 'good';
+        isShorts
+          ? (lengthEase < -3 ? 'tight' : lengthEase > 5 ? 'loose' : 'good')
+          : (lengthEase < -4 ? 'tight' : lengthEase > 6 ? 'loose' : 'good');
       const lengthLabel =
-        activePose === 'sit' && lengthEase < 0
-          ? `Co gấu • Lộ mắt cá chân (${lengthEase} cm)`
-          : lengthStatus === 'tight'
-          ? `Cộc quần (${lengthEase} cm)`
-          : lengthStatus === 'loose'
-          ? `Chùm gót (+${lengthEase} cm)`
-          : `Vừa mắt cá (+${lengthEase} cm)`;
+        isShorts
+          ? (lengthStatus === 'tight'
+              ? `Ngắn trên đùi (${lengthEase} cm)`
+              : lengthStatus === 'loose'
+              ? `Dài ngang gối (+${lengthEase} cm)`
+              : `Vừa ngang đùi (+${lengthEase} cm)`)
+          : (activePose === 'sit' && lengthEase < 0
+              ? `Co gấu • Lộ mắt cá chân (${lengthEase} cm)`
+              : lengthStatus === 'tight'
+              ? `Cộc quần (${lengthEase} cm)`
+              : lengthStatus === 'loose'
+              ? `Chùm gót (+${lengthEase} cm)`
+              : `Vừa mắt cá (+${lengthEase} cm)`);
 
       zones.push({
-        id: 'bottom_length', name: 'Chiều dài quần', bodyCm: legLengthEst, garmentCm: lengthGarment,
+        id: 'bottom_length', name: isShorts ? 'Chiều dài quần short' : 'Chiều dài quần', bodyCm: legLengthEst, garmentCm: lengthGarment,
         easeCm: lengthEase, status: lengthStatus, statusLabel: lengthLabel,
-        recommendation: activePose === 'sit' && lengthEase < 0
-          ? 'Gấu quần bị co rút kéo lên bắp chân khi ngồi, lộ rõ mắt cá chân.'
-          : undefined,
-        yRatio: 0.22, rx: 0.105, rz: 0.105,
+        recommendation: isShorts
+          ? undefined
+          : (activePose === 'sit' && lengthEase < 0
+              ? 'Gấu quần bị co rút kéo lên bắp chân khi ngồi, lộ rõ mắt cá chân.'
+              : undefined),
+        yRatio: isShorts ? 0.38 : 0.22, rx: 0.105, rz: 0.105,
       });
     }
 
@@ -919,36 +942,55 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
           ? `Rộng mông (+${hipEase} cm)`
           : `Vừa mông (+${hipEase} cm)`;
 
-      const inseamGarment = chart.inseam ?? chart.inseam_cm ?? 78;
-      const baseInseamEase = Math.round((inseamGarment - m.inseam_cm) * 10) / 10;
+      const isShorts = Boolean(
+        choice?.product?.id?.toLowerCase().includes('short') ||
+        choice?.product?.name?.toLowerCase().includes('short') ||
+        (chart.length ?? 100) < 65
+      );
+
+      const inseamGarment = chart.inseam ?? chart.inseam_cm ?? (isShorts ? 19 : 78);
+      const targetInseam = isShorts ? 19.0 : m.inseam_cm;
+      const baseInseamEase = Math.round((inseamGarment - targetInseam) * 10) / 10;
       const inseamEase = Math.round((baseInseamEase + shift.bottom.inseamEaseDelta) * 10) / 10;
       const inseamStatus: 'tight' | 'good' | 'loose' =
-        inseamEase < -3 ? 'tight' : inseamEase > 6 ? 'loose' : 'good';
+        isShorts
+          ? (inseamEase < -2 ? 'tight' : inseamEase > 3 ? 'loose' : 'good')
+          : (inseamEase < -3 ? 'tight' : inseamEase > 6 ? 'loose' : 'good');
       const inseamLabel =
-        activePose === 'sit' && inseamStatus === 'tight'
-          ? `🚨 Kích đũng khi ngồi (${inseamEase} cm) • Rất căng tức đáy`
-          : activePose === 'walk' && inseamStatus === 'tight'
-          ? `Giằng đũng khi bước (${inseamEase} cm)`
-          : inseamStatus === 'tight'
-          ? `Ngắn đũng (${inseamEase} cm)`
-          : inseamStatus === 'loose'
-          ? `Thụng đũng (+${inseamEase} cm)`
-          : `Chuẩn đũng (+${inseamEase} cm)`;
+        isShorts
+          ? (inseamStatus === 'tight' ? `Ống short ngắn đùi (${inseamEase} cm)` : inseamStatus === 'loose' ? `Ống short chạm gối (+${inseamEase} cm)` : `Độ dài ống vừa đùi (+${inseamEase} cm)`)
+          : (activePose === 'sit' && inseamStatus === 'tight'
+            ? `🚨 Kích đũng khi ngồi (${inseamEase} cm) • Rất căng tức đáy`
+            : activePose === 'walk' && inseamStatus === 'tight'
+            ? `Giằng đũng khi bước (${inseamEase} cm)`
+            : inseamStatus === 'tight'
+            ? `Ngắn đũng (${inseamEase} cm)`
+            : inseamStatus === 'loose'
+            ? `Thụng đũng (+${inseamEase} cm)`
+            : `Chuẩn đũng (+${inseamEase} cm)`);
 
-      const lengthGarment = chart.length ?? chart.length_cm ?? 100;
-      const legLengthEst = Math.round(m.inseam_cm + 20);
+      const lengthGarment = chart.length ?? chart.length_cm ?? (isShorts ? 46 : 100);
+      const legLengthEst = isShorts ? Math.round(m.inseam_cm * 0.58) : Math.round(m.inseam_cm + 20);
       const baseLengthEase = Math.round((lengthGarment - legLengthEst) * 10) / 10;
       const lengthEase = Math.round((baseLengthEase + shift.bottom.lengthEaseDelta) * 10) / 10;
       const lengthStatus: 'tight' | 'good' | 'loose' =
-        lengthEase < -4 ? 'tight' : lengthEase > 6 ? 'loose' : 'good';
+        isShorts
+          ? (lengthEase < -3 ? 'tight' : lengthEase > 5 ? 'loose' : 'good')
+          : (lengthEase < -4 ? 'tight' : lengthEase > 6 ? 'loose' : 'good');
       const lengthLabel =
-        activePose === 'sit' && lengthEase < 0
-          ? `Co gấu • Lộ mắt cá chân (${lengthEase} cm)`
-          : lengthStatus === 'tight'
-          ? `Cộc quần (${lengthEase} cm)`
-          : lengthStatus === 'loose'
-          ? `Chùm gót (+${lengthEase} cm)`
-          : `Vừa mắt cá (+${lengthEase} cm)`;
+        isShorts
+          ? (lengthStatus === 'tight'
+              ? `Ngắn trên đùi (${lengthEase} cm)`
+              : lengthStatus === 'loose'
+              ? `Dài ngang gối (+${lengthEase} cm)`
+              : `Vừa ngang đùi (+${lengthEase} cm)`)
+          : (activePose === 'sit' && lengthEase < 0
+              ? `Co gấu • Lộ mắt cá chân (${lengthEase} cm)`
+              : lengthStatus === 'tight'
+              ? `Cộc quần (${lengthEase} cm)`
+              : lengthStatus === 'loose'
+              ? `Chùm gót (+${lengthEase} cm)`
+              : `Vừa mắt cá (+${lengthEase} cm)`);
 
       const zones: FitZoneData[] = [
         {
@@ -964,22 +1006,26 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
           yRatio: 0.52, rx: 0.175, rz: 0.135,
         },
         {
-          id: 'inseam', name: 'Đũng quần', bodyCm: m.inseam_cm, garmentCm: inseamGarment,
+          id: 'inseam', name: isShorts ? 'Độ dài ống đùi' : 'Đũng quần', bodyCm: targetInseam, garmentCm: inseamGarment,
           easeCm: inseamEase, status: inseamStatus, statusLabel: inseamLabel,
-          recommendation: inseamStatus === 'tight'
-            ? (activePose === 'sit'
-                ? 'Đáy quần bị kéo căng quá mức khi ngồi gập người. Rất cần chọn quần đũng hạ sâu hơn hoặc tăng size.'
-                : 'Đũng quần bị căng giằng khi sải bước chân.')
-            : undefined,
-          yRatio: 0.44, rx: 0.125, rz: 0.115,
+          recommendation: isShorts
+            ? undefined
+            : (inseamStatus === 'tight'
+                ? (activePose === 'sit'
+                    ? 'Đáy quần bị kéo căng quá mức khi ngồi gập người. Rất cần chọn quần đũng hạ sâu hơn hoặc tăng size.'
+                    : 'Đũng quần bị căng giằng khi sải bước chân.')
+                : undefined),
+          yRatio: isShorts ? 0.42 : 0.44, rx: 0.125, rz: 0.115,
         },
         {
-          id: 'length', name: 'Chiều dài quần', bodyCm: legLengthEst, garmentCm: lengthGarment,
+          id: 'length', name: isShorts ? 'Chiều dài quần short' : 'Chiều dài quần', bodyCm: legLengthEst, garmentCm: lengthGarment,
           easeCm: lengthEase, status: lengthStatus, statusLabel: lengthLabel,
-          recommendation: activePose === 'sit' && lengthEase < 0
-            ? 'Gấu quần bị co rút kéo lên bắp chân khi ngồi, lộ rõ mắt cá chân.'
-            : undefined,
-          yRatio: 0.22, rx: 0.105, rz: 0.105,
+          recommendation: isShorts
+            ? undefined
+            : (activePose === 'sit' && lengthEase < 0
+                ? 'Gấu quần bị co rút kéo lên bắp chân khi ngồi, lộ rõ mắt cá chân.'
+                : undefined),
+          yRatio: isShorts ? 0.38 : 0.22, rx: 0.105, rz: 0.105,
         },
       ];
 

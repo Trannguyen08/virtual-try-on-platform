@@ -73,8 +73,10 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
     { key: 't_shirt', label: 'Áo thun' },
     { key: 'shirt', label: 'Áo sơ mi' },
     { key: 'dress', label: 'Váy đầm' },
-    { key: 'jacket', label: 'Áo khoác' },
+    { key: 'jacket', label: 'Áo khoác / Hoodie' },
     { key: 'pants', label: 'Quần' },
+    { key: 'shoes', label: 'Giày dép 3D' },
+    { key: 'accessories', label: 'Phụ kiện 3D' },
   ];
 
   const sizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
