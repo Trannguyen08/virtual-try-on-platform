@@ -576,11 +576,28 @@ class DynamicSizeMatcher:
 
         confidence = float(np.clip(np.exp(-min_deviation / 8.0), 0.50, 0.98))
 
-        reason = (
-            f"Đề xuất {best_size} vì trang phục có {target_name} {best_primary_val:.1f} cm, mang lại độ cử động {best_ease:+.1f} cm "
-            f"so với {target_name} {body_val:.1f} cm của bạn, đạt tiêu chuẩn {target_cfg['name_vi']} "
-            f"(Fit Score: {best_fit_score:.1f}/100, chuẩn lý tưởng: +{target_optimal_ease:.1f} cm)."
+        # Phân tích so sánh với kích cỡ nhỏ hơn liền kề (Comparative Reasoning)
+        rec_idx = next(i for i, s in enumerate(size_analysis) if s["size"] == best_size)
+        smaller_analysis = size_analysis[rec_idx - 1] if rec_idx > 0 else None
+        smaller_ease = (
+            (smaller_analysis["waist_ease_cm"] if is_pants else smaller_analysis["bust_ease_cm"])
+            if smaller_analysis
+            else None
         )
+
+        if smaller_analysis and smaller_ease is not None and smaller_ease <= 1.5:
+            reason = (
+                f"Đề xuất Size {best_size} vì số đo {target_name} {body_val:.1f} cm sẽ bị kích chật ở Size {smaller_analysis['size']} "
+                f"(độ dôi chỉ {smaller_ease:+.1f} cm), trong khi Size {best_size} ({target_name} {best_primary_val:.1f} cm) "
+                f"mang lại độ dôi {best_ease:+.1f} cm đạt chuẩn {target_cfg['name_vi']} "
+                f"(Fit Score: {best_fit_score:.1f}/100, chuẩn lý tưởng: +{target_optimal_ease:.1f} cm)."
+            )
+        else:
+            reason = (
+                f"Đề xuất {best_size} vì trang phục có {target_name} {best_primary_val:.1f} cm, mang lại độ cử động {best_ease:+.1f} cm "
+                f"so với {target_name} {body_val:.1f} cm của bạn, đạt tiêu chuẩn {target_cfg['name_vi']} "
+                f"(Fit Score: {best_fit_score:.1f}/100, chuẩn lý tưởng: +{target_optimal_ease:.1f} cm)."
+            )
 
         return {
             "recommended_size": best_size,

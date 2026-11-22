@@ -12,7 +12,6 @@ import { useGarmentProducts } from '../../hooks/useGarmentProducts';
 import { historyStorage } from '../../services/historyStorage';
 import { favoriteStorage } from '../../services/favoriteStorage';
 import { AiSizeAdvisorModal } from '../../components/ai/AiSizeAdvisorModal';
-import { FitEvaluationPanel } from '../../components/tryon/FitEvaluationPanel';
 import { evaluateStylePairing, StylePairingResult } from '../../utils/stylePairing';
 import { PoseType, POSE_BIOMECHANICS } from '../../utils/poseEngine';
 import '../../styles/outfit.css';
@@ -182,7 +181,6 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
   const [isAiAdvisorOpen, setIsAiAdvisorOpen] = useState(false);
   const [advisorTargetSlot, setAdvisorTargetSlot] = useState<Slot | null>(null);
   const [enableAiPairing, setEnableAiPairing] = useState(true);
-  const [isFitDetailModalOpen, setIsFitDetailModalOpen] = useState(false);
   // Chế độ mở rộng toàn màn hình gương thử đồ (Thu gọn / Mở rộng tủ đồ)
   const [isWardrobeCollapsed, setIsWardrobeCollapsed] = useState<boolean>(false);
   // Thu gọn / Mở rộng bảng đánh giá bên trái
@@ -498,6 +496,89 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
         .filter(Boolean)
         .join(', ');
       setNotice(`Đang mặc "${appliedNames}"`);
+
+      // Tự động thông báo cho Shimeji Mascot nhận xét cảm giác mặc
+      try {
+        const primarySlot: Slot =
+          (selectedSlots.find((s) => s === 'top' || s === 'bottom' || s === 'dress') as Slot) ||
+          selectedSlots[0] ||
+          'top';
+        const activeChoice = choices[primarySlot];
+        if (activeChoice?.product) {
+          const prod = activeChoice.product;
+          const size = activeChoice.size || 'M';
+          const m = body?.parameters?.measurements_cm;
+          const chart = (prod.sizeChart?.[size] || {}) as Record<string, number>;
+
+          const tightZones: string[] = [];
+          const looseZones: string[] = [];
+          const goodZones: string[] = [];
+
+          if (m) {
+            const chestVal = chart.bust ?? chart.chest;
+            if (chestVal && m.chest_cm) {
+              const diff = Math.round((chestVal - m.chest_cm) * 10) / 10;
+              if (diff < 0) tightZones.push('Vòng ngực');
+              else if (diff > 14) looseZones.push('Vòng ngực');
+              else goodZones.push('Vòng ngực');
+            }
+
+            const waistVal = chart.waist;
+            if (waistVal && m.waist_cm) {
+              const diff = Math.round((waistVal - m.waist_cm) * 10) / 10;
+              if (diff < -0.5) tightZones.push('Vòng eo');
+              else if (diff > 12) looseZones.push('Vòng eo');
+              else goodZones.push('Vòng eo');
+            }
+
+            const hipVal = chart.hip;
+            if (hipVal && m.hip_cm) {
+              const diff = Math.round((hipVal - m.hip_cm) * 10) / 10;
+              if (diff < 0) tightZones.push('Vòng hông');
+              else if (diff > 12) looseZones.push('Vòng hông');
+              else goodZones.push('Vòng hông');
+            }
+
+            const shoulderVal = chart.shoulder;
+            if (shoulderVal && m.shoulder_width_cm) {
+              const diff = Math.round((shoulderVal - m.shoulder_width_cm) * 10) / 10;
+              if (diff < 0) tightZones.push('Cầu vai');
+              else if (diff > 8) looseZones.push('Cầu vai');
+              else goodZones.push('Cầu vai');
+            }
+          }
+
+          const score = tightZones.length > 0 ? Math.max(55, 100 - tightZones.length * 18) : 95;
+
+          window.dispatchEvent(
+            new CustomEvent('vfit:shimeji-auto-comment', {
+              detail: {
+                productName: prod.name,
+                size,
+                category: prod.category,
+                overallScore: score,
+                statusTitle: tightZones.length ? 'Có vùng bị kích khi ngồi/vận động' : 'Vừa vặn chuẩn dáng',
+                tightZones,
+                looseZones,
+                goodZones,
+                diagnosticsPayload: {
+                  product_name: prod.name,
+                  size,
+                  category: prod.category,
+                  overall_score: score,
+                  status_title: tightZones.length ? 'Có vùng bị kích khi ngồi/vận động' : 'Vừa vặn chuẩn dáng',
+                  tight_zones: tightZones,
+                  loose_zones: looseZones,
+                  good_zones: goodZones.length ? goodZones : ['Toàn thân vừa vặn'],
+                  body_measurements: m || {},
+                },
+              },
+            })
+          );
+        }
+      } catch {
+        /* ignore auto-comment trigger error */
+      }
     } catch (reason) {
       if (mounted.current && !controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Không thể cập nhật bộ đồ.');
     } finally {
@@ -1245,6 +1326,61 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
     }
   }, [body, choices, evalSlot, activePose]);
 
+  const handleAskAiFitAnalysis = () => {
+    const activeChoice = choices[evalSlot];
+    if (!activeChoice?.product) {
+      setNotice(`Vui lòng chọn hoặc mặc ${LABELS[evalSlot]?.toLowerCase() || 'trang phục'} để Trợ lý AI phân tích cảm giác.`);
+      return;
+    }
+
+    const fitDiagnostics = {
+      garment_name: activeChoice.product.name,
+      category: evalSlot === 'bottom' ? 'pants' : (evalSlot === 'dress' ? 'dress' : 'top'),
+      size: activeChoice.size || 'M',
+      overall_score: panelFitData.score,
+      overall_status: panelFitData.statusTitle,
+      zones: panelFitData.zones.map((z) => ({
+        id: z.id,
+        name: z.name,
+        body_cm: z.bodyCm,
+        garment_cm: z.garmentCm,
+        ease_cm: z.easeCm,
+        status: z.status,
+      })),
+    };
+
+    const currentTrialSpecs = {
+      product_name: activeChoice.product.name,
+      size: activeChoice.size || 'M',
+      category: activeChoice.product.category,
+      brand: activeChoice.product.brand,
+    };
+
+    const bodyMeasurements = {
+      height: body?.parameters?.height_cm || 170,
+      weight: body?.parameters?.weight_kg || 65,
+      bust: body?.parameters?.measurements_cm?.chest_cm || 90,
+      waist: body?.parameters?.measurements_cm?.waist_cm || 76,
+      hip: body?.parameters?.measurements_cm?.hip_cm || 95,
+      shoulder: body?.parameters?.measurements_cm?.shoulder_width_cm || 42,
+    };
+
+    window.dispatchEvent(
+      new CustomEvent('vfit:open-stylist-with-fit', {
+        detail: {
+          query: `Phân tích chi tiết cảm giác mặc thực tế của ${activeChoice.product.name} (Size ${activeChoice.size || 'M'}) khi Đứng, Ngồi và Vận động. Liệt kê rõ đang chật chỗ nào, rộng chỗ nào và lời khuyên chọn size dễ hiểu nhất!`,
+          garmentCategory: evalSlot === 'bottom' ? 'pants' : (evalSlot === 'dress' ? 'dress' : 'tshirt'),
+          fitPreference: 'regular',
+          heightCm: body?.parameters?.height_cm || 170,
+          weightKg: body?.parameters?.weight_kg || 65,
+          bodyMeasurements,
+          currentTrialSpecs,
+          fitDiagnostics,
+        },
+      })
+    );
+  };
+
   if (restoring) {
     return (
       <div className="outfit-page neo-fit-mode" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', height: '100vh', gap: '1.2rem', background: '#070b14', color: '#00f0ff' }}>
@@ -1579,10 +1715,17 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
               </button>
               <button
                 type="button"
-                className="vfit-btn-cyber-secondary"
-                onClick={() => setIsFitDetailModalOpen(true)}
+                className="vfit-btn-cyber-ai-assistant"
+                onClick={handleAskAiFitAnalysis}
+                title="Hỏi trợ lý phân tích cảm giác mặc thực tế khi Đứng, Ngồi, Vận động (Chật/Rộng chỗ nào)"
               >
-                <span>📊 Chi Tiết Báo Cáo Fit M4</span>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem' }}>
+                  <span style={{ fontSize: '1.05rem' }}>✨</span>
+                  <span style={{ fontWeight: 800 }}>Cảm Giác Mặc 3 Tư Thế</span>
+                </div>
+                <div style={{ fontSize: '0.68rem', color: '#00f0ff', fontWeight: 600, marginTop: '2px' }}>
+                  Đứng • Ngồi • Vận Động • Độ Vừa Vặn
+                </div>
               </button>
             </div>
           </aside>
@@ -2150,51 +2293,6 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
           </section>
         )}
       </div>
-
-      {/* Modal Chi Tiết Báo Cáo Fit M4 */}
-      {isFitDetailModalOpen && (
-        <div className="vfit-cyber-modal-overlay" onClick={() => setIsFitDetailModalOpen(false)}>
-          <div className="vfit-cyber-modal-content" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', borderBottom: '1px solid rgba(0, 240, 255, 0.2)', paddingBottom: '0.75rem' }}>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 900, color: '#00f0ff', margin: 0 }}>
-                📊 Báo Cáo Độ Vừa Thông Minh (Module M4 AI Matrix)
-              </h2>
-              <button
-                type="button"
-                onClick={() => setIsFitDetailModalOpen(false)}
-                style={{
-                  background: 'rgba(255, 255, 255, 0.1)',
-                  border: 'none',
-                  color: '#ffffff',
-                  fontSize: '1rem',
-                  borderRadius: '50%',
-                  width: '32px',
-                  height: '32px',
-                  cursor: 'pointer',
-                }}
-              >
-                ✕
-              </button>
-            </div>
-            <FitEvaluationPanel
-              body={body}
-              garments={visibleResults.map((s) => ({
-                slot: s,
-                name: choices[s]?.product?.name || `Trang phục ${LABELS[s]}`,
-                brand: choices[s]?.product?.brand,
-                category: choices[s]?.type || (s === 'bottom' ? 'pants' : 't_shirt'),
-                size: choices[s]?.size || 'M',
-                stretchFactor: choices[s]?.product?.stretchFactor,
-                sizeChart: choices[s]?.product?.sizeChart,
-              }))}
-              onOpenAdvisor={(targetSlot) => {
-                setAdvisorTargetSlot((targetSlot as Slot) || tab);
-                setIsAiAdvisorOpen(true);
-              }}
-            />
-          </div>
-        </div>
-      )}
 
       {/* AI Size Advisor Modal */}
       {(() => {

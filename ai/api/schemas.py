@@ -95,6 +95,7 @@ class ChatStylistRequest(BaseModel):
     gender: str = Field(default="male", description="Giới tính")
     garment_category: str = Field(default="tshirt", description="Loại trang phục")
     fit_preference: str = Field(default="regular", description="Gu mặc")
+    character_name: Optional[str] = Field(default=None, description="Tên linh vật/trợ lý đang được chọn")
     size_chart: Optional[Dict[str, Dict[str, float]]] = Field(default=None, description="Bảng size áo đang xem")
     body_measurements: Optional[Dict[str, float]] = Field(default=None, description="Số đo cơ thể")
     current_trial_specs: Optional[Dict[str, Any]] = Field(default=None, description="Thông số size áo đang thử trên 3D viewer")

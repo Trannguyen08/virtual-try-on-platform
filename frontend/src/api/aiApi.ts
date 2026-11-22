@@ -68,6 +68,7 @@ export interface SizeRecommendationResult {
 
 export interface ChatStylistPayload {
   query: string;
+  character_name?: string;
   height_cm?: number;
   weight_kg?: number;
   gender?: string;

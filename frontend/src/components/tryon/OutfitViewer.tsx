@@ -616,7 +616,31 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
     }
   });
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [openSettingsCat, setOpenSettingsCat] = useState<'decor' | 'hud' | null>('decor');
+  const [openSettingsCat, setOpenSettingsCat] = useState<'decor' | 'hud' | 'mascot' | null>('decor');
+  const [shimejiSettings, setShimejiSettings] = useState<{ enabled: boolean; autoSpeak: boolean }>(() => {
+    try {
+      const saved = localStorage.getItem('vfit.shimeji_settings');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return { enabled: parsed.enabled ?? true, autoSpeak: parsed.autoSpeak ?? true };
+      }
+    } catch {}
+    return { enabled: true, autoSpeak: true };
+  });
+
+  useEffect(() => {
+    const handleSettingsChanged = (e: Event) => {
+      const customEvent = e as CustomEvent<any>;
+      if (customEvent.detail) {
+        setShimejiSettings({
+          enabled: customEvent.detail.enabled ?? true,
+          autoSpeak: customEvent.detail.autoSpeak ?? true,
+        });
+      }
+    };
+    window.addEventListener('vfit:shimeji-settings-changed', handleSettingsChanged);
+    return () => window.removeEventListener('vfit:shimeji-settings-changed', handleSettingsChanged);
+  }, []);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
@@ -1698,6 +1722,89 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
                   />
                 </label>
               )}
+
+              {/* PHÂN LOẠI 4: Trợ lý & Linh vật Shimeji */}
+              <div>
+                <button
+                  type="button"
+                  className={`vfit-settings-cat-toggle ${openSettingsCat === 'mascot' ? 'open' : ''}`}
+                  onClick={() => setOpenSettingsCat(openSettingsCat === 'mascot' ? null : 'mascot')}
+                  title="Tùy chỉnh linh vật ảo Shimeji và tính năng tự động nhận xét độ vừa vặn"
+                >
+                  <span>🦊 Linh vật Shimeji</span>
+                  <span className="vfit-settings-cat-arrow">›</span>
+                </button>
+                {openSettingsCat === 'mascot' && (
+                  <div className="vfit-settings-sub-list">
+                    <label
+                      className="vfit-setting-compact-row"
+                      title="Bật / tắt hiển thị linh vật Shimeji trên màn hình"
+                    >
+                      <span>Bật Linh vật</span>
+                      <input
+                        type="checkbox"
+                        className="vfit-setting-compact-checkbox"
+                        checked={shimejiSettings.enabled}
+                        onChange={(e) => {
+                          const val = e.target.checked;
+                          setShimejiSettings((s) => ({ ...s, enabled: val }));
+                          let fullObj: any = { ...shimejiSettings, enabled: val };
+                          try {
+                            const raw = localStorage.getItem('vfit.shimeji_settings');
+                            const parsed = raw ? JSON.parse(raw) : {};
+                            fullObj = { ...parsed, enabled: val };
+                            localStorage.setItem('vfit.shimeji_settings', JSON.stringify(fullObj));
+                          } catch {}
+                          window.dispatchEvent(new CustomEvent('vfit:shimeji-settings-changed', { detail: fullObj }));
+                        }}
+                      />
+                    </label>
+                    <label
+                      className="vfit-setting-compact-row"
+                      title="Linh vật tự động nói và hiện bóng thoại nhận xét cảm giác mặc sau khi thử đồ"
+                    >
+                      <span>🔊 Tự động nhận xét</span>
+                      <input
+                        type="checkbox"
+                        className="vfit-setting-compact-checkbox"
+                        checked={shimejiSettings.autoSpeak}
+                        onChange={(e) => {
+                          const val = e.target.checked;
+                          setShimejiSettings((s) => ({ ...s, autoSpeak: val }));
+                          let fullObj: any = { ...shimejiSettings, autoSpeak: val };
+                          try {
+                            const raw = localStorage.getItem('vfit.shimeji_settings');
+                            const parsed = raw ? JSON.parse(raw) : {};
+                            fullObj = { ...parsed, autoSpeak: val };
+                            localStorage.setItem('vfit.shimeji_settings', JSON.stringify(fullObj));
+                          } catch {}
+                          window.dispatchEvent(new CustomEvent('vfit:shimeji-settings-changed', { detail: fullObj }));
+                        }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="vfit-setting-compact-row"
+                      style={{
+                        cursor: 'pointer',
+                        justifyContent: 'center',
+                        background: 'rgba(0, 240, 255, 0.12)',
+                        color: '#00f0ff',
+                        fontWeight: 800,
+                        border: '1px solid rgba(0, 240, 255, 0.35)',
+                        marginTop: '4px',
+                        padding: '0.45rem',
+                      }}
+                      onClick={() => {
+                        window.dispatchEvent(new CustomEvent('vfit:open-mascot-modal'));
+                      }}
+                      title="Mở kho nhân vật phong phú từ Shimejis.xyz"
+                    >
+                      🎭 Đổi nhân vật Shimeji...
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="vfit-settings-popover-footer">

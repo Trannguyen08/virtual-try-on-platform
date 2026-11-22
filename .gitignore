@@ -22,6 +22,7 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+Shimeji_dowload
 
 # Node / Frontend
 frontend/node_modules/

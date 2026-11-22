@@ -4,6 +4,7 @@ import { AppTab, Navbar } from './components/common/Navbar';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ProductDetailModal } from './components/catalog/ProductDetailModal';
 import { AiStylistChatWidget } from './components/chat/AiStylistChatWidget';
+import { ShimejiCompanion } from './components/chat/ShimejiCompanion';
 import { AuthProvider } from './context/AuthContext';
 import { MOCK_PRODUCTS, Product } from './data/mockProducts';
 import { TryOnHistoryItem } from './data/mockHistory';
@@ -230,6 +231,7 @@ const MainContent: React.FC = () => {
 
       {/* Floating AI Stylist Chat Widget */}
       <AiStylistChatWidget />
+      <ShimejiCompanion />
     </div>
   );
 };

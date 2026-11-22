@@ -95,9 +95,144 @@ class FitStylistChatbot:
         fit_diagnostics: Optional[Dict[str, Any]] = None,
         garment_category: str = "tshirt",
         fit_preference: str = "regular",
+        character_name: Optional[str] = None,
     ) -> str:
         """Bộ sinh lời khuyên may đo và thời trang phong phú khi không kết nối LLM API bên ngoài."""
         q_lower = user_query.lower()
+        char_name = character_name or "Bạn Đồng Hành 3D"
+
+        # 0. CHUYÊN SÂU: Phân tích Cảm giác mặc thực tế (Đứng • Ngồi • Vận động • Chật/Rộng) từ 3D Fit Diagnostics
+        is_movement_fit_query = (
+            fit_diagnostics is not None
+            or any(w in q_lower for w in ["cảm giác", "đứng", "ngồi", "vận động", "chật", "rộng", "độ vừa", "cử động", "tư thế"])
+        )
+
+        if is_movement_fit_query and fit_diagnostics:
+            garment_name = fit_diagnostics.get("garment_name", "Trang phục đang thử")
+            category = fit_diagnostics.get("category", garment_category)
+            size = fit_diagnostics.get("size", "M")
+            overall_score = fit_diagnostics.get("overall_score", 90)
+            zones = fit_diagnostics.get("zones", [])
+
+            is_pants = category in ["pants", "pant", "trousers", "bottom", "shorts"]
+
+            # Phân loại các vùng
+            tight_zones = [z for z in zones if z.get("status") == "tight" or z.get("ease_cm", 0.0) < 0.0]
+            good_zones = [z for z in zones if z.get("status") == "good"]
+            loose_zones = [z for z in zones if z.get("status") == "loose"]
+
+            lines = [
+                f"Chào bạn! Mình là **{char_name}**, mình đã phân tích chi tiết cảm giác mặc thực tế của **{garment_name} (Size {size})** cho bạn nè:\n"
+            ]
+
+            # 1. TỔNG QUAN CHẬT & RỘNG
+            lines.append("### 🔍 1. Tổng quan độ vừa (Chật & Rộng chỗ nào?)")
+            if tight_zones:
+                tight_desc = ", ".join(f"**{z.get('name')}** ({z.get('ease_cm'):+} cm)" for z in tight_zones)
+                lines.append(f"- ⚠️ **Vùng bị bó/chật:** {tight_desc}. Chỗ này đang bị thiếu độ dôi cử động so với cơ thể bạn.")
+            else:
+                lines.append("- ✨ **Vùng bị chật:** Hoàn toàn **không có vùng nào bị kích chật**, vải ôm rất êm ái!")
+
+            if good_zones:
+                good_desc = ", ".join(f"**{z.get('name')}** ({z.get('ease_cm'):+} cm)" for z in good_zones)
+                lines.append(f"- ✓ **Vùng vừa vặn chuẩn:** {good_desc}. Ôm vừa phom người, chuẩn may đo.")
+
+            if loose_zones:
+                loose_desc = ", ".join(f"**{z.get('name')}** ({z.get('ease_cm'):+} cm)" for z in loose_zones)
+                lines.append(f"- 💨 **Vùng rộng rãi / thụng:** {loose_desc}. Tạo cảm giác thoáng mát, giấu khuyết điểm tốt.")
+
+            lines.append("\n### 🚶 2. Dự đoán cảm giác thực tế theo 3 tư thế (Sinh cơ học)")
+
+            # 2. CẢM GIÁC THỰC TẾ
+            if is_pants:
+                waist_z = next((z for z in zones if z.get("id") in ["bottom_waist", "waist"]), None)
+                hip_z = next((z for z in zones if z.get("id") in ["bottom_hip", "hip"]), None)
+                inseam_z = next((z for z in zones if z.get("id") in ["bottom_inseam", "inseam"]), None)
+                len_z = next((z for z in zones if z.get("id") in ["bottom_length", "length"]), None)
+
+                waist_ease = waist_z.get("ease_cm", 2.0) if waist_z else 2.0
+                hip_ease = hip_z.get("ease_cm", 4.0) if hip_z else 4.0
+
+                # Khi đứng
+                lines.append(
+                    f"- 🧍 **Khi ĐỨNG thẳng:** Quần buông thẳng tắp, ôm vừa vặn hông ({hip_ease:+} cm) "
+                    f"và cạp quần ({waist_ease:+} cm), ống quần buông tự nhiên, rất tôn chiều dài chân."
+                )
+                # Khi ngồi
+                if waist_ease < 2.0 or (hip_ease < 2.0):
+                    lines.append(
+                        f"- 🪑 **Khi NGỒI xuống (Sinh cơ học: Vòng bụng nở thêm 2-4 cm, đùi tì ghế):** "
+                        f"⚠️ Do cạp quần dôi chỉ {waist_ease:+} cm nên khi ngồi gập người bạn sẽ thấy **hơi tức nhẹ ở bụng dưới**, "
+                        "cạp quần có thể ép vào rốn nếu ngồi làm việc văn phòng suốt 2-3 tiếng liên tục."
+                    )
+                else:
+                    lines.append(
+                        f"- 🪑 **Khi NGỒI xuống (Sinh cơ học: Vòng bụng nở thêm 2-4 cm, đùi tì ghế):** "
+                        f"✓ Vòng cạp có độ dôi {waist_ease:+} cm nên hoàn toàn **không bị tức bụng**, "
+                        "đáy quần và mông co giãn êm ái, ngồi gập chân trên ghế văn phòng rất thoải mái!"
+                    )
+                # Khi vận động
+                lines.append(
+                    "- 🏃 **Khi VẬN ĐỘNG / Sải bước / Đi lại:** "
+                    f"Đũng quần ({inseam_z.get('ease_cm', 0.0):+} cm nếu có) và ống chân cử động linh hoạt, "
+                    "không bị giằng đáy khi bước nhanh hay lên xuống cầu thang."
+                )
+            else:
+                chest_z = next((z for z in zones if z.get("id") in ["top_chest", "chest"]), None)
+                shoulder_z = next((z for z in zones if z.get("id") in ["top_shoulder", "shoulder"]), None)
+                waist_z = next((z for z in zones if z.get("id") in ["top_waist", "waist"]), None)
+                len_z = next((z for z in zones if z.get("id") in ["top_length", "length"]), None)
+
+                chest_ease = chest_z.get("ease_cm", 2.0) if chest_z else 2.0
+                shoulder_ease = shoulder_z.get("ease_cm", 0.0) if shoulder_z else 0.0
+                waist_ease = waist_z.get("ease_cm", 6.0) if waist_z else 6.0
+                len_ease = len_z.get("ease_cm", 0.0) if len_z else 0.0
+
+                # Khi đứng
+                lines.append(
+                    f"- 🧍 **Khi ĐỨNG thẳng:** Phom áo buông phẳng phiu, cầu vai ({shoulder_ease:+} cm) "
+                    f"khớp với xương quai xanh, tôn ngực ({chest_ease:+} cm) tạo vóc dáng gọn gàng, thanh lịch."
+                )
+                # Khi ngồi
+                if len_ease < -1.5:
+                    lines.append(
+                        "- 🪑 **Khi NGỒI xuống (Sinh cơ học: Lưng khom, vạt áo sau bị kéo lên 2-3 cm):** "
+                        f"⚠️ Chiều dài áo đang hụt nhẹ ({len_ease} cm) nên khi ngồi khom lưng sâu gõ máy tính, "
+                        "vạt áo sau có thể bị giật lên mép cạp quần. Vòng bụng eo ({waist_ease:+} cm) thì hoàn toàn dễ chịu không lo chật bụng."
+                    )
+                else:
+                    lines.append(
+                        "- 🪑 **Khi NGỒI xuống (Sinh cơ học: Lưng khom, bụng nở +2 đến +4 cm):** "
+                        f"✓ Thân áo buông chùng tự nhiên, vòng eo dôi {waist_ease:+} cm nên không hề bị tức bụng hay bó ép dạ dày."
+                    )
+                # Khi vận động
+                if shoulder_ease < 0.5 or chest_ease < 2.0:
+                    lines.append(
+                        "- 🏃 **Khi VẬN ĐỘNG / Vươn 2 tay / Lái xe (Sinh cơ học: Vòng ngực và cơ xô nở thêm 3-5 cm):** "
+                        f"⚠️ Khi giơ 2 tay lên cao hoặc với đồ trên cao, vùng nách và bả vai ({shoulder_ease:+} cm) "
+                        "sẽ có cảm giác hơi căng giằng nhẹ; còn khi đi dạo hoặc làm việc bình thường thì rất vừa vặn."
+                    )
+                else:
+                    lines.append(
+                        "- 🏃 **Khi VẬN ĐỘNG / Vươn 2 tay / Lái xe:** "
+                        f"Vòm nách và bả vai có độ dôi cử động an toàn ({shoulder_ease:+} cm), "
+                        "vươn tay lái xe máy hay làm việc năng động đều rất nhẹ nhàng, thoải mái."
+                    )
+
+            # 3. LỜI KHUYÊN DỄ HIỂU
+            lines.append("\n### 💡 3. Lời khuyên chọn size dễ hiểu nhất")
+            if tight_zones:
+                lines.append(
+                    f"👉 **Gợi ý của Stylist:** Nếu bạn thích mặc ôm body tôn dáng thì **Size {size}** hiện tại trông rất đẹp khi đứng. "
+                    f"Tuy nhiên, nếu bạn ưu tiên sự thoải mái tối đa khi ngồi làm việc và cử động cả ngày, bạn **nên tăng lên 1 size** nhé!"
+                )
+            else:
+                lines.append(
+                    f"👉 **Gợi ý của Stylist:** **Size {size}** đang là lựa chọn cực kỳ lý tưởng cho vóc dáng của bạn (Fit Score: {overall_score}/100). "
+                    "Bạn hoàn toàn yên tâm chọn size này mặc hằng ngày mà không lo bị kích hay khó chịu nhé!"
+                )
+
+            return "\n".join(lines)
 
         # 1. Câu hỏi về phối đồ (Mix & Match / Styling)
         if any(w in q_lower for w in ["phối", "kết hợp", "mặc với", "outfit", "mix", "kèm"]):
@@ -232,6 +367,7 @@ class FitStylistChatbot:
         fit_diagnostics: Optional[Dict[str, Any]] = None,
         garment_category: str = "tshirt",
         fit_preference: str = "regular",
+        character_name: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Trả lời câu hỏi bằng Gemini và tư vấn size khi có dữ liệu phù hợp.
 
@@ -245,6 +381,7 @@ class FitStylistChatbot:
             fit_diagnostics: Kết quả chẩn đoán vùng từ 3D Mesh.
             garment_category: 'tshirt', 'shirt', 'jacket', 'trousers'.
             fit_preference: 'regular', 'slim', 'oversized'.
+            character_name: Tên linh vật đồng hành đang được chọn.
 
         Returns:
             Dictionary chứa 'reply', 'is_refusal' và 'source'.
@@ -252,7 +389,7 @@ class FitStylistChatbot:
         if not user_query.strip():
             return {"reply": "Vui lòng nhập câu hỏi.", "is_refusal": False, "source": "validation"}
 
-        logger.info("Fashion Stylist AI processing query: '%s' (h=%s, w=%s, cat=%s)", user_query, height_cm, weight_kg, garment_category)
+        logger.info("Fashion Stylist AI processing query: '%s' (h=%s, w=%s, cat=%s, mascot=%s)", user_query, height_cm, weight_kg, garment_category, character_name)
 
         # Trích xuất chiều cao/cân nặng từ câu hỏi nếu chưa truyền vào
         if height_cm is None or weight_kg is None:
@@ -280,8 +417,9 @@ class FitStylistChatbot:
             fit_diagnostics=fit_diagnostics,
             garment_category=garment_category,
             fit_preference=fit_preference,
+            character_name=character_name,
         )
-        context_hash = hashlib.sha256(f"{self.model_name}:{prompt}".encode("utf-8")).hexdigest()
+        context_hash = hashlib.sha256(f"{self.model_name}:{character_name}:{prompt}".encode("utf-8")).hexdigest()
         cached_reply = self.cache.get(user_query, context_hash=context_hash)
         if cached_reply:
             return {"reply": cached_reply, "is_refusal": False, "source": "lru_cache"}
@@ -308,6 +446,7 @@ class FitStylistChatbot:
                     fit_diagnostics=fit_diagnostics,
                     garment_category=garment_category,
                     fit_preference=fit_preference,
+                    character_name=character_name,
                 )
                 source = "rule_based_fallback"
             except Exception as inner_exc:

@@ -2858,6 +2858,31 @@
   border-radius: 8px !important;
 }
 
+.vfit-btn-cyber-ai-assistant {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  padding: 0.55rem 0.85rem !important;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.22) 0%, rgba(139, 92, 246, 0.28) 100%) !important;
+  border: 1px solid rgba(167, 139, 250, 0.55) !important;
+  border-radius: 10px !important;
+  color: #ffffff !important;
+  cursor: pointer !important;
+  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.2), inset 0 0 12px rgba(99, 102, 241, 0.15) !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  font-family: inherit !important;
+  margin-top: 0.2rem !important;
+}
+
+.vfit-btn-cyber-ai-assistant:hover {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.38) 0%, rgba(139, 92, 246, 0.48) 100%) !important;
+  border-color: #c4b5fd !important;
+  box-shadow: 0 6px 22px rgba(139, 92, 246, 0.5), 0 0 18px rgba(168, 85, 247, 0.35) !important;
+  transform: translateY(-1px) scale(1.01) !important;
+}
+
 
 /* ==========================================================================
    PERFECT FIT MATRIX PANEL ZERO-SCROLL OVERRIDE

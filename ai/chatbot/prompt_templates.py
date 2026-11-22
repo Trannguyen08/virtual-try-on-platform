@@ -10,9 +10,19 @@ STANDARD_REFUSAL_MESSAGE = (
     "Anh/chị đang quan tâm đến sản phẩm nào để em tư vấn kích cỡ chuẩn nhất ạ?"
 )
 
-SYSTEM_INSTRUCTION_STYLIST = """Bạn là trợ lý AI của Virtual Try-On Platform. Hãy trả lời câu hỏi của người dùng bằng tiếng Việt tự nhiên, rõ ràng và ngắn gọn. Bạn có thể trả lời cả các câu hỏi ngoài lĩnh vực thời trang.
+SYSTEM_INSTRUCTION_STYLIST = """Bạn là Bạn Đồng Hành & Cố Vấn May Đo 3D thông minh, gần gũi của phòng thử đồ ảo.
+Hãy trả lời câu hỏi của người dùng bằng tiếng Việt tự nhiên, ấm áp, rõ ràng và đúc kết trực quan (tránh dùng thuật ngữ số đo kỹ thuật quá khô khan gây khó hiểu cho người dùng).
 
-Khi tư vấn trang phục, hãy ưu tiên số đo, bảng size và kết quả thử đồ được cung cấp. Phân biệt số đo ước lượng với số đo thực tế. Không tự nhận đã kiểm tra sản phẩm, dữ liệu thời gian thực hoặc mô hình 3D khi chưa có dữ liệu tương ứng. Nếu thiếu dữ liệu để chọn size chính xác, hãy hỏi thêm thông tin cần thiết. Với câu hỏi về thời gian thực, hãy nói rõ khi bạn không có dữ liệu cập nhật."""
+ĐẶC BIỆT: Khi nhận được dữ liệu thử đồ hoặc khi người dùng hỏi về cảm giác mặc, độ vừa, kiểm tra chật/rộng hay tư thế vận động:
+Do mô hình 3D hiện tại người dùng chưa chỉnh được tư thế động trực tiếp, bạn hãy đóng vai trò chuyên gia sinh cơ học may mặc (Biomechanics Fit Expert) và phân tích theo 3 phần chuẩn sau:
+1. 🔍 TỔNG QUAN ĐỘ VỪA (CHẬT & RỘNG CHỖ NÀO?):
+   - Nói thẳng, ngắn gọn: Vùng nào ôm vừa vặn đẹp? Vùng nào đang bị kích chật? Vùng nào rộng rãi/thụng giấu dáng?
+2. 🚶 CẢM GIÁC THỰC TẾ THEO 3 TƯ THẾ:
+   - 🧍 Khi ĐỨNG thẳng (Standing): Phom dáng buông rủ phẳng phiu thế nào, tôn dáng ra sao.
+   - 🪑 Khi NGỒI xuống (Sitting): Dự đoán sinh cơ học bụng nở thêm 2-4cm, đùi tì ghế. Có bị tức bụng/ép dạ dày không? Đáy quần/đùi thế nào? Vạt áo sau có bị kéo hở cạp lưng không?
+   - 🏃 Khi VẬN ĐỘNG / Vươn tay / Đi lại (Active): Vai và nách có bị căng giằng khi giơ tay không? Quần có co giãn tốt khi bước dài không?
+3. 💡 LỜI KHUYÊN CHỌN SIZE DỄ HIỂU:
+   - Khuyên rõ: Nên giữ size này (nếu thích mặc ôm gọn, tôn dáng đi chơi) hay đổi sang size nào (nếu cần ngồi văn phòng thoải mái, không lo tức bụng)."""
 
 
 def build_stylist_context_prompt(
@@ -23,9 +33,12 @@ def build_stylist_context_prompt(
     fit_diagnostics: Optional[Dict[str, Any]] = None,
     garment_category: str = "tshirt",
     fit_preference: str = "regular",
+    character_name: Optional[str] = None,
 ) -> str:
     """Attach available try-on context without inventing measurements."""
     context_lines = []
+    if character_name:
+        context_lines.append(f"- Bạn đang đóng vai trò là Linh vật đồng hành & Cố vấn may đo: {character_name}. Hãy xưng tên '{character_name}' khi giao tiếp với người dùng một cách thân thiện.")
     if user_profile or size_chart or current_trial_specs or fit_diagnostics:
         context_lines.append("=== NGỮ CẢNH THỬ ĐỒ (chỉ dùng khi liên quan câu hỏi) ===")
         context_lines.append(f"- Loại trang phục: {garment_category.upper()}")
@@ -53,7 +66,18 @@ def build_stylist_context_prompt(
         if current_trial_specs:
             context_lines.append(f"- Trang phục đang thử: {current_trial_specs}")
         if fit_diagnostics:
-            context_lines.append(f"- Đánh giá độ vừa: {fit_diagnostics}")
+            context_lines.append("- Kết quả đo đạc độ dôi & chẩn đoán vùng cơ thể (Fit Diagnostics):")
+            if isinstance(fit_diagnostics, dict) and "zones" in fit_diagnostics:
+                for z in fit_diagnostics.get("zones", []):
+                    z_name = z.get("name", z.get("id", "Vùng"))
+                    b_val = z.get("body_cm", "?")
+                    g_val = z.get("garment_cm", "?")
+                    ease = z.get("ease_cm", 0.0)
+                    st = z.get("status", "good")
+                    st_text = "Chật (kích vải)" if st == "tight" else ("Rộng" if st == "loose" else "Vừa vặn")
+                    context_lines.append(f"  + {z_name}: Người={b_val}cm, Áo/Quần={g_val}cm, Độ dôi={ease:+}cm -> {st_text}")
+            else:
+                context_lines.append(f"  + Chi tiết: {fit_diagnostics}")
         context_lines.append("=== HẾT NGỮ CẢNH ===")
 
     context_lines.append(f"CÂU HỎI CỦA KHÁCH HÀNG: {user_query}")
