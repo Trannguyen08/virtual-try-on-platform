@@ -1,0 +1,23 @@
+{
+  "id": "basic-cotton-tee",
+  "name": "Áo Thun Cotton Compact AR",
+  "category": "tshirt",
+  "normalized_shoulder_width": 1.0,
+  "real_specs_cm": {
+    "shoulder_cm": 44.0,
+    "chest_cm": 98.0,
+    "length_cm": 68.0,
+    "sleeve_cm": 20.0
+  },
+  "sizes": {
+    "S": { "shoulder_cm": 42.0, "chest_cm": 94.0, "length_cm": 66.0 },
+    "M": { "shoulder_cm": 44.0, "chest_cm": 98.0, "length_cm": 68.0 },
+    "L": { "shoulder_cm": 46.0, "chest_cm": 104.0, "length_cm": 71.0 },
+    "XL": { "shoulder_cm": 48.5, "chest_cm": 110.0, "length_cm": 74.0 }
+  },
+  "ar_anchor": {
+    "mid_chest_offset_y": -0.05,
+    "scale_multiplier": 1.08,
+    "depth_offset_z": -0.02
+  }
+}
