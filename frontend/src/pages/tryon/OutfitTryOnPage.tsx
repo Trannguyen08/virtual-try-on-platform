@@ -152,11 +152,12 @@ function readSaved(): { bodyId?: string; choices?: Choices; results?: Results; p
   } catch { return {}; }
 }
 
-export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog, onNavigateModel }: {
+export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog, onNavigateModel, onNavigateArTryOn }: {
   initialGarment?: Product | null;
   initialSize?: string;
   onNavigateCatalog?: () => void;
   onNavigateModel?: () => void;
+  onNavigateArTryOn?: () => void;
 }) {
   const { products, refitStatus, catalogLoaded } = useGarmentProducts();
   const [body, setBody] = useState<BodyBuilderJob | null>(null);
@@ -1381,6 +1382,32 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
     );
   };
 
+  const handleJumpToArLive = () => {
+    const activeChoice = choices[evalSlot] || choices.top || choices.dress || choices.bottom;
+    if (activeChoice?.product) {
+      const prod = activeChoice.product;
+      const hex = prod.colors?.[0]?.hex || '#1e293b';
+      const colorName = prod.colors?.[0]?.name || 'Mặc định';
+      const arGarmentData = {
+        id: prod.id,
+        name: prod.name,
+        category: prod.category,
+        size: activeChoice.size || 'M',
+        color: colorName,
+        hexColor: hex,
+        tag: 'Từ Phòng 3D',
+      };
+      try {
+        localStorage.setItem('vfit.ar_active_garment', JSON.stringify(arGarmentData));
+      } catch (err) {
+        console.warn('Cannot write ar_active_garment:', err);
+      }
+    }
+    if (onNavigateArTryOn) {
+      onNavigateArTryOn();
+    }
+  };
+
   if (restoring) {
     return (
       <div className="outfit-page neo-fit-mode" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', height: '100vh', gap: '1.2rem', background: '#070b14', color: '#00f0ff' }}>
@@ -1713,6 +1740,24 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
               >
                 <span>✨ AI Gợi Ý Size Thông Minh</span>
               </button>
+
+              {/* Nút Chuyển Sang Gương AR Live (Option 1) */}
+              <button
+                type="button"
+                className="vfit-btn-cyber-ar-live"
+                onClick={handleJumpToArLive}
+                title="Mặc trực tiếp món đồ đang chọn lên cơ thể bạn qua Webcam thời gian thực"
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem' }}>
+                  <span style={{ fontSize: '1.15rem' }}>🪞</span>
+                  <span style={{ fontWeight: 800 }}>Soi Gương AR Live</span>
+                </div>
+                <div style={{ fontSize: '0.68rem', color: '#00f0ff', fontWeight: 600, marginTop: '2px' }}>
+                  Thử Trực Tiếp Qua Webcam • Bám Chuyển Động
+                </div>
+              </button>
+
+              {/* Nút Hỏi Cảm Giác Mặc 3 Tư Thế (Linh Vật Chibi) */}
               <button
                 type="button"
                 className="vfit-btn-cyber-ai-assistant"
@@ -1723,7 +1768,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
                   <span style={{ fontSize: '1.05rem' }}>✨</span>
                   <span style={{ fontWeight: 800 }}>Cảm Giác Mặc 3 Tư Thế</span>
                 </div>
-                <div style={{ fontSize: '0.68rem', color: '#00f0ff', fontWeight: 600, marginTop: '2px' }}>
+                <div style={{ fontSize: '0.68rem', color: '#94a3b8', fontWeight: 500, marginTop: '2px' }}>
                   Đứng • Ngồi • Vận Động • Độ Vừa Vặn
                 </div>
               </button>

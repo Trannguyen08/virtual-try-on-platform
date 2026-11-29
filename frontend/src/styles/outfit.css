@@ -1141,6 +1141,30 @@
   box-shadow: 0 0 26px rgba(0, 240, 255, 0.65), inset 0 0 10px rgba(255, 255, 255, 0.4) !important;
 }
 
+/* Nút Chuyển Sang Gương AR Live (Thử Trực Tiếp Qua Webcam) */
+.vfit-btn-cyber-ar-live {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  padding: 0.62rem 0.85rem !important;
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.28) 0%, rgba(59, 130, 246, 0.35) 100%) !important;
+  border: 1.5px solid rgba(0, 240, 255, 0.65) !important;
+  border-radius: 12px !important;
+  color: #ffffff !important;
+  cursor: pointer;
+  box-shadow: 0 0 18px rgba(0, 240, 255, 0.35), inset 0 0 8px rgba(0, 240, 255, 0.15) !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.vfit-btn-cyber-ar-live:hover {
+  filter: brightness(1.2);
+  transform: translateY(-1.5px);
+  border-color: #00f0ff !important;
+  box-shadow: 0 0 26px rgba(0, 240, 255, 0.6), inset 0 0 12px rgba(0, 240, 255, 0.3) !important;
+}
+
 /* Segment Tabs chuyển đổi Áo / Quần / Đầm trong bảng đánh giá Fit M4 */
 .vfit-panel-garment-tabs {
   display: flex;

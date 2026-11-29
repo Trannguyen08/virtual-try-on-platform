@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 
-export type AppTab = 'home' | 'catalog' | 'try-on' | 'model' | 'garment-3d' | 'history' | 'auth';
+export type AppTab = 'home' | 'catalog' | 'try-on' | 'ar-tryon' | 'model' | 'garment-3d' | 'history' | 'auth';
 
 interface NavbarProps {
   currentTab: AppTab;
@@ -47,6 +47,17 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onOpenTr
           onClick={() => navigate('try-on')}
         >
           Phòng thử đồ 3D
+        </button>
+        <button
+          type="button"
+          className={`vfit-nav-item ${currentTab === 'ar-tryon' ? 'active' : ''}`}
+          onClick={() => navigate('ar-tryon')}
+          style={{
+            position: 'relative',
+            color: currentTab === 'ar-tryon' ? '#00f0ff' : undefined,
+          }}
+        >
+          <span style={{ marginRight: '4px' }}>📸</span> Gương AR Live
         </button>
         <button
           type="button"

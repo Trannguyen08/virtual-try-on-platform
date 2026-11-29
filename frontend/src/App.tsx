@@ -15,6 +15,7 @@ import { HomePage } from './pages/home/HomePage';
 import { HistoryPage } from './pages/history/HistoryPage';
 import { OutfitTryOnPage } from './pages/tryon/OutfitTryOnPage';
 import { ModelBuilderPage } from './pages/model/ModelBuilderPage';
+import { ArLiveTryOnPage } from './pages/ar/ArLiveTryOnPage';
 import './styles/auth.css';
 import './styles/home.css';
 import './styles/tryon.css';
@@ -29,6 +30,7 @@ const TAB_PATHS: Record<AppTab, string> = {
   home: '/',
   catalog: '/catalog',
   'try-on': '/try-on',
+  'ar-tryon': '/ar-tryon',
   model: '/model',
   'garment-3d': '/garment-3d',
   history: '/history',
@@ -178,7 +180,16 @@ const MainContent: React.FC = () => {
               initialSize={selectedSize}
               onNavigateCatalog={() => navigate('catalog')}
               onNavigateModel={() => navigate('model')}
+              onNavigateArTryOn={() => navigate('ar-tryon')}
             />
+            </ErrorBoundary>
+          </div>
+        )}
+
+        {currentTab === 'ar-tryon' && (
+          <div style={{ paddingTop: '4.5rem', width: '100%', minHeight: '100vh', boxSizing: 'border-box' }}>
+            <ErrorBoundary fallbackTitle="Không thể tải Gương Thử Đồ AR Live">
+              <ArLiveTryOnPage onNavigateToTryOn={() => navigate('try-on')} />
             </ErrorBoundary>
           </div>
         )}
