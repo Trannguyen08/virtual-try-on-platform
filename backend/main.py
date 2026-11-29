@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.api import (
     ai,
+    ar_vton,
     assets,
     body_builder,
     garments,
@@ -102,7 +103,7 @@ def create_app(
     )
     register_error_handlers(app)
     app.include_router(health.router)
-    for router in (ai.router, products.router, garments.router, tryon.router, image_tryon.router,
+    for router in (ai.router, ar_vton.router, products.router, garments.router, tryon.router, image_tryon.router,
                    jobs.router, assets.router, body_builder.router):
         app.include_router(router, prefix="/api")
     app.include_router(ai.router, prefix="/api/v1")

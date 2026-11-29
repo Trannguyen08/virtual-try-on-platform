@@ -86,3 +86,6 @@ ai/models/weights/
 
 # Agent memory & active context
 .agents/memory/
+
+# Local AI VTON cloned weights & repos (RTX 3060)
+/external/
