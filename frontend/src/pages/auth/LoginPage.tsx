@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import { AuthApiError } from '../../api/authTypes';
+import { AuthApiError, User } from '../../api/authTypes';
 import { AuthLayout } from '../../components/auth/AuthLayout';
 import { SocialLoginButtons } from '../../components/auth/SocialLoginButtons';
 import { useToast } from '../../context/ToastContext';
@@ -10,7 +10,7 @@ interface LoginPageProps {
   onNavigateToRegister?: () => void;
   onNavigateToForgotPassword?: () => void;
   onNavigateToVerifyOtp?: (email: string) => void;
-  onLoginSuccess?: () => void;
+  onLoginSuccess?: (user: User) => void;
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({
@@ -49,9 +49,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     clearError();
     setIsSubmitting(true);
     try {
-      await login({ email: cleanEmail, password, rememberMe: true });
+      const loggedInUser = await login({ email: cleanEmail, password, rememberMe: true });
       if (onLoginSuccess) {
-        onLoginSuccess();
+        onLoginSuccess(loggedInUser);
       }
     } catch (err: unknown) {
       if (err instanceof AuthApiError) {

@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import unicodedata
 import uuid
 from datetime import datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.db.models import (
@@ -16,6 +17,41 @@ from backend.db.models import (
     UserRecord,
     utc_now,
 )
+
+AUDIT_EVENT_LABELS_VI: dict[str, str] = {
+    "login_success": "Đăng nhập thành công",
+    "login_failed": "Đăng nhập sai thông tin",
+    "login_blocked_locked": "Chặn đăng nhập (đang khóa)",
+    "google_login_success": "Đăng nhập Google",
+    "logout": "Đăng xuất",
+    "register": "Đăng ký tài khoản",
+    "register_conflict": "Đăng ký trùng email",
+    "register_otp_reissued": "Gửi lại OTP đăng ký",
+    "verify_otp_success": "Xác thực OTP thành công",
+    "verify_otp_failed": "Nhập sai mã OTP",
+    "otp_resent": "Yêu cầu gửi lại OTP",
+    "forgot_password_otp_sent": "Gửi OTP quên mật khẩu",
+    "forgot_password_unknown_email": "Quên mật khẩu (email lạ)",
+    "forgot_password_google_only_blocked": "Chặn đổi MK tài khoản Google",
+    "reset_password_success": "Đặt lại mật khẩu",
+    "reset_password_otp_failed": "Sai OTP đặt lại mật khẩu",
+    "account_locked": "Khóa tài khoản (>4 lần sai)",
+    "refresh_token_reuse_detected": "Thu hồi phiên (token dùng lại)",
+    "profile_updated": "Cập nhật hồ sơ",
+    "change_password_success": "Đổi mật khẩu thành công",
+    "change_password_failed": "Đổi mật khẩu sai MK cũ",
+    "admin_user_status_changed": "Admin đổi trạng thái tài khoản",
+    "admin_user_unlocked": "Admin mở khóa tài khoản",
+}
+
+
+def normalize_vi(text: str | None) -> str:
+    """Normalize Vietnamese text by folding accents and đ/Đ to ASCII lowercase."""
+    if not text:
+        return ""
+    decomposed = unicodedata.normalize("NFD", text)
+    stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+    return stripped.replace("đ", "d").replace("Đ", "d").lower().strip()
 
 
 class AuthRepository:
@@ -37,6 +73,44 @@ class AuthRepository:
                 select(UserRecord).order_by(UserRecord.created_at.desc()).limit(limit)
             )
         )
+
+    def list_users_paginated(
+        self,
+        session: Session,
+        *,
+        page: int = 1,
+        page_size: int = 10,
+        search: str | None = None,
+        role: str | None = None,
+        is_active: bool | None = None,
+        locked_only: bool = False,
+    ) -> tuple[list[UserRecord], int]:
+        stmt = select(UserRecord)
+        if role in {"user", "admin"}:
+            stmt = stmt.where(UserRecord.role == role)
+        if is_active is not None:
+            stmt = stmt.where(UserRecord.is_active.is_(is_active))
+        if locked_only:
+            stmt = stmt.where(
+                UserRecord.locked_until.is_not(None),
+                UserRecord.locked_until > utc_now(),
+            )
+        ordered = stmt.order_by(UserRecord.created_at.desc(), UserRecord.id.asc())
+        offset = max(0, (page - 1) * page_size)
+
+        query_norm = normalize_vi(search)
+        if query_norm:
+            all_rows = list(session.scalars(ordered))
+            matched = [
+                u
+                for u in all_rows
+                if query_norm in normalize_vi(u.email) or query_norm in normalize_vi(u.full_name)
+            ]
+            return matched[offset : offset + page_size], len(matched)
+
+        total = int(session.scalar(select(func.count()).select_from(stmt.subquery())) or 0)
+        items = list(session.scalars(ordered.offset(offset).limit(page_size)))
+        return items, total
 
     def create_user(
         self,
@@ -223,3 +297,130 @@ class AuthRepository:
             detail=(detail or "")[:255] or None,
             created_at=utc_now(),
         ))
+
+    def list_audit_logs(
+        self,
+        session: Session,
+        *,
+        event_type: str | None = None,
+        email: str | None = None,
+        limit: int = 100,
+    ) -> list[AuthAuditLogRecord]:
+        stmt = select(AuthAuditLogRecord)
+        if event_type:
+            stmt = stmt.where(AuthAuditLogRecord.event_type == event_type.strip())
+        if email:
+            stmt = stmt.where(AuthAuditLogRecord.email == email.lower().strip())
+        return list(
+            session.scalars(
+                stmt.order_by(AuthAuditLogRecord.created_at.desc(), AuthAuditLogRecord.id.desc()).limit(limit)
+            )
+        )
+
+    def list_audit_logs_paginated(
+        self,
+        session: Session,
+        *,
+        page: int = 1,
+        page_size: int = 10,
+        event_type: str | None = None,
+        search: str | None = None,
+        success: bool | None = None,
+        risk_only: bool = False,
+        risk_events: tuple[str, ...] = (),
+    ) -> tuple[list[tuple[AuthAuditLogRecord, str | None]], int]:
+        stmt = select(AuthAuditLogRecord, UserRecord.email).outerjoin(
+            UserRecord, AuthAuditLogRecord.user_id == UserRecord.id
+        )
+        if event_type and event_type.strip():
+            stmt = stmt.where(AuthAuditLogRecord.event_type == event_type.strip())
+        if success is not None:
+            stmt = stmt.where(AuthAuditLogRecord.success.is_(success))
+        if risk_only:
+            if risk_events:
+                stmt = stmt.where(
+                    or_(
+                        AuthAuditLogRecord.success.is_(False),
+                        AuthAuditLogRecord.event_type.in_(risk_events),
+                    )
+                )
+            else:
+                stmt = stmt.where(AuthAuditLogRecord.success.is_(False))
+        ordered = stmt.order_by(AuthAuditLogRecord.created_at.desc(), AuthAuditLogRecord.id.desc())
+        offset = max(0, (page - 1) * page_size)
+
+        query_norm = normalize_vi(search)
+        if query_norm:
+            all_rows = list(session.execute(ordered).all())
+            matched: list[tuple[AuthAuditLogRecord, str | None]] = []
+            for log_row, joined_email in all_rows:
+                email_val = log_row.email or joined_email or ""
+                label_vi = AUDIT_EVENT_LABELS_VI.get(log_row.event_type, "")
+                if (
+                    query_norm in normalize_vi(email_val)
+                    or query_norm in normalize_vi(log_row.event_type)
+                    or query_norm in normalize_vi(label_vi)
+                ):
+                    matched.append((log_row, joined_email))
+            return matched[offset : offset + page_size], len(matched)
+
+        total = int(session.scalar(select(func.count()).select_from(stmt.subquery())) or 0)
+        rows = list(session.execute(ordered.offset(offset).limit(page_size)).all())
+        return [(row[0], row[1]) for row in rows], total
+
+    def get_admin_overview_counts(
+        self,
+        session: Session,
+        *,
+        risk_events: tuple[str, ...] = (),
+    ) -> dict[str, int]:
+        now = utc_now()
+        total_users = int(session.scalar(select(func.count()).select_from(UserRecord)) or 0)
+        active_users = int(
+            session.scalar(select(func.count()).select_from(UserRecord).where(UserRecord.is_active.is_(True))) or 0
+        )
+        locked_users = int(
+            session.scalar(
+                select(func.count())
+                .select_from(UserRecord)
+                .where(UserRecord.locked_until.is_not(None), UserRecord.locked_until > now)
+            )
+            or 0
+        )
+        google_users = int(
+            session.scalar(select(func.count()).select_from(UserRecord).where(UserRecord.provider == "google")) or 0
+        )
+        verified_users = int(
+            session.scalar(select(func.count()).select_from(UserRecord).where(UserRecord.is_verified.is_(True))) or 0
+        )
+        admin_users = int(
+            session.scalar(select(func.count()).select_from(UserRecord).where(UserRecord.role == "admin")) or 0
+        )
+        total_audit_logs = int(session.scalar(select(func.count()).select_from(AuthAuditLogRecord)) or 0)
+        risk_filter = (
+            or_(AuthAuditLogRecord.success.is_(False), AuthAuditLogRecord.event_type.in_(risk_events))
+            if risk_events
+            else AuthAuditLogRecord.success.is_(False)
+        )
+        risk_audit_logs = int(
+            session.scalar(select(func.count()).select_from(AuthAuditLogRecord).where(risk_filter)) or 0
+        )
+        return {
+            "total_users": total_users,
+            "active_users": active_users,
+            "locked_users": locked_users,
+            "google_users": google_users,
+            "local_users": max(0, total_users - google_users),
+            "verified_users": verified_users,
+            "admin_users": admin_users,
+            "total_audit_logs": total_audit_logs,
+            "risk_audit_logs": risk_audit_logs,
+        }
+
+    def list_distinct_audit_event_types(self, session: Session) -> list[str]:
+        rows = session.scalars(
+            select(AuthAuditLogRecord.event_type)
+            .distinct()
+            .order_by(AuthAuditLogRecord.event_type.asc())
+        ).all()
+        return [str(r) for r in rows if r]

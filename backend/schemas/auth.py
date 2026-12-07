@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Generic, Literal, TypeVar
 
 from pydantic import EmailStr, Field, field_validator, model_validator
 
 from backend.core.security import sanitize_display_name, validate_password_strength
 from backend.schemas.common import ContractModel
+
+ItemT = TypeVar("ItemT")
 
 
 class RegisterRequest(ContractModel):
@@ -116,6 +118,61 @@ class GoogleAuthRequest(ContractModel):
     id_token: str = Field(min_length=10, max_length=4096)
 
 
+class BodyProfileSchema(ContractModel):
+    height_cm: float | None = Field(default=None, ge=100, le=250)
+    weight_kg: float | None = Field(default=None, ge=25, le=250)
+    chest_cm: float | None = Field(default=None, ge=50, le=180)
+    waist_cm: float | None = Field(default=None, ge=40, le=180)
+    hip_cm: float | None = Field(default=None, ge=50, le=190)
+
+
+class UpdateProfileRequest(ContractModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    avatar_url: str | None = Field(default=None, max_length=512)
+    body_profile: BodyProfileSchema | None = None
+
+    @field_validator("full_name")
+    @classmethod
+    def check_full_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return sanitize_display_name(value)
+
+    @field_validator("avatar_url")
+    @classmethod
+    def check_avatar_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if not (cleaned.startswith("https://") or cleaned.startswith("http://")):
+            raise ValueError("Avatar URL phải bắt đầu bằng http:// hoặc https://")
+        return cleaned
+
+
+class ChangePasswordRequest(ContractModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+    confirm_password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def check_password_strength(cls, value: str) -> str:
+        reason = validate_password_strength(value)
+        if reason:
+            raise ValueError(reason)
+        return value
+
+    @model_validator(mode="after")
+    def check_passwords(self) -> ChangePasswordRequest:
+        if self.new_password != self.confirm_password:
+            raise ValueError("Mật khẩu mới xác nhận không khớp")
+        if self.new_password == self.current_password:
+            raise ValueError("Mật khẩu mới phải khác mật khẩu hiện tại")
+        return self
+
+
 class UserPublicResponse(ContractModel):
     id: str
     email: str
@@ -124,7 +181,55 @@ class UserPublicResponse(ContractModel):
     provider: Literal["local", "google"]
     avatarUrl: str | None = None
     isVerified: bool
+    hasPassword: bool = True
+    bodyProfile: BodyProfileSchema | None = None
     createdAt: datetime
+
+
+class AdminUserResponse(UserPublicResponse):
+    isActive: bool
+    failedLoginAttempts: int
+    lockedUntil: datetime | None = None
+    lastLoginAt: datetime | None = None
+
+
+class AdminUpdateUserStatusRequest(ContractModel):
+    is_active: bool
+
+
+class AuditLogResponse(ContractModel):
+    id: int
+    user_id: str | None = None
+    email: str | None = None
+    event_type: str
+    ip_address: str | None = None
+    user_agent: str | None = None
+    success: bool
+    detail: str | None = None
+    created_at: datetime
+
+
+class PaginatedResponse(ContractModel, Generic[ItemT]):
+    items: list[ItemT]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+
+
+class AdminOverviewStatsResponse(ContractModel):
+    total_users: int
+    active_users: int
+    locked_users: int
+    google_users: int
+    local_users: int
+    verified_users: int
+    admin_users: int
+    total_audit_logs: int
+    risk_audit_logs: int
+    cache_backend: str
+    recent_logs: list[AuditLogResponse]
+    event_types: list[str]
 
 
 class AuthTokenResponse(ContractModel):

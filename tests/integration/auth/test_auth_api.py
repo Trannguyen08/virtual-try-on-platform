@@ -25,6 +25,7 @@ def _make_test_client(tmp_path: Path, *, google_client_id: str = "", google_veri
         smtp_host="",
         smtp_user="",
         smtp_password="",
+        redis_url="",
         google_client_id=google_client_id,
         google_client_secret="test-secret" if google_client_id else "",
         auth_rate_limit_max_requests=50,
@@ -242,3 +243,271 @@ def test_google_only_account_cannot_forgot_password_tc_auth_19(tmp_path: Path):
         assert fp_res.status_code == 400
         assert fp_res.json()["error"]["code"] == "GOOGLE_ACCOUNT_ONLY"
         assert len(app.state.email_service.outbox) == 0
+
+
+def test_profile_update_and_change_password_tc_auth_20_21(tmp_path: Path):
+    """
+    Test Case ID: TC-AUTH-20, TC-AUTH-21
+    Target: Update profile name/avatar/body_profile and change password revoking old sessions.
+    Expected: PUT /api/auth/me persists updates; POST /api/auth/change-password revokes old refresh token
+              and allows login only with the new password; Google-only blocked with 400.
+    """
+    def fake_verifier(id_token: str, settings: Settings):
+        return {
+            "sub": "google-cp-sub",
+            "email": "google.cp@gmail.com",
+            "email_verified": "true",
+            "name": "Google CP",
+            "aud": settings.google_client_id,
+        }
+
+    client, app = _make_test_client(
+        tmp_path,
+        google_client_id="mock-google-client-id",
+        google_verifier=fake_verifier,
+    )
+    with client:
+        with app.state.sessions() as session:
+            seed_auth_users(session)
+
+        login_res = client.post("/api/auth/login", json={
+            "email": "user@tryon.dev",
+            "password": "User@123456",
+        })
+        assert login_res.status_code == 200
+        token = login_res.json()["data"]["access_token"]
+        old_refresh = login_res.cookies.get("vfit_refresh_token")
+
+        upd_res = client.put(
+            "/api/auth/me",
+            headers={"Authorization": f"Bearer {token}"},
+            json={
+                "full_name": "Updated TryOn User",
+                "avatar_url": "https://example.com/new-avatar.png",
+                "body_profile": {"height_cm": 172.0, "weight_kg": 64.5, "chest_cm": 92.0},
+            },
+        )
+        assert upd_res.status_code == 200
+        upd_data = upd_res.json()["data"]
+        assert upd_data["name"] == "Updated TryOn User"
+        assert upd_data["bodyProfile"]["height_cm"] == 172.0
+        assert upd_data["hasPassword"] is True
+
+        # Wrong current password rejected
+        bad_cp = client.post(
+            "/api/auth/change-password",
+            headers={"Authorization": f"Bearer {token}"},
+            json={
+                "current_password": "WrongOld@Password1",
+                "new_password": "BrandNew@Password2",
+                "confirm_password": "BrandNew@Password2",
+            },
+        )
+        assert bad_cp.status_code == 400
+        assert bad_cp.json()["error"]["code"] == "INVALID_CURRENT_PASSWORD"
+
+        # Valid password change succeeds and revokes old refresh token
+        ok_cp = client.post(
+            "/api/auth/change-password",
+            headers={"Authorization": f"Bearer {token}"},
+            json={
+                "current_password": "User@123456",
+                "new_password": "BrandNew@Password2",
+                "confirm_password": "BrandNew@Password2",
+            },
+        )
+        assert ok_cp.status_code == 200
+        new_refresh = ok_cp.cookies.get("vfit_refresh_token")
+        assert new_refresh and new_refresh != old_refresh
+
+        # Old refresh token is revoked
+        client.cookies.set("vfit_refresh_token", old_refresh)
+        assert client.post("/api/auth/refresh").status_code == 401
+
+        # Google-only account cannot change password
+        g_login = client.post("/api/auth/google", json={"id_token": "mock-token"})
+        assert g_login.status_code == 200
+        g_token = g_login.json()["data"]["access_token"]
+        assert g_login.json()["data"]["user"]["hasPassword"] is False
+        g_cp = client.post(
+            "/api/auth/change-password",
+            headers={"Authorization": f"Bearer {g_token}"},
+            json={
+                "current_password": "User@123456",
+                "new_password": "BrandNew@Password2",
+                "confirm_password": "BrandNew@Password2",
+            },
+        )
+        assert g_cp.status_code == 400
+        assert g_cp.json()["error"]["code"] == "GOOGLE_ACCOUNT_ONLY"
+
+
+def test_admin_user_management_unlock_and_audit_logs_tc_auth_22(tmp_path: Path):
+    """
+    Test Case ID: TC-AUTH-22
+    Target: Admin can list users, unlock a 423-locked account, disable/enable a user, and view audit logs.
+    Expected: Admin endpoints succeed, self-disable returns 400 CANNOT_DISABLE_SELF, disabled user cannot login.
+    """
+    client, app = _make_test_client(tmp_path)
+    with client:
+        with app.state.sessions() as session:
+            seed_auth_users(session)
+
+        # Lock user@tryon.dev by failing > 4 times
+        for i in range(5):
+            client.post("/api/auth/login", json={"email": "user@tryon.dev", "password": f"Wrong!{i}"})
+        assert client.post("/api/auth/login", json={"email": "user@tryon.dev", "password": "User@123456"}).status_code == 423
+
+        admin_login = client.post("/api/auth/login", json={
+            "email": "admin@tryon.dev",
+            "password": "Admin@123456",
+        })
+        assert admin_login.status_code == 200
+        admin_token = admin_login.json()["data"]["access_token"]
+        admin_id = admin_login.json()["data"]["user"]["id"]
+        headers = {"Authorization": f"Bearer {admin_token}"}
+
+        users_res = client.get("/api/auth/admin/users?page=1&page_size=10", headers=headers)
+        assert users_res.status_code == 200
+        users_page = users_res.json()["data"]
+        assert users_page["page"] == 1
+        assert users_page["page_size"] == 10
+        users_list = users_page["items"]
+        target = next(u for u in users_list if u["email"] == "user@tryon.dev")
+        assert target["lockedUntil"] is not None
+
+        # Unlock user
+        unlock_res = client.post(f"/api/auth/admin/users/{target['id']}/unlock", headers=headers)
+        assert unlock_res.status_code == 200
+        assert unlock_res.json()["data"]["lockedUntil"] is None
+
+        # User can now login again
+        assert client.post("/api/auth/login", json={
+            "email": "user@tryon.dev",
+            "password": "User@123456",
+        }).status_code == 200
+
+        # Admin cannot disable self
+        self_disable = client.put(
+            f"/api/auth/admin/users/{admin_id}/status",
+            headers=headers,
+            json={"is_active": False},
+        )
+        assert self_disable.status_code == 400
+        assert self_disable.json()["error"]["code"] == "CANNOT_DISABLE_SELF"
+
+        # Disable target user -> blocks login
+        dis_res = client.put(
+            f"/api/auth/admin/users/{target['id']}/status",
+            headers=headers,
+            json={"is_active": False},
+        )
+        assert dis_res.status_code == 200
+        assert dis_res.json()["data"]["isActive"] is False
+        assert client.post("/api/auth/login", json={
+            "email": "user@tryon.dev",
+            "password": "User@123456",
+        }).status_code == 403
+
+        # Re-enable target user
+        en_res = client.put(
+            f"/api/auth/admin/users/{target['id']}/status",
+            headers=headers,
+            json={"is_active": True},
+        )
+        assert en_res.status_code == 200
+        assert en_res.json()["data"]["isActive"] is True
+
+        # Audit logs contain recorded events
+        logs_res = client.get("/api/auth/admin/audit-logs?page=1&page_size=50", headers=headers)
+        assert logs_res.status_code == 200
+        events = {row["event_type"] for row in logs_res.json()["data"]["items"]}
+        assert {"account_locked", "admin_user_unlocked", "admin_user_status_changed"}.issubset(events)
+
+
+def test_admin_pagination_10_per_page_and_cache_invalidation_tc_auth_23(tmp_path: Path):
+    """
+    Test Case ID: TC-AUTH-23
+    Target: Admin 10-per-page pagination, /admin/overview stats, and cache invalidation on mutation.
+    Expected: 15 total users split across 2 pages (10 + 5); cached responses stay fast and invalidate on write.
+    """
+    from backend.db.models import UserRecord
+    from backend.core.security import hash_password
+
+    client, app = _make_test_client(tmp_path)
+    with client:
+        with app.state.sessions() as session:
+            seed_auth_users(session)
+        with app.state.sessions.begin() as session:
+            pw_hash = hash_password("Sample@123456")
+            for idx in range(13):
+                session.add(
+                    UserRecord(
+                        id=f"usr-paged-{idx:02d}",
+                        email=f"paged{idx:02d}@tryon.dev",
+                        full_name="Trần Chí Nguyên" if idx == 0 else f"Paged User {idx:02d}",
+                        password_hash=pw_hash,
+                        role="user",
+                        provider="local",
+                        is_verified=True,
+                        is_active=True,
+                    )
+                )
+
+        admin_login = client.post("/api/auth/login", json={
+            "email": "admin@tryon.dev",
+            "password": "Admin@123456",
+        })
+        assert admin_login.status_code == 200
+        headers = {"Authorization": f"Bearer {admin_login.json()['data']['access_token']}"}
+
+        # Page 1 defaults to 10 items
+        p1 = client.get("/api/auth/admin/users?page=1&page_size=10", headers=headers)
+        assert p1.status_code == 200
+        p1_data = p1.json()["data"]
+        assert p1_data["total"] == 15
+        assert p1_data["page"] == 1
+        assert p1_data["page_size"] == 10
+        assert p1_data["total_pages"] == 2
+        assert len(p1_data["items"]) == 10
+
+        # Page 2 returns remaining 5 items with no overlap
+        p2 = client.get("/api/auth/admin/users?page=2&page_size=10", headers=headers)
+        assert p2.status_code == 200
+        p2_data = p2.json()["data"]
+        assert len(p2_data["items"]) == 5
+        ids_p1 = {u["id"] for u in p1_data["items"]}
+        ids_p2 = {u["id"] for u in p2_data["items"]}
+        assert ids_p1.isdisjoint(ids_p2)
+
+        # Overview endpoint returns aggregate counts & cache backend
+        ov1 = client.get("/api/auth/admin/overview", headers=headers)
+        assert ov1.status_code == 200
+        ov1_data = ov1.json()["data"]
+        assert ov1_data["total_users"] == 15
+        assert ov1_data["active_users"] == 15
+        assert ov1_data["cache_backend"] in {"redis", "memory_fallback"}
+
+        # Mutation invalidates cache immediately
+        target_id = next(u["id"] for u in p1_data["items"] if u["role"] == "user")
+        upd = client.put(
+            f"/api/auth/admin/users/{target_id}/status",
+            headers=headers,
+            json={"is_active": False},
+        )
+        assert upd.status_code == 200
+
+        ov2 = client.get("/api/auth/admin/overview", headers=headers)
+        assert ov2.status_code == 200
+        assert ov2.json()["data"]["active_users"] == 14
+
+        # Accent-insensitive Vietnamese search on users & audit logs
+        vi_user = client.get("/api/auth/admin/users?search=tran+chi+nguyen", headers=headers)
+        assert vi_user.status_code == 200
+        assert vi_user.json()["data"]["total"] == 1
+        assert vi_user.json()["data"]["items"][0]["name"] == "Trần Chí Nguyên"
+
+        vi_logs = client.get("/api/auth/admin/audit-logs?search=dang+nhap", headers=headers)
+        assert vi_logs.status_code == 200
+        assert vi_logs.json()["data"]["total"] >= 1
+        assert any(r["event_type"] == "login_success" for r in vi_logs.json()["data"]["items"])

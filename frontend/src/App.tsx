@@ -12,8 +12,10 @@ import { MOCK_PRODUCTS, Product } from './data/mockProducts';
 import { TryOnHistoryItem } from './data/mockHistory';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { LoginPage } from './pages/auth/LoginPage';
+import { ProfilePage } from './pages/auth/ProfilePage';
 import { RegisterPage } from './pages/auth/RegisterPage';
 import { VerifyOtpPage } from './pages/auth/VerifyOtpPage';
+import { AdminPage } from './pages/admin/AdminPage';
 import { CatalogPage } from './pages/catalog/CatalogPage';
 import { HomePage } from './pages/home/HomePage';
 import { HistoryPage } from './pages/history/HistoryPage';
@@ -21,6 +23,8 @@ import { OutfitTryOnPage } from './pages/tryon/OutfitTryOnPage';
 import { ModelBuilderPage } from './pages/model/ModelBuilderPage';
 import { ArLiveTryOnPage } from './pages/ar/ArLiveTryOnPage';
 import './styles/auth.css';
+import './styles/account.css';
+import './styles/admin.css';
 import './styles/toast.css';
 import './styles/home.css';
 import './styles/tryon.css';
@@ -40,6 +44,8 @@ const TAB_PATHS: Record<AppTab, string> = {
   'garment-3d': '/garment-3d',
   history: '/history',
   auth: '/auth',
+  profile: '/profile',
+  admin: '/admin',
 };
 
 type AuthView = 'login' | 'register' | 'verify-otp' | 'forgot-password';
@@ -58,10 +64,13 @@ const authViewFromPath = (): AuthView => {
 };
 
 const tabFromPath = (): AppTab => {
-  if (window.location.pathname === '/garment3d.html') return 'garment-3d';
-  if (Object.values(AUTH_PATHS).includes(window.location.pathname)) return 'auth';
+  const path = window.location.pathname;
+  if (path === '/garment3d.html') return 'garment-3d';
+  if (path === '/admin' || path.startsWith('/admin/')) return 'admin';
+  if (path === '/profile' || path.startsWith('/profile/')) return 'profile';
+  if (Object.values(AUTH_PATHS).includes(path)) return 'auth';
   const entry = (Object.entries(TAB_PATHS) as [AppTab, string][])
-    .find(([, path]) => path === window.location.pathname);
+    .find(([, p]) => p === path);
   return entry?.[0] ?? 'home';
 };
 
@@ -91,7 +100,12 @@ const MainContent: React.FC = () => {
       setPendingOtpEmail('');
     }
     setCurrentTab(tab);
-    const path = tab === 'auth' ? AUTH_PATHS.login : TAB_PATHS[tab];
+    const path =
+      tab === 'auth'
+        ? AUTH_PATHS.login
+        : tab === 'admin'
+          ? '/admin/overview'
+          : TAB_PATHS[tab];
     if (window.location.pathname !== path) window.history.pushState(null, '', path);
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
@@ -172,7 +186,9 @@ const MainContent: React.FC = () => {
             onNavigateToRegister={() => navigateAuth('register')}
             onNavigateToForgotPassword={() => navigateAuth('forgot-password')}
             onNavigateToVerifyOtp={(email) => navigateAuth('verify-otp', email)}
-            onLoginSuccess={() => navigate('home')}
+            onLoginSuccess={(loggedInUser) =>
+              navigate(loggedInUser.role === 'admin' ? 'admin' : 'home')
+            }
           />
         )}
         {authView === 'register' && (
@@ -198,6 +214,16 @@ const MainContent: React.FC = () => {
           />
         )}
       </div>
+    );
+  }
+
+  // Giao diện Admin độc lập (Sidebar + Topbar riêng, không dùng Header/Footer của User)
+  if (currentTab === 'admin') {
+    return (
+      <AdminPage
+        onNavigateHome={() => navigate('home')}
+        onLogoutRedirect={() => navigateAuth('login')}
+      />
     );
   }
 
@@ -280,6 +306,13 @@ const MainContent: React.FC = () => {
             onStartTryOn={handleStartTryOn}
             onView3DItem={handleView3DFromHistory}
             onReTryItem={handleView3DFromHistory}
+          />
+        )}
+
+        {currentTab === 'profile' && (
+          <ProfilePage
+            onNavigateHome={() => navigate('home')}
+            onNavigateAuth={() => navigate('auth')}
           />
         )}
       </main>

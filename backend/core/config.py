@@ -99,6 +99,12 @@ class Settings:
         default_factory=lambda: _env_int("OTP_RESEND_COOLDOWN_SECONDS", 60)
     )
 
+    # Redis Cache
+    redis_url: str = field(default_factory=lambda: os.getenv("REDIS_URL", "").strip())
+    redis_cache_ttl_seconds: int = field(
+        default_factory=lambda: _env_int("REDIS_CACHE_TTL_SECONDS", 30)
+    )
+
     def __post_init__(self) -> None:
         if "*" in self.cors_origins:
             raise ValueError("CORS_ORIGINS must list explicit origins")

@@ -22,6 +22,7 @@ def _sec_client(tmp_path: Path) -> tuple[TestClient, object, Settings]:
         smtp_host="",
         smtp_user="",
         smtp_password="",
+        redis_url="",
         google_client_id="",
         google_client_secret="",
         auth_rate_limit_max_requests=100,
@@ -281,4 +282,36 @@ def test_security_privilege_escalation_role_tampering_tc_sec_06(tmp_path: Path):
             headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert admin_res.status_code == 200
-        assert len(admin_res.json()["data"]) >= 2
+        assert len(admin_res.json()["data"]["items"]) >= 2
+
+        # 5. Profile mass-assignment tampering ({"role": "admin"} / {"is_active": False}) and javascript: avatar XSS blocked
+        assert client.put(
+            "/api/auth/me",
+            headers={"Authorization": f"Bearer {user_token}"},
+            json={"full_name": "Try Escalate", "role": "admin"},
+        ).status_code == 422
+
+        assert client.put(
+            "/api/auth/me",
+            headers={"Authorization": f"Bearer {user_token}"},
+            json={"avatar_url": "javascript:alert(1)"},
+        ).status_code == 422
+
+        # 6. Standard user cannot call any admin mutation, overview, or audit-log endpoint (403)
+        assert client.get(
+            "/api/auth/admin/overview",
+            headers={"Authorization": f"Bearer {user_token}"},
+        ).status_code == 403
+        assert client.get(
+            "/api/auth/admin/audit-logs",
+            headers={"Authorization": f"Bearer {user_token}"},
+        ).status_code == 403
+        assert client.put(
+            f"/api/auth/admin/users/{normal_user_id}/status",
+            headers={"Authorization": f"Bearer {user_token}"},
+            json={"is_active": False},
+        ).status_code == 403
+        assert client.post(
+            f"/api/auth/admin/users/{normal_user_id}/unlock",
+            headers={"Authorization": f"Bearer {user_token}"},
+        ).status_code == 403

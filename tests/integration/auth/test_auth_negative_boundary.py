@@ -22,6 +22,7 @@ def _client(tmp_path: Path, *, rate_limit: int = 40) -> tuple[TestClient, object
         smtp_host="",
         smtp_user="",
         smtp_password="",
+        redis_url="",
         auth_rate_limit_max_requests=rate_limit,
         auth_rate_limit_window_seconds=60,
         auth_max_failed_attempts=4,

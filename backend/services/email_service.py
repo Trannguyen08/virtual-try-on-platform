@@ -117,3 +117,22 @@ class EmailService:
                 "EMAIL_DELIVERY_FAILED",
                 "Không thể gửi email OTP qua máy chủ SMTP. Vui lòng kiểm tra cấu hình SMTP hoặc thử lại sau.",
             ) from exc
+
+    def send_otp_email_background(
+        self,
+        *,
+        to_email: str,
+        full_name: str,
+        otp_code: str,
+        purpose: str,
+    ) -> None:
+        """Fire-and-forget wrapper for FastAPI BackgroundTasks; logs failure safely."""
+        try:
+            self.send_otp_email(
+                to_email=to_email,
+                full_name=full_name,
+                otp_code=otp_code,
+                purpose=purpose,
+            )
+        except Exception as exc:
+            logger.error("Background OTP email dispatch failed for %s: %s", to_email, type(exc).__name__)

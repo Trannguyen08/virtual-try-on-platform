@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
+import math
 import secrets
 import uuid
 from dataclasses import dataclass
@@ -12,6 +14,7 @@ from urllib.parse import urlencode
 
 import httpx
 import jwt
+from fastapi import BackgroundTasks
 from sqlalchemy.orm import Session, sessionmaker
 
 from backend.core.config import Settings
@@ -33,12 +36,34 @@ from backend.core.security import (
 )
 from backend.db.auth_repository import AuthRepository
 from backend.db.models import UserRecord
-from backend.schemas.auth import AuthTokenResponse, MessageResponse, UserPublicResponse
+from backend.schemas.auth import (
+    AdminOverviewStatsResponse,
+    AdminUserResponse,
+    AuditLogResponse,
+    AuthTokenResponse,
+    BodyProfileSchema,
+    MessageResponse,
+    PaginatedResponse,
+    UserPublicResponse,
+)
+from backend.services.cache_service import CacheService
 from backend.services.email_service import EmailService
 
 logger = logging.getLogger(__name__)
 
 GoogleTokenVerifier = Callable[[str, Settings], dict[str, Any]]
+
+ADMIN_CACHE_PREFIX = "vfit:auth:admin:"
+HIGH_RISK_AUDIT_EVENTS: tuple[str, ...] = (
+    "login_failed",
+    "login_blocked_locked",
+    "account_locked",
+    "refresh_token_reuse_detected",
+    "verify_otp_failed",
+    "reset_password_otp_failed",
+    "forgot_password_google_only_blocked",
+    "change_password_failed",
+)
 
 
 @dataclass(frozen=True)
@@ -83,6 +108,11 @@ def _google_only_reset_error() -> AppException:
 
 
 def to_public_user(user: UserRecord) -> UserPublicResponse:
+    body_profile = (
+        BodyProfileSchema.model_validate(user.body_profile_json)
+        if user.body_profile_json
+        else None
+    )
     return UserPublicResponse(
         id=user.id,
         email=user.email,
@@ -91,7 +121,20 @@ def to_public_user(user: UserRecord) -> UserPublicResponse:
         provider=user.provider,  # type: ignore[arg-type]
         avatarUrl=user.avatar_url,
         isVerified=user.is_verified,
+        hasPassword=bool(user.password_hash),
+        bodyProfile=body_profile,
         createdAt=ensure_utc(user.created_at),
+    )
+
+
+def to_admin_user(user: UserRecord) -> AdminUserResponse:
+    pub = to_public_user(user)
+    return AdminUserResponse(
+        **pub.model_dump(),
+        isActive=user.is_active,
+        failedLoginAttempts=user.failed_login_attempts,
+        lockedUntil=ensure_utc(user.locked_until) if user.locked_until else None,
+        lastLoginAt=ensure_utc(user.last_login_at) if user.last_login_at else None,
     )
 
 
@@ -102,12 +145,25 @@ class AuthService:
         sessions: sessionmaker,
         email_service: EmailService,
         google_verifier: GoogleTokenVerifier | None = None,
+        cache_service: CacheService | None = None,
     ) -> None:
         self.settings = settings
         self.sessions = sessions
         self.repo = AuthRepository(sessions)
         self.email_service = email_service
         self.google_verifier = google_verifier or default_google_id_token_verifier
+        self.cache = cache_service or CacheService(
+            redis_url=settings.redis_url,
+            default_ttl_seconds=settings.redis_cache_ttl_seconds,
+        )
+
+    def _invalidate_admin_cache(self) -> None:
+        self.cache.delete_prefix(ADMIN_CACHE_PREFIX)
+
+    def _make_admin_cache_key(self, namespace: str, **params: Any) -> str:
+        raw = "|".join(f"{k}={params[k]!r}" for k in sorted(params))
+        digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+        return f"{ADMIN_CACHE_PREFIX}{namespace}:{digest}"
 
     def _issue_session_tokens(
         self,
@@ -145,13 +201,13 @@ class AuthService:
             refresh_max_age=self.settings.jwt_refresh_token_expire_days * 86400,
         )
 
-    def _create_and_send_otp(
+    def _create_otp_for_user(
         self,
         session: Session,
         *,
         user: UserRecord,
         purpose: str,
-    ) -> None:
+    ) -> dict[str, str]:
         self.repo.invalidate_active_otps(session, email=user.email, purpose=purpose)
         otp_code = generate_otp_code()
         salt = generate_salt()
@@ -165,12 +221,24 @@ class AuthService:
             salt=salt,
             expires_at=expires_at,
         )
-        self.email_service.send_otp_email(
-            to_email=user.email,
-            full_name=user.full_name,
-            otp_code=otp_code,
-            purpose=purpose,
-        )
+        return {
+            "to_email": user.email,
+            "full_name": user.full_name,
+            "otp_code": otp_code,
+            "purpose": purpose,
+        }
+
+    def _dispatch_otp_email(
+        self,
+        email_payload: dict[str, str] | None,
+        background_tasks: BackgroundTasks | None,
+    ) -> None:
+        if email_payload is None:
+            return
+        if background_tasks is not None and self.email_service.is_smtp_configured():
+            background_tasks.add_task(self.email_service.send_otp_email_background, **email_payload)
+        else:
+            self.email_service.send_otp_email(**email_payload)
 
     def register(
         self,
@@ -180,10 +248,12 @@ class AuthService:
         password: str,
         ip_address: str | None = None,
         user_agent: str | None = None,
+        background_tasks: BackgroundTasks | None = None,
     ) -> MessageResponse:
         normalized_email = email.lower().strip()
         pending_error: AppException | None = None
         response: MessageResponse | None = None
+        email_payload: dict[str, str] | None = None
         with self.sessions.begin() as session:
             existing = self.repo.get_user_by_email(session, normalized_email)
             if existing is not None:
@@ -208,7 +278,7 @@ class AuthService:
                     existing.full_name = full_name
                     existing.password_hash = hash_password(password)
                     existing.updated_at = utc_now()
-                    self._create_and_send_otp(session, user=existing, purpose="register")
+                    email_payload = self._create_otp_for_user(session, user=existing, purpose="register")
                     self.repo.add_audit_log(
                         session,
                         event_type="register_otp_reissued",
@@ -232,7 +302,7 @@ class AuthService:
                     provider="local",
                     is_verified=False,
                 )
-                self._create_and_send_otp(session, user=user, purpose="register")
+                email_payload = self._create_otp_for_user(session, user=user, purpose="register")
                 self.repo.add_audit_log(
                     session,
                     event_type="register",
@@ -248,8 +318,10 @@ class AuthService:
                     requires_otp=True,
                 )
 
+        self._invalidate_admin_cache()
         if pending_error is not None:
             raise pending_error
+        self._dispatch_otp_email(email_payload, background_tasks)
         assert response is not None
         return response
 
@@ -316,6 +388,7 @@ class AuthService:
                     user_agent=user_agent,
                 )
 
+        self._invalidate_admin_cache()
         if pending_error is not None:
             raise pending_error
         assert result is not None
@@ -328,9 +401,11 @@ class AuthService:
         purpose: str,
         ip_address: str | None = None,
         user_agent: str | None = None,
+        background_tasks: BackgroundTasks | None = None,
     ) -> MessageResponse:
         normalized_email = email.lower().strip()
         now = utc_now()
+        email_payload: dict[str, str] | None = None
         with self.sessions.begin() as session:
             user = self.repo.get_user_by_email(session, normalized_email)
             if user is None:
@@ -365,7 +440,7 @@ class AuthService:
                         headers={"Retry-After": str(wait_sec)},
                     )
 
-            self._create_and_send_otp(session, user=user, purpose=purpose)
+            email_payload = self._create_otp_for_user(session, user=user, purpose=purpose)
             self.repo.add_audit_log(
                 session,
                 event_type="otp_resent",
@@ -376,11 +451,14 @@ class AuthService:
                 user_agent=user_agent,
                 detail=purpose,
             )
-            return MessageResponse(
-                message="Đã gửi lại mã OTP mới tới email của bạn.",
-                email=normalized_email,
-                requires_otp=True,
-            )
+
+        self._invalidate_admin_cache()
+        self._dispatch_otp_email(email_payload, background_tasks)
+        return MessageResponse(
+            message="Đã gửi lại mã OTP mới tới email của bạn.",
+            email=normalized_email,
+            requires_otp=True,
+        )
 
     def login(
         self,
@@ -497,6 +575,7 @@ class AuthService:
                     user_agent=user_agent,
                 )
 
+        self._invalidate_admin_cache()
         if pending_error is not None:
             raise pending_error
         assert result is not None
@@ -528,11 +607,13 @@ class AuthService:
             elif record.revoked_at is not None:
                 # Token reuse detected: revoke entire family immediately.
                 self.repo.revoke_refresh_family(session, record.family_id)
+                reuse_user = self.repo.get_user_by_id(session, record.user_id)
                 self.repo.add_audit_log(
                     session,
                     event_type="refresh_token_reuse_detected",
                     success=False,
                     user_id=record.user_id,
+                    email=reuse_user.email if reuse_user else None,
                     ip_address=ip_address,
                     user_agent=user_agent,
                     detail=f"Family {record.family_id} revoked",
@@ -562,6 +643,7 @@ class AuthService:
                     record.revoked_at = now
                     record.replaced_by_jti = new_jti
 
+        self._invalidate_admin_cache()
         if pending_error is not None:
             raise pending_error
         assert result is not None
@@ -595,18 +677,22 @@ class AuthService:
 
             if refresh_token:
                 record = self.repo.get_refresh_token_by_hash(session, hash_token(refresh_token))
-                if record is not None and record.revoked_at is None:
-                    record.revoked_at = utc_now()
+                if record is not None:
+                    if record.revoked_at is None:
+                        record.revoked_at = utc_now()
                     user_id = user_id or record.user_id
 
+            logout_user = self.repo.get_user_by_id(session, user_id) if user_id else None
             self.repo.add_audit_log(
                 session,
                 event_type="logout",
                 success=True,
                 user_id=user_id,
+                email=logout_user.email if logout_user else None,
                 ip_address=ip_address,
                 user_agent=user_agent,
             )
+        self._invalidate_admin_cache()
         return MessageResponse(message="Đã đăng xuất an toàn.")
 
     def forgot_password(
@@ -615,10 +701,12 @@ class AuthService:
         email: str,
         ip_address: str | None = None,
         user_agent: str | None = None,
+        background_tasks: BackgroundTasks | None = None,
     ) -> MessageResponse:
         normalized_email = email.lower().strip()
         generic_msg = "Nếu email tồn tại trong hệ thống, mã OTP đặt lại mật khẩu đã được gửi."
         pending_error: AppException | None = None
+        email_payload: dict[str, str] | None = None
         with self.sessions.begin() as session:
             user = self.repo.get_user_by_email(session, normalized_email)
             if user is not None and user.is_active:
@@ -634,7 +722,7 @@ class AuthService:
                     )
                     pending_error = _google_only_reset_error()
                 else:
-                    self._create_and_send_otp(session, user=user, purpose="reset_password")
+                    email_payload = self._create_otp_for_user(session, user=user, purpose="reset_password")
                     self.repo.add_audit_log(
                         session,
                         event_type="forgot_password_otp_sent",
@@ -654,8 +742,10 @@ class AuthService:
                     user_agent=user_agent,
                 )
 
+        self._invalidate_admin_cache()
         if pending_error is not None:
             raise pending_error
+        self._dispatch_otp_email(email_payload, background_tasks)
         return MessageResponse(message=generic_msg, email=normalized_email, requires_otp=True)
 
     def reset_password(
@@ -721,6 +811,7 @@ class AuthService:
                         user_agent=user_agent,
                     )
 
+        self._invalidate_admin_cache()
         if pending_error is not None:
             raise pending_error
         return MessageResponse(message="Đặt lại mật khẩu thành công! Bạn có thể đăng nhập với mật khẩu mới.")
@@ -795,13 +886,15 @@ class AuthService:
                 ip_address=ip_address,
                 user_agent=user_agent,
             )
-            return self._issue_session_tokens(
+            result = self._issue_session_tokens(
                 session,
                 user,
                 message="Đăng nhập Google thành công!",
                 ip_address=ip_address,
                 user_agent=user_agent,
             )
+        self._invalidate_admin_cache()
+        return result
 
     def build_google_oauth_url(self) -> tuple[str, str]:
         if not self.settings.google_client_id or not self.settings.google_client_secret:
@@ -860,3 +953,328 @@ class AuthService:
         return self._login_or_create_google_claims(
             claims, ip_address=ip_address, user_agent=user_agent
         )
+
+    def update_profile(
+        self,
+        *,
+        user_id: str,
+        full_name: str | None = None,
+        avatar_url: str | None = None,
+        avatar_url_set: bool = False,
+        body_profile: BodyProfileSchema | None = None,
+        body_profile_set: bool = False,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> UserPublicResponse:
+        with self.sessions.begin() as session:
+            user = self.repo.get_user_by_id(session, user_id)
+            if user is None:
+                raise AppException(404, "USER_NOT_FOUND", "Không tìm thấy người dùng.")
+
+            if full_name is not None:
+                user.full_name = full_name
+            if avatar_url_set:
+                user.avatar_url = (
+                    avatar_url
+                    or f"https://api.dicebear.com/7.x/avataaars/svg?seed={user.email}"
+                )
+            if body_profile_set:
+                user.body_profile_json = (
+                    body_profile.model_dump(exclude_none=True)
+                    if body_profile is not None
+                    else None
+                )
+            user.updated_at = utc_now()
+            self.repo.add_audit_log(
+                session,
+                event_type="profile_updated",
+                success=True,
+                user_id=user.id,
+                email=user.email,
+                ip_address=ip_address,
+                user_agent=user_agent,
+            )
+            public_user = to_public_user(user)
+        self._invalidate_admin_cache()
+        return public_user
+
+    def change_password(
+        self,
+        *,
+        user_id: str,
+        current_password: str,
+        new_password: str,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> SessionTokensResult:
+        now = utc_now()
+        pending_error: AppException | None = None
+        result: SessionTokensResult | None = None
+        with self.sessions.begin() as session:
+            user = self.repo.get_user_by_id(session, user_id)
+            if user is None:
+                pending_error = AppException(404, "USER_NOT_FOUND", "Không tìm thấy người dùng.")
+            elif _is_google_only_account(user):
+                pending_error = AppException(
+                    400,
+                    "GOOGLE_ACCOUNT_ONLY",
+                    "Tài khoản đăng nhập qua Google không sử dụng mật khẩu riêng.",
+                )
+            elif not verify_password(current_password, user.password_hash):
+                self.repo.add_audit_log(
+                    session,
+                    event_type="change_password_failed",
+                    success=False,
+                    user_id=user.id,
+                    email=user.email,
+                    ip_address=ip_address,
+                    user_agent=user_agent,
+                    detail="Wrong current password",
+                )
+                pending_error = AppException(
+                    400,
+                    "INVALID_CURRENT_PASSWORD",
+                    "Mật khẩu hiện tại không chính xác.",
+                )
+            else:
+                user.password_hash = hash_password(new_password)
+                user.failed_login_attempts = 0
+                user.lockout_count = 0
+                user.locked_until = None
+                user.updated_at = now
+                self.repo.revoke_all_user_refresh_tokens(session, user.id)
+                self.repo.add_audit_log(
+                    session,
+                    event_type="change_password_success",
+                    success=True,
+                    user_id=user.id,
+                    email=user.email,
+                    ip_address=ip_address,
+                    user_agent=user_agent,
+                )
+                result = self._issue_session_tokens(
+                    session,
+                    user,
+                    message="Đổi mật khẩu thành công! Các phiên đăng nhập cũ đã được thu hồi.",
+                    ip_address=ip_address,
+                    user_agent=user_agent,
+                )
+
+        self._invalidate_admin_cache()
+        if pending_error is not None:
+            raise pending_error
+        assert result is not None
+        return result
+
+    def admin_update_user_status(
+        self,
+        *,
+        admin_user_id: str,
+        target_user_id: str,
+        is_active: bool,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> AdminUserResponse:
+        if admin_user_id == target_user_id and not is_active:
+            raise AppException(400, "CANNOT_DISABLE_SELF", "Không thể tự vô hiệu hóa tài khoản quản trị đang đăng nhập.")
+
+        with self.sessions.begin() as session:
+            target = self.repo.get_user_by_id(session, target_user_id)
+            if target is None:
+                raise AppException(404, "USER_NOT_FOUND", "Không tìm thấy người dùng.")
+
+            target.is_active = is_active
+            target.updated_at = utc_now()
+            if not is_active:
+                self.repo.revoke_all_user_refresh_tokens(session, target.id)
+            self.repo.add_audit_log(
+                session,
+                event_type="admin_user_status_changed",
+                success=True,
+                user_id=target.id,
+                email=target.email,
+                ip_address=ip_address,
+                user_agent=user_agent,
+                detail=f"is_active={is_active} by {admin_user_id}",
+            )
+            updated = to_admin_user(target)
+        self._invalidate_admin_cache()
+        return updated
+
+    def admin_unlock_user(
+        self,
+        *,
+        admin_user_id: str,
+        target_user_id: str,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> AdminUserResponse:
+        with self.sessions.begin() as session:
+            target = self.repo.get_user_by_id(session, target_user_id)
+            if target is None:
+                raise AppException(404, "USER_NOT_FOUND", "Không tìm thấy người dùng.")
+
+            target.locked_until = None
+            target.failed_login_attempts = 0
+            target.lockout_count = 0
+            target.updated_at = utc_now()
+            self.repo.add_audit_log(
+                session,
+                event_type="admin_user_unlocked",
+                success=True,
+                user_id=target.id,
+                email=target.email,
+                ip_address=ip_address,
+                user_agent=user_agent,
+                detail=f"unlocked by {admin_user_id}",
+            )
+            updated = to_admin_user(target)
+        self._invalidate_admin_cache()
+        return updated
+
+    def _to_audit_log_response(self, row: Any, joined_email: str | None = None) -> AuditLogResponse:
+        return AuditLogResponse(
+            id=row.id,
+            user_id=row.user_id,
+            email=row.email or joined_email,
+            event_type=row.event_type,
+            ip_address=row.ip_address,
+            user_agent=row.user_agent,
+            success=row.success,
+            detail=row.detail,
+            created_at=ensure_utc(row.created_at),
+        )
+
+    def admin_get_overview(self) -> AdminOverviewStatsResponse:
+        cache_key = f"{ADMIN_CACHE_PREFIX}overview"
+        cached = self.cache.get_json(cache_key)
+        if cached is not None:
+            return AdminOverviewStatsResponse.model_validate(cached)
+
+        with self.sessions() as session:
+            counts = self.repo.get_admin_overview_counts(
+                session, risk_events=HIGH_RISK_AUDIT_EVENTS
+            )
+            recent_pairs, _ = self.repo.list_audit_logs_paginated(
+                session, page=1, page_size=6
+            )
+            event_types = self.repo.list_distinct_audit_event_types(session)
+            overview = AdminOverviewStatsResponse(
+                **counts,
+                cache_backend=self.cache.backend_name,
+                recent_logs=[
+                    self._to_audit_log_response(log_row, joined_email)
+                    for log_row, joined_email in recent_pairs
+                ],
+                event_types=event_types,
+            )
+
+        self.cache.set_json(cache_key, overview.model_dump(mode="json"))
+        return overview
+
+    def admin_list_users_paginated(
+        self,
+        *,
+        page: int = 1,
+        page_size: int = 10,
+        search: str | None = None,
+        role: str | None = None,
+        is_active: bool | None = None,
+        locked_only: bool = False,
+    ) -> PaginatedResponse[AdminUserResponse]:
+        cache_key = self._make_admin_cache_key(
+            "users",
+            page=page,
+            page_size=page_size,
+            search=(search or "").strip().lower(),
+            role=role,
+            is_active=is_active,
+            locked_only=locked_only,
+        )
+        cached = self.cache.get_json(cache_key)
+        if cached is not None:
+            return PaginatedResponse[AdminUserResponse].model_validate(cached)
+
+        with self.sessions() as session:
+            users, total = self.repo.list_users_paginated(
+                session,
+                page=page,
+                page_size=page_size,
+                search=search,
+                role=role,
+                is_active=is_active,
+                locked_only=locked_only,
+            )
+            total_pages = max(1, math.ceil(total / page_size)) if total > 0 else 1
+            result = PaginatedResponse[AdminUserResponse](
+                items=[to_admin_user(u) for u in users],
+                total=total,
+                page=page,
+                page_size=page_size,
+                total_pages=total_pages,
+            )
+
+        self.cache.set_json(cache_key, result.model_dump(mode="json"))
+        return result
+
+    def admin_list_audit_logs_paginated(
+        self,
+        *,
+        page: int = 1,
+        page_size: int = 10,
+        event_type: str | None = None,
+        search: str | None = None,
+        success: bool | None = None,
+        risk_only: bool = False,
+    ) -> PaginatedResponse[AuditLogResponse]:
+        cache_key = self._make_admin_cache_key(
+            "audit_logs",
+            page=page,
+            page_size=page_size,
+            event_type=(event_type or "").strip(),
+            search=(search or "").strip().lower(),
+            success=success,
+            risk_only=risk_only,
+        )
+        cached = self.cache.get_json(cache_key)
+        if cached is not None:
+            return PaginatedResponse[AuditLogResponse].model_validate(cached)
+
+        with self.sessions() as session:
+            pairs, total = self.repo.list_audit_logs_paginated(
+                session,
+                page=page,
+                page_size=page_size,
+                event_type=event_type,
+                search=search,
+                success=success,
+                risk_only=risk_only,
+                risk_events=HIGH_RISK_AUDIT_EVENTS,
+            )
+            total_pages = max(1, math.ceil(total / page_size)) if total > 0 else 1
+            result = PaginatedResponse[AuditLogResponse](
+                items=[
+                    self._to_audit_log_response(log_row, joined_email)
+                    for log_row, joined_email in pairs
+                ],
+                total=total,
+                page=page,
+                page_size=page_size,
+                total_pages=total_pages,
+            )
+
+        self.cache.set_json(cache_key, result.model_dump(mode="json"))
+        return result
+
+    def admin_list_audit_logs(
+        self,
+        *,
+        event_type: str | None = None,
+        email: str | None = None,
+        limit: int = 100,
+    ) -> list[AuditLogResponse]:
+        with self.sessions() as session:
+            rows = self.repo.list_audit_logs(
+                session, event_type=event_type, email=email, limit=limit
+            )
+            return [self._to_audit_log_response(r) for r in rows]

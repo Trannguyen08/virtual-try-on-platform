@@ -27,6 +27,7 @@ from backend.garment3d.app import create_app as create_garment3d_app
 from backend.garment3d.settings import Garment3DSettings
 from backend.schemas.common import ErrorResponse
 from backend.services.auth_service import AuthService, GoogleTokenVerifier
+from backend.services.cache_service import CacheService
 from backend.services.email_service import EmailService
 from backend.services.mock_provider import MockProvider
 from backend.services.blender_body import BlenderBodyJobs
@@ -44,6 +45,7 @@ def create_app(
     garment3d_settings: Garment3DSettings | None = None,
     email_service: EmailService | None = None,
     google_verifier: GoogleTokenVerifier | None = None,
+    cache_service: CacheService | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     engine = make_engine(settings.database_url)
@@ -98,11 +100,16 @@ def create_app(
     app.state.sessions = sessions
     app.state.rate_limiter = RateLimiter()
     app.state.email_service = email_service or EmailService(settings)
+    app.state.cache_service = cache_service or CacheService(
+        settings.redis_url,
+        default_ttl_seconds=settings.redis_cache_ttl_seconds,
+    )
     app.state.auth_service = AuthService(
         settings,
         sessions,
         app.state.email_service,
         google_verifier=google_verifier,
+        cache_service=app.state.cache_service,
     )
     app.state.body_jobs = BlenderBodyJobs(storage)
     app.state.image_tryon = ImageTryOnService(

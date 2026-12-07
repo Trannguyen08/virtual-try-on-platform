@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 
-export type AppTab = 'home' | 'catalog' | 'try-on' | 'ar-tryon' | 'model' | 'garment-3d' | 'history' | 'auth';
+export type AppTab = 'home' | 'catalog' | 'try-on' | 'ar-tryon' | 'model' | 'garment-3d' | 'history' | 'auth' | 'profile' | 'admin';
 
 interface NavbarProps {
   currentTab: AppTab;
@@ -116,16 +116,49 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onOpenTr
         {/* Auth profile avatar or login trigger */}
         {isAuthenticated && user ? (
           <div className="vfit-nav-user-box">
-            <img
-              src={user.avatarUrl || undefined}
-              alt={user.name}
-              title={`${user.name} (${user.email})`}
-              className="vfit-nav-user-avatar"
-            />
-            <div className="vfit-nav-user-meta">
-              <span className="vfit-nav-user-greeting">Xin chào</span>
-              <span className="vfit-nav-user-name">{user.name}</span>
-            </div>
+            <button
+              type="button"
+              onClick={() => navigate('profile')}
+              className="vfit-nav-profile-trigger"
+              title="Mở hồ sơ cá nhân & đổi mật khẩu"
+              data-testid="navbar-profile-btn"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.6rem',
+                background: 'transparent',
+                border: 'none',
+                padding: 0,
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+            >
+              <img
+                src={user.avatarUrl || undefined}
+                alt={user.name}
+                className="vfit-nav-user-avatar"
+              />
+              <div className="vfit-nav-user-meta">
+                <span className="vfit-nav-user-greeting">Xin chào</span>
+                <span className="vfit-nav-user-name">{user.name}</span>
+              </div>
+            </button>
+            {user.role === 'admin' && (
+              <button
+                type="button"
+                className="vfit-mini-btn"
+                onClick={() => navigate('admin')}
+                data-testid="navbar-admin-btn"
+                style={{
+                  borderRadius: '9999px',
+                  padding: '0.35rem 0.75rem',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                }}
+              >
+                Quản trị
+              </button>
+            )}
             <button
               type="button"
               className="vfit-nav-logout-icon-btn"

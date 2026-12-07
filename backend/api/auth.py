@@ -5,7 +5,7 @@ from __future__ import annotations
 import hmac
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Cookie, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
@@ -22,20 +22,32 @@ from backend.core.rate_limit import enforce_rate_limit, extract_client_ip
 from backend.db.auth_repository import AuthRepository
 from backend.db.models import UserRecord
 from backend.schemas.auth import (
+    AdminOverviewStatsResponse,
+    AdminUpdateUserStatusRequest,
+    AdminUserResponse,
+    AuditLogResponse,
     AuthTokenResponse,
+    ChangePasswordRequest,
     ForgotPasswordRequest,
     GoogleAuthRequest,
     GoogleConfigResponse,
     LoginRequest,
     MessageResponse,
+    PaginatedResponse,
     RegisterRequest,
     ResendOtpRequest,
     ResetPasswordRequest,
+    UpdateProfileRequest,
     UserPublicResponse,
     VerifyOtpRequest,
 )
 from backend.schemas.common import SuccessResponse
-from backend.services.auth_service import AuthService, SessionTokensResult, to_public_user
+from backend.services.auth_service import (
+    AuthService,
+    SessionTokensResult,
+    to_admin_user,
+    to_public_user,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -71,6 +83,7 @@ def _clear_refresh_cookie(response: Response, request: Request) -> None:
 def register(
     payload: RegisterRequest,
     request: Request,
+    background_tasks: BackgroundTasks,
     auth_service: AuthService = Depends(get_auth_service),
 ) -> SuccessResponse[MessageResponse]:
     enforce_rate_limit(request, "auth_register", identifier=payload.email)
@@ -80,6 +93,7 @@ def register(
         password=payload.password,
         ip_address=extract_client_ip(request),
         user_agent=request.headers.get("User-Agent"),
+        background_tasks=background_tasks,
     )
     return SuccessResponse(data=result)
 
@@ -108,6 +122,7 @@ def verify_otp(
 def resend_otp(
     payload: ResendOtpRequest,
     request: Request,
+    background_tasks: BackgroundTasks,
     auth_service: AuthService = Depends(get_auth_service),
 ) -> SuccessResponse[MessageResponse]:
     enforce_rate_limit(request, "auth_resend_otp", identifier=payload.email)
@@ -116,6 +131,7 @@ def resend_otp(
         purpose=payload.purpose,
         ip_address=extract_client_ip(request),
         user_agent=request.headers.get("User-Agent"),
+        background_tasks=background_tasks,
     )
     return SuccessResponse(data=result)
 
@@ -178,6 +194,7 @@ def logout(
 def forgot_password(
     payload: ForgotPasswordRequest,
     request: Request,
+    background_tasks: BackgroundTasks,
     auth_service: AuthService = Depends(get_auth_service),
 ) -> SuccessResponse[MessageResponse]:
     enforce_rate_limit(request, "auth_forgot_password", identifier=payload.email)
@@ -185,6 +202,7 @@ def forgot_password(
         email=payload.email,
         ip_address=extract_client_ip(request),
         user_agent=request.headers.get("User-Agent"),
+        background_tasks=background_tasks,
     )
     return SuccessResponse(data=result)
 
@@ -295,12 +313,129 @@ def get_me(current_user: UserRecord = Depends(get_current_user)) -> SuccessRespo
     return SuccessResponse(data=to_public_user(current_user))
 
 
-@router.get("/admin/users", response_model=SuccessResponse[list[UserPublicResponse]])
-def admin_list_users(
+@router.put("/me", response_model=SuccessResponse[UserPublicResponse])
+def update_me(
+    payload: UpdateProfileRequest,
     request: Request,
+    current_user: UserRecord = Depends(get_current_user),
+    auth_service: AuthService = Depends(get_auth_service),
+) -> SuccessResponse[UserPublicResponse]:
+    enforce_rate_limit(request, "auth_update_profile", identifier=current_user.id)
+    updated = auth_service.update_profile(
+        user_id=current_user.id,
+        full_name=payload.full_name,
+        avatar_url=payload.avatar_url,
+        avatar_url_set="avatar_url" in payload.model_fields_set,
+        body_profile=payload.body_profile,
+        body_profile_set="body_profile" in payload.model_fields_set,
+        ip_address=extract_client_ip(request),
+        user_agent=request.headers.get("User-Agent"),
+    )
+    return SuccessResponse(data=updated)
+
+
+@router.post("/change-password", response_model=SuccessResponse[AuthTokenResponse])
+def change_password(
+    payload: ChangePasswordRequest,
+    request: Request,
+    response: Response,
+    current_user: UserRecord = Depends(get_current_user),
+    auth_service: AuthService = Depends(get_auth_service),
+) -> SuccessResponse[AuthTokenResponse]:
+    enforce_rate_limit(request, "auth_change_password", identifier=current_user.id)
+    result = auth_service.change_password(
+        user_id=current_user.id,
+        current_password=payload.current_password,
+        new_password=payload.new_password,
+        ip_address=extract_client_ip(request),
+        user_agent=request.headers.get("User-Agent"),
+    )
+    _set_refresh_cookie(response, result, request)
+    return SuccessResponse(data=result.response)
+
+
+@router.get("/admin/overview", response_model=SuccessResponse[AdminOverviewStatsResponse])
+def admin_overview(
     _: UserRecord = Depends(require_admin),
-    db: Session = Depends(get_db),
-) -> SuccessResponse[list[UserPublicResponse]]:
-    repo = AuthRepository(request.app.state.sessions)
-    users = repo.list_users(db)
-    return SuccessResponse(data=[to_public_user(u) for u in users])
+    auth_service: AuthService = Depends(get_auth_service),
+) -> SuccessResponse[AdminOverviewStatsResponse]:
+    return SuccessResponse(data=auth_service.admin_get_overview())
+
+
+@router.get("/admin/users", response_model=SuccessResponse[PaginatedResponse[AdminUserResponse]])
+def admin_list_users(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=50),
+    search: str | None = Query(default=None, max_length=255),
+    role: str | None = Query(default=None, pattern=r"^(user|admin)$"),
+    is_active: bool | None = Query(default=None),
+    locked_only: bool = Query(default=False),
+    _: UserRecord = Depends(require_admin),
+    auth_service: AuthService = Depends(get_auth_service),
+) -> SuccessResponse[PaginatedResponse[AdminUserResponse]]:
+    result = auth_service.admin_list_users_paginated(
+        page=page,
+        page_size=page_size,
+        search=search,
+        role=role,
+        is_active=is_active,
+        locked_only=locked_only,
+    )
+    return SuccessResponse(data=result)
+
+
+@router.put("/admin/users/{user_id}/status", response_model=SuccessResponse[AdminUserResponse])
+def admin_update_user_status(
+    user_id: str,
+    payload: AdminUpdateUserStatusRequest,
+    request: Request,
+    admin_user: UserRecord = Depends(require_admin),
+    auth_service: AuthService = Depends(get_auth_service),
+) -> SuccessResponse[AdminUserResponse]:
+    updated = auth_service.admin_update_user_status(
+        admin_user_id=admin_user.id,
+        target_user_id=user_id,
+        is_active=payload.is_active,
+        ip_address=extract_client_ip(request),
+        user_agent=request.headers.get("User-Agent"),
+    )
+    return SuccessResponse(data=updated)
+
+
+@router.post("/admin/users/{user_id}/unlock", response_model=SuccessResponse[AdminUserResponse])
+def admin_unlock_user(
+    user_id: str,
+    request: Request,
+    admin_user: UserRecord = Depends(require_admin),
+    auth_service: AuthService = Depends(get_auth_service),
+) -> SuccessResponse[AdminUserResponse]:
+    updated = auth_service.admin_unlock_user(
+        admin_user_id=admin_user.id,
+        target_user_id=user_id,
+        ip_address=extract_client_ip(request),
+        user_agent=request.headers.get("User-Agent"),
+    )
+    return SuccessResponse(data=updated)
+
+
+@router.get("/admin/audit-logs", response_model=SuccessResponse[PaginatedResponse[AuditLogResponse]])
+def admin_list_audit_logs(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=50),
+    event_type: str | None = Query(default=None, max_length=64),
+    search: str | None = Query(default=None, max_length=255),
+    email: str | None = Query(default=None, max_length=255),
+    success: bool | None = Query(default=None),
+    risk_only: bool = Query(default=False),
+    _: UserRecord = Depends(require_admin),
+    auth_service: AuthService = Depends(get_auth_service),
+) -> SuccessResponse[PaginatedResponse[AuditLogResponse]]:
+    result = auth_service.admin_list_audit_logs_paginated(
+        page=page,
+        page_size=page_size,
+        event_type=event_type,
+        search=search or email,
+        success=success,
+        risk_only=risk_only,
+    )
+    return SuccessResponse(data=result)
