@@ -2,14 +2,18 @@ import React, { Suspense, useEffect, useState } from 'react';
 import { Footer } from './components/common/Footer';
 import { AppTab, Navbar } from './components/common/Navbar';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { ToastContainer } from './components/common/ToastContainer';
 import { ProductDetailModal } from './components/catalog/ProductDetailModal';
 import { AiStylistChatWidget } from './components/chat/AiStylistChatWidget';
 import { ShimejiCompanion } from './components/chat/ShimejiCompanion';
 import { AuthProvider } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
 import { MOCK_PRODUCTS, Product } from './data/mockProducts';
 import { TryOnHistoryItem } from './data/mockHistory';
+import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
+import { VerifyOtpPage } from './pages/auth/VerifyOtpPage';
 import { CatalogPage } from './pages/catalog/CatalogPage';
 import { HomePage } from './pages/home/HomePage';
 import { HistoryPage } from './pages/history/HistoryPage';
@@ -17,6 +21,7 @@ import { OutfitTryOnPage } from './pages/tryon/OutfitTryOnPage';
 import { ModelBuilderPage } from './pages/model/ModelBuilderPage';
 import { ArLiveTryOnPage } from './pages/ar/ArLiveTryOnPage';
 import './styles/auth.css';
+import './styles/toast.css';
 import './styles/home.css';
 import './styles/tryon.css';
 import './styles/history.css';
@@ -37,8 +42,24 @@ const TAB_PATHS: Record<AppTab, string> = {
   auth: '/auth',
 };
 
+type AuthView = 'login' | 'register' | 'verify-otp' | 'forgot-password';
+
+const AUTH_PATHS: Record<AuthView, string> = {
+  login: '/login',
+  register: '/register',
+  'verify-otp': '/verify-otp',
+  'forgot-password': '/forgot-password',
+};
+
+const authViewFromPath = (): AuthView => {
+  const path = window.location.pathname;
+  const match = (Object.entries(AUTH_PATHS) as [AuthView, string][]).find(([, p]) => p === path);
+  return match?.[0] ?? 'login';
+};
+
 const tabFromPath = (): AppTab => {
   if (window.location.pathname === '/garment3d.html') return 'garment-3d';
+  if (Object.values(AUTH_PATHS).includes(window.location.pathname)) return 'auth';
   const entry = (Object.entries(TAB_PATHS) as [AppTab, string][])
     .find(([, path]) => path === window.location.pathname);
   return entry?.[0] ?? 'home';
@@ -46,7 +67,8 @@ const tabFromPath = (): AppTab => {
 
 const MainContent: React.FC = () => {
   const [currentTab, setCurrentTab] = useState<AppTab>(tabFromPath);
-  const [authView, setAuthView] = useState<'login' | 'register'>('login');
+  const [authView, setAuthView] = useState<AuthView>(authViewFromPath);
+  const [pendingOtpEmail, setPendingOtpEmail] = useState<string>('');
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [selectedSize, setSelectedSize] = useState<string | undefined>();
   const [modalProduct, setModalProduct] = useState<Product | null>(null);
@@ -55,14 +77,30 @@ const MainContent: React.FC = () => {
     if (window.location.pathname === '/garment3d.html') {
       window.history.replaceState(null, '', TAB_PATHS['garment-3d']);
     }
-    const onPopState = () => setCurrentTab(tabFromPath());
+    const onPopState = () => {
+      setCurrentTab(tabFromPath());
+      setAuthView(authViewFromPath());
+    };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   const navigate = (tab: AppTab) => {
+    if (tab === 'auth') {
+      setAuthView('login');
+      setPendingOtpEmail('');
+    }
     setCurrentTab(tab);
-    const path = TAB_PATHS[tab];
+    const path = tab === 'auth' ? AUTH_PATHS.login : TAB_PATHS[tab];
+    if (window.location.pathname !== path) window.history.pushState(null, '', path);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const navigateAuth = (view: AuthView, emailForOtp?: string) => {
+    if (emailForOtp !== undefined) setPendingOtpEmail(emailForOtp);
+    setAuthView(view);
+    setCurrentTab('auth');
+    const path = AUTH_PATHS[view];
     if (window.location.pathname !== path) window.history.pushState(null, '', path);
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
@@ -129,15 +167,34 @@ const MainContent: React.FC = () => {
           </button>
         </div>
 
-        {authView === 'login' ? (
+        {authView === 'login' && (
           <LoginPage
-            onNavigateToRegister={() => setAuthView('register')}
+            onNavigateToRegister={() => navigateAuth('register')}
+            onNavigateToForgotPassword={() => navigateAuth('forgot-password')}
+            onNavigateToVerifyOtp={(email) => navigateAuth('verify-otp', email)}
             onLoginSuccess={() => navigate('home')}
           />
-        ) : (
+        )}
+        {authView === 'register' && (
           <RegisterPage
-            onNavigateToLogin={() => setAuthView('login')}
-            onRegisterSuccess={() => navigate('home')}
+            onNavigateToLogin={() => navigateAuth('login')}
+            onRegisterPendingOtp={(email) => navigateAuth('verify-otp', email)}
+          />
+        )}
+        {authView === 'verify-otp' && (
+          <VerifyOtpPage
+            initialEmail={pendingOtpEmail}
+            onNavigateToLogin={() => navigateAuth('login')}
+            onVerifySuccess={() => {
+              setAuthView('login');
+              setPendingOtpEmail('');
+              navigate('home');
+            }}
+          />
+        )}
+        {authView === 'forgot-password' && (
+          <ForgotPasswordPage
+            onNavigateToLogin={() => navigateAuth('login')}
           />
         )}
       </div>
@@ -249,9 +306,12 @@ const MainContent: React.FC = () => {
 
 export const App: React.FC = () => {
   return (
-    <AuthProvider>
-      <MainContent />
-    </AuthProvider>
+    <ToastProvider>
+      <AuthProvider>
+        <MainContent />
+        <ToastContainer />
+      </AuthProvider>
+    </ToastProvider>
   );
 };
 

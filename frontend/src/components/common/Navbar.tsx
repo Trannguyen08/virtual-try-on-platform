@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { LogOut } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 
 export type AppTab = 'home' | 'catalog' | 'try-on' | 'ar-tryon' | 'model' | 'garment-3d' | 'history' | 'auth';
@@ -68,13 +69,6 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onOpenTr
         </button>
         <button
           type="button"
-          className={`vfit-nav-item ${currentTab === 'garment-3d' ? 'active' : ''}`}
-          onClick={() => navigate('garment-3d')}
-        >
-          Tạo trang phục 3D
-        </button>
-        <button
-          type="button"
           className={`vfit-nav-item ${currentTab === 'history' ? 'active' : ''}`}
           onClick={() => navigate('history')}
         >
@@ -121,40 +115,34 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onOpenTr
 
         {/* Auth profile avatar or login trigger */}
         {isAuthenticated && user ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div className="vfit-nav-user-box">
             <img
-              src={user.avatarUrl}
+              src={user.avatarUrl || undefined}
               alt={user.name}
               title={`${user.name} (${user.email})`}
-              style={{
-                width: '2.25rem',
-                height: '2.25rem',
-                borderRadius: '50%',
-                border: '2px solid var(--vfit-focus-ring)',
-                cursor: 'pointer',
-              }}
+              className="vfit-nav-user-avatar"
             />
+            <div className="vfit-nav-user-meta">
+              <span className="vfit-nav-user-greeting">Xin chào</span>
+              <span className="vfit-nav-user-name">{user.name}</span>
+            </div>
             <button
               type="button"
+              className="vfit-nav-logout-icon-btn"
               onClick={logout}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--vfit-destructive-crimson)',
-                fontSize: '0.8rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
+              title="Đăng xuất"
+              aria-label="Đăng xuất"
+              data-testid="navbar-logout-btn"
             >
-              Thoát
+              <LogOut className="vfit-svg-visible" size={18} strokeWidth={2.1} />
             </button>
           </div>
         ) : (
           <button
             type="button"
-            className="vfit-btn-secondary"
-            style={{ height: '2.65rem', padding: '0 1rem', fontSize: '0.85rem' }}
+            className="vfit-nav-login-btn"
             onClick={() => navigate('auth')}
+            data-testid="navbar-login-btn"
           >
             Đăng nhập
           </button>

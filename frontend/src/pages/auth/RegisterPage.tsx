@@ -1,83 +1,96 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { AuthLayout } from '../../components/auth/AuthLayout';
 import { SocialLoginButtons } from '../../components/auth/SocialLoginButtons';
+import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
 
 interface RegisterPageProps {
   onNavigateToLogin?: () => void;
-  onRegisterSuccess?: () => void;
+  onRegisterPendingOtp?: (email: string) => void;
 }
 
 export const RegisterPage: React.FC<RegisterPageProps> = ({
   onNavigateToLogin,
-  onRegisterSuccess,
+  onRegisterPendingOtp,
 }) => {
-  const { register, socialLogin, isLoading, error, clearError } = useAuth();
+  const { register, loginWithGoogle, isLoading, clearError } = useAuth();
+  const { showToast } = useToast();
 
-  const [name, setName] = useState('');
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [agreeTerms, setAgreeTerms] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
-  const [localError, setLocalError] = useState<string | null>(null);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const passwordRules = useMemo(
+    () => [
+      { label: 'Ít nhất 8 ký tự', ok: password.length >= 8 },
+      { label: 'Có chữ hoa (A-Z) & chữ thường (a-z)', ok: /[A-Z]/.test(password) && /[a-z]/.test(password) },
+      { label: 'Có chữ số (0-9)', ok: /\d/.test(password) },
+      { label: 'Có ký tự đặc biệt (!@#$...)', ok: /[^A-Za-z0-9\s]/.test(password) },
+    ],
+    [password],
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    clearError();
-    setLocalError(null);
+    if (isSubmitting || isLoading) return;
+
+    const cleanName = fullName.trim();
+    const cleanEmail = email.trim();
+
+    if (!cleanName || !cleanEmail || !password || !confirmPassword) {
+      showToast('Vui lòng điền đầy đủ tất cả các trường.', 'error', 4000);
+      return;
+    }
 
     if (password !== confirmPassword) {
-      setLocalError('Mật khẩu xác nhận không khớp');
+      showToast('Mật khẩu xác nhận không khớp.', 'error', 4000);
       return;
     }
 
     if (!agreeTerms) {
-      setLocalError('Vui lòng đồng ý với Điều khoản dịch vụ');
+      showToast('Vui lòng đồng ý với Điều khoản dịch vụ.', 'warning', 4000);
       return;
     }
 
+    clearError();
+    setIsSubmitting(true);
     try {
-      await register({ name, email, password, confirmPassword, agreeTerms });
-      if (onRegisterSuccess) {
-        onRegisterSuccess();
+      await register({
+        fullName: cleanName,
+        email: cleanEmail,
+        password,
+        confirmPassword,
+        agreeTerms,
+      });
+      if (onRegisterPendingOtp) {
+        onRegisterPendingOtp(cleanEmail);
       }
-    } catch (err: unknown) {
-      setLocalError(err instanceof Error ? err.message : 'Đăng ký không thành công');
+    } catch {
+      // Server alert already pushed to bottom-right 3s toast by AuthContext
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleGoogleLogin = async () => {
+    if (isSubmitting || isLoading) return;
     clearError();
-    setLocalError(null);
+    setIsSubmitting(true);
     try {
-      await socialLogin('google');
-      if (onRegisterSuccess) {
-        onRegisterSuccess();
-      }
-    } catch (err: unknown) {
-      setLocalError(err instanceof Error ? err.message : 'Đăng ký bằng Google thất bại');
+      await loginWithGoogle();
+    } finally {
+      setIsSubmitting(false);
     }
   };
-
-  const handleFacebookLogin = async () => {
-    clearError();
-    setLocalError(null);
-    try {
-      await socialLogin('facebook');
-      if (onRegisterSuccess) {
-        onRegisterSuccess();
-      }
-    } catch (err: unknown) {
-      setLocalError(err instanceof Error ? err.message : 'Đăng ký bằng Facebook thất bại');
-    }
-  };
-
-  const displayError = localError || error;
 
   return (
-    <AuthLayout>
-      {/* Card Header */}
+    <AuthLayout wide>
       <div className="vfit-auth-header">
         <div className="vfit-security-badge-outer">
           <div className="vfit-security-badge-inner">
@@ -106,125 +119,129 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
         </p>
       </div>
 
-      {/* Error Alert Banner */}
-      {displayError && (
-        <div className="vfit-alert-banner">
-          <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="8" x2="12" y2="12" />
-            <line x1="12" y1="16" x2="12.01" y2="16" />
-          </svg>
-          <span>{displayError}</span>
-        </div>
-      )}
+      <form className="vfit-auth-form vfit-auth-form-compact" onSubmit={handleSubmit} autoComplete="off" noValidate>
+        <div className="vfit-input-row-name-email">
+          <div className="vfit-input-group">
+            <label className="vfit-input-label" htmlFor="register-name">
+              Họ và tên
+            </label>
+            <div className="vfit-input-wrapper">
+              <input
+                id="register-name"
+                name="vfit_field_reg_display"
+                type="text"
+                className="vfit-input-field"
+                placeholder="Nguyễn Văn A"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                required
+                autoComplete="one-time-code"
+                spellCheck={false}
+              />
+            </div>
+          </div>
 
-      {/* Form Container */}
-      <form className="vfit-auth-form" onSubmit={handleSubmit}>
-        {/* Full Name Field */}
-        <div className="vfit-input-group">
-          <label className="vfit-input-label" htmlFor="register-name">
-            Họ và tên
-          </label>
-          <div className="vfit-input-wrapper">
-            <input
-              id="register-name"
-              type="text"
-              className="vfit-input-field"
-              placeholder="Nguyễn Văn A"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-              autoComplete="name"
-            />
-            <div className="vfit-input-icon">
-              <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                />
-              </svg>
+          <div className="vfit-input-group">
+            <label className="vfit-input-label" htmlFor="register-email">
+              Email
+            </label>
+            <div className="vfit-input-wrapper">
+              <input
+                id="register-email"
+                name="vfit_field_reg_account"
+                type="text"
+                className="vfit-input-field"
+                placeholder="example@gmail.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="one-time-code"
+                spellCheck={false}
+                autoCapitalize="none"
+              />
             </div>
           </div>
         </div>
 
-        {/* Email Field */}
-        <div className="vfit-input-group">
-          <label className="vfit-input-label" htmlFor="register-email">
-            Email
-          </label>
-          <div className="vfit-input-wrapper">
-            <input
-              id="register-email"
-              type="email"
-              className="vfit-input-field"
-              placeholder="example@gmail.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              autoComplete="email"
-            />
-            <div className="vfit-input-icon">
-              <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                />
-              </svg>
+        <div className="vfit-input-row-2">
+          <div className="vfit-input-group">
+            <label className="vfit-input-label" htmlFor="register-password">
+              Mật khẩu
+            </label>
+            <div className="vfit-input-wrapper">
+              <input
+                id="register-password"
+                name="vfit_secret_reg_key"
+                type="text"
+                className={`vfit-input-field${!showPassword ? ' vfit-password-masked' : ''}`}
+                placeholder="•••••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                autoComplete="one-time-code"
+                spellCheck={false}
+                autoCapitalize="none"
+              />
+              <button
+                type="button"
+                className="vfit-password-toggle"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              >
+                {showPassword ? (
+                  <EyeOff className="vfit-svg-visible" size={18} strokeWidth={2} />
+                ) : (
+                  <Eye className="vfit-svg-visible" size={18} strokeWidth={2} />
+                )}
+              </button>
+            </div>
+          </div>
+
+          <div className="vfit-input-group">
+            <label className="vfit-input-label" htmlFor="register-confirm-password">
+              Xác nhận mật khẩu
+            </label>
+            <div className="vfit-input-wrapper">
+              <input
+                id="register-confirm-password"
+                name="vfit_secret_reg_confirm"
+                type="text"
+                className={`vfit-input-field${!showConfirmPassword ? ' vfit-password-masked' : ''}`}
+                placeholder="•••••••••••"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+                autoComplete="one-time-code"
+                spellCheck={false}
+                autoCapitalize="none"
+              />
+              <button
+                type="button"
+                className="vfit-password-toggle"
+                onClick={() => setShowConfirmPassword((prev) => !prev)}
+                aria-label={showConfirmPassword ? 'Ẩn mật khẩu xác nhận' : 'Hiện mật khẩu xác nhận'}
+              >
+                {showConfirmPassword ? (
+                  <EyeOff className="vfit-svg-visible" size={18} strokeWidth={2} />
+                ) : (
+                  <Eye className="vfit-svg-visible" size={18} strokeWidth={2} />
+                )}
+              </button>
             </div>
           </div>
         </div>
 
-        {/* Password Field */}
-        <div className="vfit-input-group">
-          <label className="vfit-input-label" htmlFor="register-password">
-            Mật khẩu (tối thiểu 6 ký tự)
-          </label>
-          <div className="vfit-input-wrapper">
-            <input
-              id="register-password"
-              type={showPassword ? 'text' : 'password'}
-              className="vfit-input-field"
-              placeholder="•••••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              autoComplete="new-password"
-            />
-            <button
-              type="button"
-              className="vfit-password-toggle"
-              onClick={() => setShowPassword(!showPassword)}
-              aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-            >
-              {showPassword ? 'Ẩn' : 'Hiện'}
-            </button>
-          </div>
-        </div>
+        {password.length > 0 && (
+          <ul className="vfit-password-rules vfit-password-rules-2col">
+            {passwordRules.map((rule) => (
+              <li key={rule.label} className={rule.ok ? 'ok' : 'pending'}>
+                <span>{rule.ok ? '✓' : '•'}</span>
+                <span>{rule.label}</span>
+              </li>
+            ))}
+          </ul>
+        )}
 
-        {/* Confirm Password Field */}
-        <div className="vfit-input-group">
-          <label className="vfit-input-label" htmlFor="register-confirm-password">
-            Xác nhận mật khẩu
-          </label>
-          <div className="vfit-input-wrapper">
-            <input
-              id="register-confirm-password"
-              type={showPassword ? 'text' : 'password'}
-              className="vfit-input-field"
-              placeholder="•••••••••••"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              required
-              autoComplete="new-password"
-            />
-          </div>
-        </div>
-
-        {/* Terms Agreement Checkbox */}
         <div className="vfit-form-row-between" style={{ justifyContent: 'flex-start' }}>
           <label className="vfit-checkbox-label">
             <input
@@ -247,14 +264,18 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
           </label>
         </div>
 
-        {/* Primary CTA Button */}
         <div>
-          <button type="submit" className="vfit-btn-primary" disabled={isLoading}>
-            {isLoading ? (
+          <button
+            type="submit"
+            className="vfit-btn-primary"
+            disabled={isLoading || isSubmitting}
+            data-testid="register-submit-btn"
+          >
+            {isLoading || isSubmitting ? (
               <div className="vfit-spinner" />
             ) : (
               <>
-                <span>ĐĂNG KÝ NGAY</span>
+                <span>ĐĂNG KÝ</span>
                 <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
                     d="M14 5l7 7m0 0l-7 7m7-7H3"
@@ -269,27 +290,25 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
         </div>
       </form>
 
-      {/* Minimal Divider */}
       <div className="vfit-divider-row">
         <div className="vfit-divider-line" />
         <span className="vfit-divider-text">HOẶC</span>
         <div className="vfit-divider-line" />
       </div>
 
-      {/* Social Logins */}
       <SocialLoginButtons
         onGoogleLogin={handleGoogleLogin}
-        onFacebookLogin={handleFacebookLogin}
-        isLoading={isLoading}
+        isLoading={isLoading || isSubmitting}
+        label="Đăng ký nhanh với Google"
       />
 
-      {/* Switch to Login Prompt */}
       <div className="vfit-switch-prompt">
         <span>Đã có tài khoản? </span>
         <button
           type="button"
           className="vfit-link"
           onClick={onNavigateToLogin}
+          data-testid="goto-login-btn"
         >
           Đăng nhập ngay
         </button>

@@ -1,131 +1,220 @@
-import { AuthResponse, LoginCredentials, RegisterCredentials, User } from './authTypes';
+import { API_BASE_URL } from './config';
+import {
+  AuthApiError,
+  AuthResponse,
+  GoogleConfigResponse,
+  LoginCredentials,
+  MessageApiResponse,
+  RegisterCredentials,
+  ResetPasswordPayload,
+  User,
+  VerifyOtpPayload,
+} from './authTypes';
 
-const STORAGE_KEY_TOKEN = 'vfit_auth_token';
 const STORAGE_KEY_USER = 'vfit_auth_user';
+const STORAGE_KEY_TOKEN = 'vfit_auth_token';
+
+interface Envelope<T> {
+  data: T | null;
+  error: {
+    code: string;
+    message: string;
+    details?: Array<{ field: string; message: string }>;
+  } | null;
+}
+
+async function authFetch<T>(
+  path: string,
+  options: RequestInit = {},
+  accessToken?: string | null,
+): Promise<T> {
+  const headers = new Headers(options.headers || {});
+  if (!headers.has('Content-Type') && options.body) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (accessToken) {
+    headers.set('Authorization', `Bearer ${accessToken}`);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers,
+      credentials: 'include',
+    });
+  } catch {
+    throw new AuthApiError('Không thể kết nối tới máy chủ xác thực.', 0, 'NETWORK_ERROR');
+  }
+
+  const retryHeader = response.headers.get('Retry-After');
+  const retryAfterSeconds = retryHeader ? Number.parseInt(retryHeader, 10) : undefined;
+
+  let payload: Envelope<T> | null = null;
+  try {
+    payload = (await response.json()) as Envelope<T>;
+  } catch {
+    payload = null;
+  }
+
+  if (!response.ok || payload?.error) {
+    const firstDetail = payload?.error?.details?.[0]?.message;
+    const msg =
+      firstDetail ||
+      payload?.error?.message ||
+      `Yêu cầu thất bại (mã ${response.status})`;
+    const code = payload?.error?.code || 'HTTP_ERROR';
+    throw new AuthApiError(
+      msg,
+      response.status,
+      code,
+      Number.isFinite(retryAfterSeconds) ? retryAfterSeconds : undefined,
+    );
+  }
+
+  if (payload?.data === null || payload?.data === undefined) {
+    throw new AuthApiError('Phản hồi từ máy chủ không hợp lệ', response.status, 'EMPTY_RESPONSE');
+  }
+
+  return payload.data;
+}
+
+function saveSession(user: User, token: string): void {
+  localStorage.setItem(STORAGE_KEY_TOKEN, token);
+  localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(user));
+}
+
+function clearSession(): void {
+  sessionStorage.removeItem(STORAGE_KEY_TOKEN);
+  sessionStorage.removeItem(STORAGE_KEY_USER);
+  localStorage.removeItem(STORAGE_KEY_TOKEN);
+  localStorage.removeItem(STORAGE_KEY_USER);
+}
 
 export const authService = {
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
-    // Giả lập network latency 400ms để hiển thị loading state mượt mà
-    await new Promise((resolve) => setTimeout(resolve, 400));
-
-    if (!credentials.email || !credentials.password) {
-      throw new Error('Vui lòng nhập đầy đủ email và mật khẩu');
-    }
-
-    if (!credentials.email.includes('@')) {
-      throw new Error('Định dạng email không hợp lệ');
-    }
-
-    if (credentials.password.length < 6) {
-      throw new Error('Mật khẩu phải có ít nhất 6 ký tự');
-    }
-
-    // Mock response chuẩn xác
-    const mockUser: User = {
-      id: `usr_${Date.now()}`,
-      email: credentials.email,
-      name: credentials.email.split('@')[0],
-      avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${credentials.email}`,
-      provider: 'local',
-      createdAt: new Date().toISOString(),
-    };
-
-    const token = `jwt_mock_${btoa(credentials.email)}_${Date.now()}`;
-
-    if (credentials.rememberMe) {
-      localStorage.setItem(STORAGE_KEY_TOKEN, token);
-      localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(mockUser));
-    } else {
-      sessionStorage.setItem(STORAGE_KEY_TOKEN, token);
-      sessionStorage.setItem(STORAGE_KEY_USER, JSON.stringify(mockUser));
-    }
-
-    return { user: mockUser, token };
+    const data = await authFetch<AuthResponse>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: credentials.email.trim(),
+        password: credentials.password,
+        remember_me: Boolean(credentials.rememberMe),
+      }),
+    });
+    saveSession(data.user, data.access_token);
+    return data;
   },
 
-  async register(data: RegisterCredentials): Promise<AuthResponse> {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-
-    if (!data.name || !data.email || !data.password) {
-      throw new Error('Vui lòng điền đầy đủ tất cả các trường');
-    }
-
-    if (!data.email.includes('@')) {
-      throw new Error('Email không hợp lệ');
-    }
-
-    if (data.password.length < 6) {
-      throw new Error('Mật khẩu phải có ít nhất 6 ký tự');
-    }
-
-    if (data.confirmPassword && data.password !== data.confirmPassword) {
-      throw new Error('Mật khẩu xác nhận không khớp');
-    }
-
-    const mockUser: User = {
-      id: `usr_${Date.now()}`,
-      email: data.email,
-      name: data.name,
-      avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${data.email}`,
-      provider: 'local',
-      createdAt: new Date().toISOString(),
-    };
-
-    const token = `jwt_mock_${btoa(data.email)}_${Date.now()}`;
-    sessionStorage.setItem(STORAGE_KEY_TOKEN, token);
-    sessionStorage.setItem(STORAGE_KEY_USER, JSON.stringify(mockUser));
-
-    return { user: mockUser, token };
+  async register(credentials: RegisterCredentials): Promise<MessageApiResponse> {
+    return authFetch<MessageApiResponse>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        full_name: credentials.fullName.trim(),
+        email: credentials.email.trim(),
+        password: credentials.password,
+        confirm_password: credentials.confirmPassword,
+        agree_terms: credentials.agreeTerms,
+      }),
+    });
   },
 
-  async socialLogin(provider: 'google' | 'facebook'): Promise<AuthResponse> {
-    await new Promise((resolve) => setTimeout(resolve, 600));
-
-    const mockEmail = provider === 'google' ? 'user.google@gmail.com' : 'user.fb@facebook.com';
-    const mockUser: User = {
-      id: `usr_${provider}_${Date.now()}`,
-      email: mockEmail,
-      name: provider === 'google' ? 'Google User' : 'Facebook User',
-      avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${provider}`,
-      provider: provider,
-      createdAt: new Date().toISOString(),
-    };
-
-    const token = `oauth_${provider}_mock_${Date.now()}`;
-    localStorage.setItem(STORAGE_KEY_TOKEN, token);
-    localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(mockUser));
-
-    return { user: mockUser, token };
+  async verifyOtp(payload: VerifyOtpPayload): Promise<AuthResponse> {
+    const data = await authFetch<AuthResponse>('/api/auth/verify-otp', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: payload.email.trim(),
+        otp_code: payload.otpCode.trim(),
+        purpose: payload.purpose || 'register',
+      }),
+    });
+    saveSession(data.user, data.access_token);
+    return data;
   },
 
-  async requestPasswordReset(email: string): Promise<{ success: boolean; message: string }> {
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    if (!email || !email.includes('@')) {
-      throw new Error('Vui lòng nhập địa chỉ email hợp lệ');
+  async resendOtp(email: string, purpose: 'register' | 'reset_password'): Promise<MessageApiResponse> {
+    return authFetch<MessageApiResponse>('/api/auth/resend-otp', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: email.trim(),
+        purpose,
+      }),
+    });
+  },
+
+  async forgotPassword(email: string): Promise<MessageApiResponse> {
+    return authFetch<MessageApiResponse>('/api/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email: email.trim() }),
+    });
+  },
+
+  async resetPassword(payload: ResetPasswordPayload): Promise<MessageApiResponse> {
+    return authFetch<MessageApiResponse>('/api/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: payload.email.trim(),
+        otp_code: payload.otpCode.trim(),
+        new_password: payload.newPassword,
+        confirm_password: payload.confirmPassword,
+      }),
+    });
+  },
+
+  async getGoogleConfig(): Promise<GoogleConfigResponse> {
+    return authFetch<GoogleConfigResponse>('/api/auth/google/config', { method: 'GET' });
+  },
+
+  async googleLoginWithIdToken(idToken: string): Promise<AuthResponse> {
+    const data = await authFetch<AuthResponse>('/api/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ id_token: idToken }),
+    });
+    saveSession(data.user, data.access_token);
+    return data;
+  },
+
+  async refreshSession(): Promise<AuthResponse> {
+    const data = await authFetch<AuthResponse>('/api/auth/refresh', {
+      method: 'POST',
+    });
+    saveSession(data.user, data.access_token);
+    return data;
+  },
+
+  async fetchMe(token: string): Promise<User> {
+    return authFetch<User>('/api/auth/me', { method: 'GET' }, token);
+  },
+
+  async logout(token?: string | null): Promise<MessageApiResponse> {
+    try {
+      return await authFetch<MessageApiResponse>(
+        '/api/auth/logout',
+        { method: 'POST' },
+        token,
+      );
+    } finally {
+      clearSession();
     }
-    return {
-      success: true,
-      message: `Đã gửi mã liên kết đặt lại mật khẩu tới ${email}. Vui lòng kiểm tra hộp thư.`,
-    };
-  },
-
-  logout(): void {
-    localStorage.removeItem(STORAGE_KEY_TOKEN);
-    localStorage.removeItem(STORAGE_KEY_USER);
-    sessionStorage.removeItem(STORAGE_KEY_TOKEN);
-    sessionStorage.removeItem(STORAGE_KEY_USER);
   },
 
   getStoredSession(): { user: User | null; token: string | null } {
     try {
-      const token = localStorage.getItem(STORAGE_KEY_TOKEN) || sessionStorage.getItem(STORAGE_KEY_TOKEN);
-      const userRaw = localStorage.getItem(STORAGE_KEY_USER) || sessionStorage.getItem(STORAGE_KEY_USER);
+      const token =
+        localStorage.getItem(STORAGE_KEY_TOKEN) ||
+        sessionStorage.getItem(STORAGE_KEY_TOKEN);
+      const userRaw =
+        localStorage.getItem(STORAGE_KEY_USER) ||
+        sessionStorage.getItem(STORAGE_KEY_USER);
       if (token && userRaw) {
         return { token, user: JSON.parse(userRaw) as User };
       }
     } catch {
-      // Bỏ qua lỗi parse JSON nếu storage hỏng
+      clearSession();
     }
     return { user: null, token: null };
+  },
+
+  clearLocalSession(): void {
+    clearSession();
   },
 };

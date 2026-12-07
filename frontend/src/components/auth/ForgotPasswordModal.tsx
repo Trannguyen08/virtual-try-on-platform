@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { authService } from '../../api/authService';
+import { useToast } from '../../context/ToastContext';
 
 interface ForgotPasswordModalProps {
   isOpen: boolean;
@@ -7,24 +8,25 @@ interface ForgotPasswordModalProps {
 }
 
 export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({ isOpen, onClose }) => {
+  const { showToast } = useToast();
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    setErrorMessage(null);
     setSuccessMessage(null);
 
     try {
-      const res = await authService.requestPasswordReset(email);
+      const res = await authService.forgotPassword(email);
       setSuccessMessage(res.message);
+      showToast(res.message, 'info', 4000);
     } catch (err: unknown) {
-      setErrorMessage(err instanceof Error ? err.message : 'Có lỗi xảy ra, vui lòng thử lại');
+      const msg = err instanceof Error ? err.message : 'Có lỗi xảy ra, vui lòng thử lại';
+      showToast(msg, 'error', 4000);
     } finally {
       setIsLoading(false);
     }
@@ -33,7 +35,6 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({ isOpen
   const handleClose = () => {
     setEmail('');
     setSuccessMessage(null);
-    setErrorMessage(null);
     onClose();
   };
 
@@ -48,14 +49,8 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({ isOpen
           Khôi phục mật khẩu
         </h2>
         <p className="vfit-auth-subtitle" style={{ marginBottom: '1.25rem' }}>
-          Nhập email đăng ký của bạn để nhận liên kết đặt lại mật khẩu.
+          Nhập email đăng ký của bạn để nhận mã OTP đặt lại mật khẩu.
         </p>
-
-        {errorMessage && (
-          <div className="vfit-alert-banner" style={{ marginBottom: '1rem' }}>
-            <span>{errorMessage}</span>
-          </div>
-        )}
 
         {successMessage ? (
           <div style={{ textAlign: 'center', padding: '1rem 0' }}>
