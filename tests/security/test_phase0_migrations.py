@@ -16,7 +16,7 @@ def test_migration_clean_and_adopt_tc_p0_08(tmp_path, legacy):
     config = Config("alembic.ini")
     if legacy:
         # Reproduce exactly the old create_all deployment, with no owner assigned.
-        Base.metadata.create_all(engine, tables=[table for table in Base.metadata.sorted_tables if table.name != "resource_owners"])
+        Base.metadata.create_all(engine, tables=[table for table in Base.metadata.sorted_tables if table.name not in {"resource_owners", "product_variants", "inventory_movements"}])
     with engine.begin() as connection:
         config.attributes["connection"] = connection
         if legacy:

@@ -13,6 +13,7 @@ from sqlalchemy import (
     JSON,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -23,6 +24,40 @@ def utc_now() -> datetime:
 
 class Base(DeclarativeBase):
     pass
+
+
+class ProductVariantRecord(Base):
+    __tablename__ = "product_variants"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    product_id: Mapped[str] = mapped_column(ForeignKey("products.id"), nullable=False, index=True)
+    sku: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    size: Mapped[str] = mapped_column(String(32), nullable=False)
+    color: Mapped[str] = mapped_column(String(120), nullable=False)
+    price_override: Mapped[int | None] = mapped_column(Integer)
+    stock_quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    __table_args__ = (
+        UniqueConstraint("product_id", "size", "color", name="uq_variant_options"),
+        CheckConstraint("stock_quantity >= 0", name="ck_variant_stock"),
+        CheckConstraint("price_override IS NULL OR price_override >= 0", name="ck_variant_price"),
+    )
+
+
+class InventoryMovementRecord(Base):
+    __tablename__ = "inventory_movements"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    variant_id: Mapped[str] = mapped_column(ForeignKey("product_variants.id"), nullable=False, index=True)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    balance_after: Mapped[int] = mapped_column(Integer, nullable=False)
+    reason: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_by: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    __table_args__ = (
+        CheckConstraint("quantity != 0", name="ck_movement_quantity"),
+        CheckConstraint("balance_after >= 0", name="ck_movement_balance"),
+    )
 
 
 class ResourceOwnerRecord(Base):

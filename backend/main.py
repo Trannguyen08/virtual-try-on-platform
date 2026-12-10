@@ -18,6 +18,7 @@ from backend.api import (
     products,
     tryon,
 )
+from backend.api import commerce
 from backend.core.config import Settings
 from backend.core.errors import register_error_handlers
 from backend.core.rate_limit import RateLimiter
@@ -138,6 +139,7 @@ def create_app(
         allow_headers=["Content-Type", "Authorization"],
     )
     register_error_handlers(app)
+    app.include_router(commerce.router, prefix="/api/v1")
     app.include_router(health.router)
     for router in (auth.router, ai.router, ar_vton.router, products.router, garments.router, tryon.router, image_tryon.router,
                    jobs.router, assets.router, body_builder.router):

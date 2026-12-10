@@ -1,0 +1,122 @@
+"""Variant and inventory contracts for the first ecommerce checkpoint."""
+from uuid import uuid4
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
+from backend.api.dependencies import require_admin
+from backend.core.errors import AppException
+from backend.db.models import ProductRecord, ProductVariantRecord, InventoryMovementRecord, AuthAuditLogRecord, UserRecord, utc_now
+from backend.schemas.common import SuccessResponse
+
+router = APIRouter(tags=["commerce"])
+
+
+class VariantInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    sku: str = Field(min_length=1, max_length=100, pattern=r"^[A-Z0-9][A-Z0-9_-]*$")
+    size: str = Field(min_length=1, max_length=32)
+    color: str = Field(min_length=1, max_length=120)
+    price_override: int | None = Field(default=None, ge=0, strict=True)
+    is_active: bool = True
+
+
+class Adjustment(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    quantity: int = Field(strict=True, ge=-1_000_000, le=1_000_000)
+    reason: str = Field(min_length=1, max_length=255)
+
+
+def view(variant, product):
+    return {"id": variant.id, "product_id": variant.product_id, "sku": variant.sku,
+            "size": variant.size, "color": variant.color, "price": product.price if variant.price_override is None else variant.price_override,
+            "price_override": variant.price_override, "currency": "VND", "is_active": variant.is_active,
+            "stock_quantity": variant.stock_quantity,
+            "available": product.is_active and variant.is_active and variant.stock_quantity > 0}
+
+
+@router.get("/products/{product_id}/variants")
+def variants(product_id: str, request: Request):
+    with request.app.state.sessions() as db:
+        product = db.get(ProductRecord, product_id)
+        if product is None or not product.is_active:
+            raise AppException(404, "PRODUCT_NOT_FOUND", "Product not found")
+        rows = db.scalars(select(ProductVariantRecord).where(ProductVariantRecord.product_id == product_id, ProductVariantRecord.is_active.is_(True)).order_by(ProductVariantRecord.sku))
+        return SuccessResponse(data=[view(row, product) for row in rows])
+
+
+@router.get("/variants/{variant_id}")
+def variant_detail(variant_id: str, request: Request):
+    with request.app.state.sessions() as db:
+        row = db.get(ProductVariantRecord, variant_id)
+        product = db.get(ProductRecord, row.product_id) if row else None
+        if row is None or not row.is_active or product is None or not product.is_active:
+            raise AppException(404, "VARIANT_NOT_FOUND", "Variant not found")
+        return SuccessResponse(data=view(row, product))
+
+
+@router.post("/admin/products/{product_id}/variants", status_code=201)
+def create_variant(product_id: str, payload: VariantInput, request: Request, admin: UserRecord = Depends(require_admin)):
+    try:
+        with request.app.state.sessions.begin() as db:
+            product = db.get(ProductRecord, product_id)
+            if product is None:
+                raise AppException(404, "PRODUCT_NOT_FOUND", "Product not found")
+            row = ProductVariantRecord(id=str(uuid4()), product_id=product_id, **payload.model_dump())
+            db.add(row)
+            db.flush()
+            db.add(AuthAuditLogRecord(user_id=admin.id, event_type="commerce.variant.created", success=True, detail=f"variant_id={row.id}"))
+            return SuccessResponse(data=view(row, product))
+    except IntegrityError as exc:
+        raise AppException(409, "VARIANT_CONFLICT", "SKU or product options already exist") from exc
+
+
+@router.put("/admin/variants/{variant_id}")
+def edit_variant(variant_id: str, payload: VariantInput, request: Request, admin: UserRecord = Depends(require_admin)):
+    try:
+        with request.app.state.sessions.begin() as db:
+            row = db.scalar(select(ProductVariantRecord).where(ProductVariantRecord.id == variant_id).with_for_update())
+            if row is None:
+                raise AppException(404, "VARIANT_NOT_FOUND", "Variant not found")
+            for key, value in payload.model_dump().items():
+                setattr(row, key, value)
+            row.updated_at = utc_now()
+            db.flush()
+            db.add(AuthAuditLogRecord(user_id=admin.id, event_type="commerce.variant.updated", success=True, detail=f"variant_id={row.id}"))
+            return SuccessResponse(data=view(row, db.get(ProductRecord, row.product_id)))
+    except IntegrityError as exc:
+        raise AppException(409, "VARIANT_CONFLICT", "SKU or product options already exist") from exc
+
+
+@router.post("/admin/variants/{variant_id}/inventory")
+def adjust_inventory(variant_id: str, payload: Adjustment, request: Request, admin: UserRecord = Depends(require_admin)):
+    if payload.quantity == 0:
+        raise AppException(422, "EMPTY_ADJUSTMENT", "Quantity must be nonzero")
+    with request.app.state.sessions.begin() as db:
+        # Conditional SQL increment serializes concurrent updates on PostgreSQL;
+        # never read a balance and then overwrite it from a stale client value.
+        balance = db.execute(update(ProductVariantRecord).where(
+            ProductVariantRecord.id == variant_id,
+            ProductVariantRecord.stock_quantity + payload.quantity >= 0,
+            ProductVariantRecord.stock_quantity + payload.quantity <= 2_000_000_000,
+        ).values(stock_quantity=ProductVariantRecord.stock_quantity + payload.quantity, updated_at=utc_now()).returning(ProductVariantRecord.stock_quantity)).scalar_one_or_none()
+        if balance is None:
+            raise AppException(409, "INVENTORY_CONFLICT", "Variant missing or adjustment exceeds stock limits")
+        db.add(InventoryMovementRecord(id=str(uuid4()), variant_id=variant_id, quantity=payload.quantity,
+            balance_after=balance, reason=payload.reason, created_by=admin.id))
+        return SuccessResponse(data={"stock_quantity": balance})
+
+
+@router.get("/admin/inventory")
+def inventory(request: Request, page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100), admin: UserRecord = Depends(require_admin)):
+    with request.app.state.sessions() as db:
+        rows = db.execute(select(ProductVariantRecord, ProductRecord).join(ProductRecord).order_by(ProductVariantRecord.sku).offset((page-1)*page_size).limit(page_size))
+        return SuccessResponse(data={"items": [view(row, product) for row, product in rows], "page": page, "page_size": page_size})
+
+
+@router.get("/admin/variants/{variant_id}/inventory-history")
+def inventory_history(variant_id: str, request: Request, page: int = Query(1, ge=1), admin: UserRecord = Depends(require_admin)):
+    with request.app.state.sessions() as db:
+        rows = db.scalars(select(InventoryMovementRecord).where(InventoryMovementRecord.variant_id == variant_id).order_by(InventoryMovementRecord.created_at.desc(), InventoryMovementRecord.id).offset((page-1)*50).limit(50))
+        return SuccessResponse(data=[{"id": row.id, "quantity": row.quantity, "balance_after": row.balance_after,
+            "reason": row.reason, "created_by": row.created_by, "created_at": row.created_at} for row in rows])
