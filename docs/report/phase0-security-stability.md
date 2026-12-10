@@ -4,6 +4,8 @@ Ngày thực hiện: **2026-12-10 (Asia/Bangkok)**. Trạng thái: **PARTIALLY C
 
 Nhánh: `fix/phase-0-security-stability`. Commit lưu source trước sửa: **`f63005d`**. Không push hoặc merge. Thay đổi giao diện có sẵn được giữ nguyên trong mốc source; snapshot thêm tài liệu khảo sát chưa được theo dõi trước đó.
 
+Commit triển khai: **`fd4f608`**. XML evidence chỉ chuẩn hóa khoảng trắng cuối dòng để qua kiểm tra whitespace; không thay kết quả, số test hoặc thông báo lỗi.
+
 ## A. Tổng quan
 
 - **14 nhóm lỗi Phase 0 được xác nhận và sửa** trong bảng B; không còn nhóm lỗi triển khai chưa sửa trong bảng này.
