@@ -18,7 +18,7 @@ from backend.api import (
     products,
     tryon,
 )
-from backend.api import commerce
+from backend.api import commerce, shopping
 from backend.core.config import Settings
 from backend.core.errors import register_error_handlers
 from backend.core.rate_limit import RateLimiter
@@ -129,17 +129,18 @@ def create_app(
         if request.url.path.startswith("/api/auth"):
             response.headers.setdefault("Cache-Control", "no-store")
             response.headers.setdefault("Pragma", "no-cache")
-        if any(part in request.url.path for part in ("/body-builder/", "/image-jobs", "/garment3d/")):
+        if any(part in request.url.path for part in ("/body-builder/", "/image-jobs", "/garment3d/", "/api/v1/cart", "/api/v1/addresses")):
             response.headers["Cache-Control"] = "private, no-store"
         return response
 
     app.add_middleware(
         CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=True,
-        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
         allow_headers=["Content-Type", "Authorization"],
     )
     register_error_handlers(app)
     app.include_router(commerce.router, prefix="/api/v1")
+    app.include_router(shopping.router, prefix="/api/v1")
     app.include_router(health.router)
     for router in (auth.router, ai.router, ar_vton.router, products.router, garments.router, tryon.router, image_tryon.router,
                    jobs.router, assets.router, body_builder.router):

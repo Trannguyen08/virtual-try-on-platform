@@ -14,6 +14,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -24,6 +25,52 @@ def utc_now() -> datetime:
 
 class Base(DeclarativeBase):
     pass
+
+
+class CartRecord(Base):
+    __tablename__ = "carts"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    __table_args__ = (
+        CheckConstraint("status IN ('active', 'closed')", name="ck_cart_status"),
+        Index("uq_cart_active_user", "user_id", unique=True, postgresql_where=text("status = 'active'"), sqlite_where=text("status = 'active'")),
+    )
+
+
+class CartItemRecord(Base):
+    __tablename__ = "cart_items"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    cart_id: Mapped[str] = mapped_column(ForeignKey("carts.id"), nullable=False, index=True)
+    variant_id: Mapped[str] = mapped_column(ForeignKey("product_variants.id"), nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    added_unit_price: Mapped[int] = mapped_column(Integer, nullable=False)
+    observed_stock_quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    __table_args__ = (
+        UniqueConstraint("cart_id", "variant_id", name="uq_cart_variant"),
+        CheckConstraint("quantity > 0", name="ck_cart_quantity"),
+        CheckConstraint("added_unit_price >= 0", name="ck_cart_price"),
+    )
+
+
+class UserAddressRecord(Base):
+    __tablename__ = "user_addresses"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    recipient_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    phone: Mapped[str] = mapped_column(String(16), nullable=False)
+    province: Mapped[str] = mapped_column(String(120), nullable=False)
+    district: Mapped[str] = mapped_column(String(120), nullable=False)
+    ward: Mapped[str] = mapped_column(String(120), nullable=False)
+    address_detail: Mapped[str] = mapped_column(String(500), nullable=False)
+    is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    __table_args__ = (Index("uq_address_default_user", "user_id", unique=True, postgresql_where=text("is_default"), sqlite_where=text("is_default")),)
 
 
 class ProductVariantRecord(Base):
