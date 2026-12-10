@@ -71,8 +71,12 @@ class PantsMeshGenerator:
 
         # ── 1. Thân trên: Phần Hông & Cạp quần (Pelvis Tube) ───────────────
         vertices_pelvis = []
-        for i in range(rings_pelvis + 1):
-            t = i / rings_pelvis  # 0.0 (crotch) -> 1.0 (waist)
+        # A 3 cm waistband has constant circumference. Include its lower edge
+        # explicitly so triangle interpolation cannot flare it towards the hip.
+        waistband_start = 1.0 - min(0.03, pelvis_height * 0.25) / pelvis_height
+        pelvis_levels = sorted({*(i / rings_pelvis for i in range(rings_pelvis + 1)), 0.60, waistband_start})
+        for t in pelvis_levels:
+            # 0.0 (crotch) -> 1.0 (waist)
             cur_y = y_crotch + t * pelvis_height
 
             # Nội suy từ đũng/hông lên cạp quần
@@ -81,7 +85,7 @@ class PantsMeshGenerator:
                 cur_a = a_hip * (0.95 + 0.05 * k)
                 cur_b = b_hip * (0.95 + 0.05 * k)
             else:
-                k = (t - 0.60) / 0.40
+                k = min(1.0, (t - 0.60) / (waistband_start - 0.60))
                 cur_a = a_hip + k * (a_waist - a_hip)
                 cur_b = b_hip + k * (b_waist - b_hip)
 
@@ -93,7 +97,7 @@ class PantsMeshGenerator:
                 vertices_pelvis.append([vx, vy, vz])
 
         faces_pelvis = []
-        for i in range(rings_pelvis):
+        for i in range(len(pelvis_levels) - 1):
             for j in range(radial_resolution):
                 next_j = (j + 1) % radial_resolution
                 v0 = i * radial_resolution + j

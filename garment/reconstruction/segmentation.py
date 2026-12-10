@@ -213,6 +213,8 @@ class GarmentSegmentor:
         k3 = np.ones((3, 3), dtype=np.uint8)
         binary = cv2.morphologyEx(binary, cv2.MORPH_OPEN, k3, iterations=1)
 
+        before_pruning = binary.copy()
+
         # ── Precision Prop Pruning with Sleeve Cuff Protection ───────────────────
         # Crucial: Sleeve cuffs often have contrasting black/dark bands or stripes.
         # We must NEVER prune dark pixels that belong to sleeve cuffs or collar ribbing!
@@ -315,7 +317,11 @@ class GarmentSegmentor:
         if contours:
             cv2.drawContours(chosen_mask, contours, -1, 255, thickness=cv2.FILLED)
 
-        discarded_count = max(0, len(candidates) - 1) if candidates else 0
+        removed = ((before_pruning > 0) & (binary == 0)).astype(np.uint8)
+        _, _, removed_stats, _ = cv2.connectedComponentsWithStats(removed, 8)
+        pruned_entities = sum(int(area >= min_area) for area in removed_stats[1:, cv2.CC_STAT_AREA])
+        discarded_count = max(0, len(candidates) - 1) + pruned_entities
+        multi_detected = discarded_count > 0
         salient_info = {
             "multi_entity_detected": multi_detected,
             "salient_garment_isolated": multi_detected,

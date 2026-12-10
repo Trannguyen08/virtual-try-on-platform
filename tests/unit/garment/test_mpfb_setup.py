@@ -1,6 +1,6 @@
 """TC-GAR-02: local ZIP import, no downloads or Blender execution."""
 
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 import pytest
 
@@ -31,7 +31,10 @@ def test_zip_path_validation_happens_before_write_tc_gar_02(tmp_path, filename):
     archive = tmp_path / "bad.zip"
     with ZipFile(archive, "w") as bundle:
         bundle.writestr("valid.mhclo", "verts 0\n0\n")
-        bundle.writestr(filename, "invalid")
+        entry = ZipInfo("raw.obj")
+        entry.filename = filename  # Bypass ZipInfo Windows separator normalization.
+        entry.orig_filename = filename
+        bundle.writestr(entry, "invalid")
     destination = tmp_path / "assets"
     with pytest.raises(ValueError):
         extract_pack(archive, destination)

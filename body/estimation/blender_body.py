@@ -178,12 +178,9 @@ def mpfb_body(params, skin, preserve=False):
         except Exception as exc:
             print(f"Warning: could not add MPFB rig '{rig_type}': {exc}")
 
-    if rig:
-        try:
-            rig.scale = human.scale
-            rig.location = human.location
-        except Exception:
-            pass
+    # MPFB creates the rig and parent inverse for the already scaled human.
+    # Copying the human scale/location to that parent applies them a second
+    # time and also corrupts the bind transforms used by glTF skin export.
     return human, services
 
 

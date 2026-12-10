@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import numpy as np
+import trimesh
 import pytest
 from PIL import Image, ImageDraw
 
@@ -163,7 +165,7 @@ def test_local_pipeline_isolates_salient_jersey_from_soccer_kit_tc_garment_04(
     assert "MULTI_ENTITY_SALIENT_GARMENT_ISOLATED" in metadata["warnings"]
 
     # Check that bottom landmark corresponds to jersey hem (~340px), not folded shorts bottom (~465px)
-    garment_bottom_y = metadata["landmarks"]["garment_bottom"][1]
+    garment_bottom_y = metadata["landmarks"]["garment_bottom"]["image_px"][1]
     assert garment_bottom_y < 360.0
 
 
@@ -179,7 +181,7 @@ def test_local_pipeline_isolates_touching_folded_shorts_tc_garment_05(
     metadata = json.loads(result.metadata_path.read_text(encoding="utf-8"))
     assert metadata["segmentation"]["multi_entity_detected"] is True
     assert "MULTI_ENTITY_SALIENT_GARMENT_ISOLATED" in metadata["warnings"]
-    garment_bottom_y = metadata["landmarks"]["garment_bottom"][1]
+    garment_bottom_y = metadata["landmarks"]["garment_bottom"]["image_px"][1]
     assert garment_bottom_y < 360.0
 
 
@@ -257,7 +259,7 @@ def test_local_pipeline_isolates_white_jersey_on_carpet_with_banner_tc_garment_0
     assert metadata["segmentation"]["discarded_entities_count"] >= 1
 
     # Check that bottom landmark points to the white jersey hem (~340px), NOT the bottom of folded shorts (~465px)
-    garment_bottom_y = metadata["landmarks"]["garment_bottom"][1]
+    garment_bottom_y = metadata["landmarks"]["garment_bottom"]["image_px"][1]
     assert garment_bottom_y < 365.0
 
     mesh = GlbValidator().validate(result.model_path)
@@ -295,8 +297,8 @@ def test_local_pipeline_auto_detects_tshirt_and_preserves_sleeves_tc_garment_08(
     assert "GARMENT_TYPE_AUTO_DETECTED" in metadata["warnings"]
 
     # Verify both sleeves are preserved and not amputated by distance transform
-    left_sleeve_x = metadata["landmarks"]["left_sleeve_end"][0]
-    right_sleeve_x = metadata["landmarks"]["right_sleeve_end"][0]
+    left_sleeve_x = metadata["landmarks"]["left_sleeve_end"]["image_px"][0]
+    right_sleeve_x = metadata["landmarks"]["right_sleeve_end"]["image_px"][0]
     assert left_sleeve_x < 110.0  # Left sleeve extends to far left
     assert right_sleeve_x > 400.0  # Right sleeve extends to far right
 

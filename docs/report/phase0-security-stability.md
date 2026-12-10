@@ -2,6 +2,104 @@
 
 Ngày thực hiện: **2026-12-10 (Asia/Bangkok)**. Trạng thái: **PARTIALLY COMPLETED**.
 
+## Cập nhật hiện tại — Phase 0.1 (2026-12-10)
+
+**330/330 test pytest đạt, 0 failed, 0 skipped.** Chín ca baseline từng lỗi tại `f63005d` đều đã đạt; thêm 26 ca kiểm tra mà không nới tolerance, bỏ assert hoặc skip. Frontend TypeScript/Vite build đạt. Trạng thái tổng vẫn **PARTIALLY COMPLETED** vì CatVTON thật, OAuth thật và căn khung/overlay AR đầy đủ chưa được nghiệm thu.
+
+### 1. Backup đã được kiểm chứng
+
+- Đã copy `/tmp/phase0-pre-upgrade-20261210.dump` ra host tại `C:\Users\DELL G\.codex\backups\virtual-try-on-platform\phase0-pre-upgrade-20261210.dump`, ngoài repository và container. ACL của file chỉ cấp quyền cho tài khoản Windows hiện tại và SYSTEM; không đưa dump vào Git.
+- Dung lượng **43.490 byte**; SHA-256 cả bản container và bản host: `90f749e002cf65233d9d99652851474323d76b848d40b2894168da6f26dc7641`.
+- `pg_restore --list` đọc được archive. Copy ngược **bản host** vào file container riêng rồi restore bằng `pg_restore --exit-on-error` vào **`phase01_backup_verify`**, không ghi đè database đang dùng.
+- Restore đầy đủ 12 bảng: users=1, products=21, bodies=11, assets=36, image_tryon_jobs=11, refresh_tokens=2, auth_audit_logs=1; các bảng còn lại và revision cũ cũng hiện diện.
+- Upgrade và `alembic check` được chạy có chủ đích trên bản restore và staging sạch. Digest toàn bộ row users/products trước–sau upgrade bản restore giữ nguyên, khớp database đang dùng. Database đang dùng chỉ kiểm tra đọc/schema, không chạy migration trong Phase 0.1, vẫn 1 user/21 products.
+- [Evidence backup/DB](phase01-evidence/backup-database.json), [log Alembic/PostgreSQL](phase01-evidence/database-validation.log). Database restore/staging dùng một lần được dọn sau kiểm tra; file backup host được giữ.
+
+### 2. Các sửa lỗi Phase 0.1
+
+| Phần | Nguyên nhân được xác minh | Thay đổi và kết quả |
+|---|---|---|
+| MPFB archive | Validator cũ đã chặn backslash, nhưng fixture `ZipInfo` trên Windows đổi backslash sang slash ngay lúc tạo ZIP; chưa có giới hạn từng file hoặc chặn đầy đủ special entries | `garment/mpfb/setup.py` kiểm tra tên ZIP gốc trên cả hai hệ điều hành; chặn absolute/drive/UNC/traversal/backslash/ADS/reserved names/link/reparse/special/encrypted entry; tối đa 5.000 entry, 64 MiB/file, 256 MiB tổng; validate trước lọc asset; giải nén có giới hạn vào staging, kiểm CRC/conflict rồi mới publish, không ghi đè chỉnh sửa. `remote_pack.py` dùng cùng validator trước đọc selected entries. Fixture tạo raw ZIP name thật; thêm test attacks, special types, bomb limits, link, CRC và file hợp lệ |
+| Chatbot | Mọi câu hỏi khi thiếu Gemini đều đi vào bộ quy tắc thời trang, kể cả câu hỏi giải toán không có context | `ai/chatbot/stylist_agent.py` trả `source=ai_unavailable` và thông báo tạm thời cho câu hỏi ngoài khả năng local; giữ rule_based_fallback cho context/câu hỏi thời trang. Test thiếu key và provider timeout đạt; không giả source AI thành công |
+| Cổ áo/openings | Vùng cổ được tính theo pixel vai cao nhất nên nằm phía trên đường cổ thực trong mask | `garment/reconstruction/mesh_builder.py` lấy thêm đường bắt đầu silhouette ở cột giữa để xác định cổ; TC-GARMENT-01 có neck opening thật, không chỉ thêm nhãn metadata |
+| Metadata segmentation | Secondary garments đã bị bước color pruning loại trước connected-components, nên bộ đếm sau cùng báo không có multi-entity | `segmentation.py` ghi nhận các component bị pruning đủ diện tích vào discarded count; TC-GARMENT-04/05/07 đạt; thêm negative case một garment không tự nhận multi-entity. Không thay format metadata |
+| Landmark/back texture tests | Test còn đọc landmark như mảng cũ, trong khi contract và consumer dùng object `image_px`; test back texture thiếu cả `trimesh` lẫn `numpy` | `test_local_pipeline.py` dùng đúng trường `image_px`, bổ sung import; giữ nguyên assert về tọa độ, sleeve, chiều dài và variance texture. TC-GARMENT-08/13 đạt, không đổi dữ liệu output để chiều theo test |
+| Eo quần | Tại 98% chiều cao, mặt cắt đi qua đoạn transition từ waist sang hip; không phải lỗi cm/m hoặc trục Y | `garment/mesh/pants_generator.py` tạo waistband 3 cm có chu vi ổn định và ring ở biên để triangle interpolation không làm nở cạp. Đo mới **79,8985 cm** so với mục tiêu 80 cm, sai lệch khoảng 0,1015 cm; tolerance cũ <=1 cm giữ nguyên. Thêm kiểm tra ring cho eo 68/80/100 cm bằng `pytest.approx` |
+| Lỗi mới khi chạy PostgreSQL thật | Psycopg trả `rowcount=-1`, làm startup báo inserted=-21 dù dữ liệu vẫn đúng | `backend/db/seed_products.py` đếm ID trả về từ `INSERT ... DO NOTHING RETURNING id`; staging PostgreSQL seed lặp trả inserted=0/updated=0/total=21; insert-only semantics và dữ liệu giữ nguyên |
+| Lỗi mới khi đo GLB Blender thật | MPFB đã tạo rig/bind transform cho human có scale, script lại copy scale/location của human lên rig cha | `body/estimation/blender_body.py` bỏ phép nhân transform trùng. Trước sửa GLB cao 1,781086 m với input 170 cm; probe bỏ thao tác trùng và API sau sửa đều xuất **1,70000005 m**. Không sửa macro/morph hoặc thuật toán dựng body. Script nghiệm thu thật có assert sai số <=0,5 cm |
+
+File test thêm: `tests/unit/garment/test_phase01_archive.py`, `test_phase01_geometry.py`, test provider error trong `tests/unit/ai/test_chatbot.py`; script thực tế `tests/e2e/phase01_blender.py`, `phase01_ar.py`. Không sửa lại các nhóm Phase 0 khác khi không có lỗi mới.
+
+### 3. Công nghệ thật trên staging
+
+Staging sử dụng **PostgreSQL `phase01_staging` mới**, storage/job folders riêng trong `tmp/phase01-staging`, API port 8011 và frontend 5175; không dùng database/storage đang phục vụ dữ liệu người dùng.
+
+| Luồng | Kết quả thực tế | Trạng thái |
+|---|---|---|
+| Blender/MPFB | Blender **5.2.1 LTS** + MPFB cài trên máy dựng body từ input synthetic 170 cm/65 kg; GLB **933.480 byte**, **26.756 tam giác**, cao 1,70000005 m. Owner tải được; anonymous 401, user khác 404. Restart backend mất RAM job rồi GET/tải lại thành công, SHA-256 không đổi | **PASS** cho dựng/export/height/asset/restart/auth đã thử; không suy rộng thành độ chính xác mọi số đo cơ thể |
+| Camera + MediaPipe | Chrome dùng camera thật, không fake stream: **20 frames, 20 lần có đủ 33 landmarks**, model MediaPipe khởi tạo thật. Không lưu ảnh/video camera | **PASS** camera/tracker |
+| AR controls/error | Đổi garment, chuyển chỉ áo/áo+quần và tắt camera đạt; nhánh `NotFoundError` được kiểm tra bằng mô phỏng rõ ràng. Trong probe UI, **alignment_locked=false** | **PARTIAL**: chưa chứng minh đã khóa khung và render overlay mặc đồ chuẩn trên người; cần người vận hành căn tư thế để nghiệm thu tiếp |
+| CatVTON | `nvidia-smi` thấy RTX 3060 Laptop GPU 6.144 MiB; thiếu `torch`, `diffusers`, `accelerate`, source `external/CatVTON/model/pipeline.py` và chưa có pipeline weights khả dụng. Request có auth + ảnh PNG hợp lệ trả **503 / AI_VTON_NOT_READY** | **BLOCKED** inference/model init/kết quả thật; OOM/timeout/concurrency chỉ đạt các test fault injection và OS lock, không gọi là kiểm tra inference GPU thật |
+| Google OAuth | Người dùng trả lời chưa thể đăng nhập tài khoản test thật, yêu cầu ghi BLOCKED. Không lấy mật khẩu/token hoặc tự thao tác tài khoản | **BLOCKED** callback thực tế; state/redirect/error tests giả lập trong regression vẫn đạt |
+
+[Blender sau sửa](phase01-evidence/blender-real.json), [đo trước sửa rig](phase01-evidence/blender-before-rig-fix.json), [AR thật](phase01-evidence/ar-real.json), [CatVTON blocker](phase01-evidence/catvton.json). Các ID/checksum trong evidence là job synthetic staging, không chứa credentials hoặc dữ liệu người dùng. Không commit GLB, `.blend`, weights, camera frames hoặc backup.
+
+### 4. Regression và lệnh đã chạy
+
+| Nhóm pytest | Tổng | Passed | Failed | Skipped |
+|---|---:|---:|---:|---:|
+| Unit toàn dự án | 280 | 280 | 0 | 0 |
+| Integration | 18 | 18 | 0 | 0 |
+| Security | 28 | 28 | 0 | 0 |
+| Migration tự động | 3 | 3 | 0 | 0 |
+| HTTP mock E2E | 1 | 1 | 0 | 0 |
+| **Tổng** | **330** | **330** | **0** | **0** |
+
+- [Regression XML](phase01-evidence/regression.xml), [log](phase01-evidence/regression.log). So với Phase 0: 304 ca (295 pass/9 fail) → 330 ca (330 pass); không xóa/skip test. Đối chiếu baseline `f63005d` dùng [evidence trước đó](phase0-evidence/phase0-baseline.xml): đúng chín ca từng thất bại nay đạt.
+- [Frontend build/TypeScript](phase01-evidence/frontend-build.log) đạt; còn warning bundle >500 kB và deprecation Starlette/httpx. Không có lint config hoặc Vitest unit suite mới; các kiểm tra browser thực tế được ghi riêng, không cộng vào pytest.
+- Database migration tự động chạy trên DB tạm; PostgreSQL staging sạch và bản restore `upgrade/check` đạt, live `current/check` đạt, không đổi revision/data production trong đợt này.
+
+Các lệnh chính (probe staging cần setup dùng một lần tương ứng; không đổi URL sang database thật):
+
+```powershell
+docker cp virtual-try-on-platform-postgres-1:/tmp/phase0-pre-upgrade-20261210.dump "C:\Users\DELL G\.codex\backups\virtual-try-on-platform\phase0-pre-upgrade-20261210.dump"
+Get-FileHash -Algorithm SHA256 -LiteralPath "C:\Users\DELL G\.codex\backups\virtual-try-on-platform\phase0-pre-upgrade-20261210.dump"
+docker exec virtual-try-on-platform-postgres-1 pg_restore --exit-on-error -U tryon -d phase01_backup_verify /tmp/phase01-host-verified.dump
+.\.venv\Scripts\python.exe -m pytest tests/unit tests/integration tests/security tests/e2e -q --tb=short --junitxml=docs/report/phase01-evidence/regression.xml
+npm --prefix frontend run build
+.\.venv\Scripts\python.exe -m tests.e2e.phase01_blender
+# Restart API staging, rồi:
+.\.venv\Scripts\python.exe -m tests.e2e.phase01_blender --recover
+.\.venv\Scripts\python.exe tests/e2e/phase01_ar.py
+```
+
+Ngoài ra đã chạy `pg_restore --list`, `createdb`, kiểm tra SHA-256 container/host, ACL file host, `nvidia-smi`, API CatVTON readiness/valid-image request, Blender probe có/không duplicate rig transforms, Alembic connection-scoped upgrade/check trên staging/restore, live read-only current/check và so sánh row digest. Không in token/URL database có mật khẩu vào evidence.
+
+### 5. Tiêu chí Phase 0.1 hiện tại
+
+| Tiêu chí | Nghiệm thu |
+|---|---|
+| Backup ra ngoài container + restore thật | **Đạt** |
+| MPFB archive traversal Windows/Linux, links/bomb limits | **Đạt kiểm tra portable trên Windows**; chưa chạy một OS Linux riêng, validator kiểm cả hai quy ước đường dẫn |
+| Chatbot fallback | **Đạt** |
+| Garment reconstruction / contract / texture | **Đạt các ca đã yêu cầu** |
+| Pants measurement đúng đơn vị/hình học | **Đạt**, không nới tolerance |
+| Blender/MPFB thật | **Đạt phạm vi staging nêu trên** |
+| CatVTON GPU thật | **BLOCKED** runtime/source/weights chưa sẵn sàng |
+| Webcam AR thật | **PARTIAL**, camera/tracker/control đạt; alignment/overlay trên người chưa nghiệm thu |
+| Google OAuth thật | **BLOCKED** theo phản hồi người dùng |
+| Không regression mới | **Đạt 330/330 tests hiện có và mới** |
+| DB/migration không mất dữ liệu | **Đạt** digest/count; không migration live ở Phase 0.1 |
+| Frontend build | **Đạt** |
+
+Để chuyển **COMPLETED**: chuẩn bị runtime/source/weights CatVTON phù hợp GPU và kiểm thử inference/OOM/timeout/concurrency thật; người vận hành căn khung AR để xác nhận overlay; người dùng đăng nhập Google test để nghiệm thu callback. Không thay ba phần này bằng mock hoặc tuyên bố thành công dựa trên unit tests.
+
+---
+
+## Hồ sơ Phase 0 trước Phase 0.1 — lưu để đối chiếu
+
+Các số liệu và tồn đọng phía dưới phản ánh đợt trước; **trạng thái hiện tại lấy từ phần Phase 0.1 ở trên**.
+
 Nhánh: `fix/phase-0-security-stability`. Commit lưu source trước sửa: **`f63005d`**. Không push hoặc merge. Thay đổi giao diện có sẵn được giữ nguyên trong mốc source; snapshot thêm tài liệu khảo sát chưa được theo dõi trước đó.
 
 Commit triển khai: **`fd4f608`**. XML evidence chỉ chuẩn hóa khoảng trắng cuối dòng để qua kiểm tra whitespace; không thay kết quả, số test hoặc thông báo lỗi.

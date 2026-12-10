@@ -599,8 +599,9 @@ def seed_products(session: Session) -> Dict[str, int]:
     for product in SEED_PRODUCTS_CATALOG:
         # Atomic insert-only semantics also protect concurrent worker startups.
         result = session.execute(insert(ProductRecord).values(**product, is_active=True)
-                                 .on_conflict_do_nothing(index_elements=["id"]))
-        inserted_count += result.rowcount
+                                 .on_conflict_do_nothing(index_elements=["id"])
+                                 .returning(ProductRecord.id))
+        inserted_count += int(result.scalar_one_or_none() is not None)
     session.commit()
     return {"inserted": inserted_count, "updated": 0, "total": len(SEED_PRODUCTS_CATALOG)}
 

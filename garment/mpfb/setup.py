@@ -26,6 +26,8 @@ PAGES = {
     "pants01": "https://static.makehumancommunity.org/assets/assetpacks/pants01.html",
 }
 MAX_DOWNLOAD = 64 * 1024 * 1024
+MAX_FILES = 5000
+MAX_FILE_BYTES = 64 * 1024 * 1024
 MAX_EXPANDED = 256 * 1024 * 1024
 EXTENSIONS = {".mhclo", ".obj", ".mhmat", ".png", ".jpg", ".jpeg", ".thumb",
               ".txt", ".json", ".mhw", ".mpfbskel", ".license"}
@@ -71,49 +73,86 @@ def download_pack(page, target, max_bytes=MAX_DOWNLOAD):
     raise ValueError("Không tải được pack từ mirror chính thức; dùng file ZIP tải thủ công.") from last_error
 
 
+def validate_member(member):
+    name = member.orig_filename
+    relative = PurePosixPath(name)
+    mode = member.external_attr >> 16
+    file_type = stat.S_IFMT(mode)
+    if (relative.is_absolute() or PureWindowsPath(name).drive or ".." in relative.parts
+            or "\\" in name or "\x00" in name or ":" in name
+            or file_type not in {0, stat.S_IFREG, stat.S_IFDIR}
+            or member.flag_bits & 1
+            or any(part.rstrip(" .") != part or PureWindowsPath(part).is_reserved()
+                   for part in relative.parts)):
+        raise ValueError("Asset pack has an invalid path or entry type")
+    if member.file_size > MAX_FILE_BYTES or member.file_size < 0:
+        raise ValueError("Asset pack exceeds per-file extraction limit")
+    return relative
+
+
 def extract_pack(archive, destination, asset_names=None):
     """Validate all members first; never execute pack contents or replace edits."""
-    destination = Path(destination).resolve()
-    with ZipFile(archive) as bundle:
+    destination = Path(destination).absolute()
+    if destination.is_symlink() or (destination.exists() and getattr(destination.stat(), "st_file_attributes", 0) & 0x400):
+        raise ValueError("Asset destination must not be a symlink")
+    destination = destination.resolve()
+    with ZipFile(archive) as bundle, tempfile.TemporaryDirectory(prefix="mpfb-validated-") as temporary:
         members = bundle.infolist()
-        if asset_names is not None:
-            selected = set(asset_names)
-            members = [member for member in members
-                       if selected.intersection(PurePosixPath(member.filename).parts)]
-        if len(members) > 5000 or sum(m.file_size for m in members) > MAX_EXPANDED:
-            raise ValueError("Asset pack vượt giới hạn giải nén.")
+        if len(members) > MAX_FILES or sum(m.file_size for m in members) > MAX_EXPANDED:
+            raise ValueError("Asset pack exceeds extraction limits")
         planned, seen = [], set()
+        expanded = 0
         for member in members:
-            relative = PurePosixPath(member.filename)
-            mode = member.external_attr >> 16
-            if (relative.is_absolute() or PureWindowsPath(member.filename).drive
-                    or ".." in relative.parts or "\\" in member.filename
-                    or stat.S_ISLNK(mode)):
-                raise ValueError("Asset pack có đường dẫn không hợp lệ.")
-            target = (destination / member.filename).resolve()
-            if not target.is_relative_to(destination):
-                raise ValueError("Asset pack tham chiếu ngoài thư mục cài.")
+            relative = validate_member(member)
+            target = destination.joinpath(*relative.parts)
+            for ancestor in (target, *target.parents):
+                if ancestor == destination.parent:
+                    break
+                if ancestor.is_symlink() or (ancestor.exists() and getattr(ancestor.stat(), "st_file_attributes", 0) & 0x400):
+                    raise ValueError("Asset pack target contains a link or reparse point")
+            if not target.resolve().is_relative_to(destination):
+                raise ValueError("Asset pack escapes destination")
             if member.is_dir() or target.suffix.lower() not in EXTENSIONS:
                 continue
+            if asset_names is not None and not set(asset_names).intersection(relative.parts):
+                continue
             key = str(target).casefold()
-            if key in seen:
-                raise ValueError("Asset pack có file trùng tên.")
+            if key in seen or any(key.startswith(existing + os.sep) or existing.startswith(key + os.sep) for existing in seen):
+                raise ValueError("Asset pack has duplicate file names")
             seen.add(key)
-            planned.append((member, target))
-        if not any(target.suffix.lower() == ".mhclo" for _, target in planned):
-            raise ValueError("Asset pack không có file MHCLO.")
+            staged = Path(temporary) / str(len(planned))
+            digest = hashlib.sha256()
+            size = 0
+            with bundle.open(member) as source, staged.open("wb") as output:
+                while chunk := source.read(min(1024 * 1024, MAX_FILE_BYTES - size + 1)):
+                    size += len(chunk)
+                    expanded += len(chunk)
+                    if size > MAX_FILE_BYTES or expanded > MAX_EXPANDED:
+                        raise ValueError("Asset pack exceeds extraction limits")
+                    digest.update(chunk)
+                    output.write(chunk)
+            if size != member.file_size:
+                raise ValueError("Asset pack size mismatch")
+            checksum = digest.hexdigest()
+            if target.exists() and (not target.is_file() or target.stat().st_size != size
+                                    or hashlib.sha256(target.read_bytes()).hexdigest() != checksum):
+                raise ValueError("File asset hiện tại khác pack; giữ nguyên chỉnh sửa địa phương.")
+            planned.append((staged, target, checksum))
+        if not any(target.suffix.lower() == ".mhclo" for _, target, _ in planned):
+            raise ValueError("Asset pack has no MHCLO file")
         receipt = []
-        for member, target in planned:
-            content = bundle.read(member)
-            digest = hashlib.sha256(content).hexdigest()
-            if target.exists():
-                if not target.is_file() or hashlib.sha256(target.read_bytes()).hexdigest() != digest:
-                    raise ValueError("File asset hiện tại khác pack; giữ lại file và dùng MPFB_ASSET_ROOT mới để cài.")
-            else:
+        for staged, target, digest in planned:
+            if not target.exists():
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(content)
+                if not target.resolve().is_relative_to(destination):
+                    raise ValueError("Asset pack escapes destination")
+                flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+                with os.fdopen(os.open(target, flags, 0o600), "wb") as output, staged.open("rb") as source:
+                    import shutil
+                    shutil.copyfileobj(source, output, 1024 * 1024)
             receipt.append({"file": target.relative_to(destination).as_posix(), "sha256": digest})
     return receipt
+
 
 
 def main():
