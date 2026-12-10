@@ -75,6 +75,7 @@ class Settings:
     # Google OAuth 2.0
     google_client_id: str = field(default_factory=lambda: os.getenv("GOOGLE_CLIENT_ID", "").strip())
     google_client_secret: str = field(default_factory=lambda: os.getenv("GOOGLE_CLIENT_SECRET", "").strip())
+    oauth_state_store: str = field(default_factory=lambda: os.getenv("OAUTH_STATE_STORE", "redis").strip().lower())
     google_redirect_uri: str = field(
         default_factory=lambda: os.getenv(
             "GOOGLE_REDIRECT_URI", "http://localhost:8000/api/auth/google/callback"
@@ -116,6 +117,12 @@ class Settings:
     )
 
     def __post_init__(self) -> None:
+        if self.oauth_state_store not in {"redis", "memory"}:
+            raise ValueError("OAUTH_STATE_STORE must be redis or memory")
+        if self.oauth_state_store == "memory" and self.app_env.strip().lower() not in {"development", "test"}:
+            raise ValueError("OAuth memory state store is allowed only in development or test")
+        if self.app_env.strip().lower() in {"staging", "production"} and not self.cookie_secure:
+            raise ValueError("Staging and production require COOKIE_SECURE=true")
         if "*" in self.cors_origins:
             raise ValueError("CORS_ORIGINS must list explicit origins")
         if not self.database_url:

@@ -26,6 +26,7 @@ def _make_test_client(tmp_path: Path, *, google_client_id: str = "", google_veri
         smtp_user="",
         smtp_password="",
         redis_url="",
+        oauth_state_store="memory",
         google_client_id=google_client_id,
         google_client_secret="test-secret" if google_client_id else "",
         auth_rate_limit_max_requests=50,
@@ -36,6 +37,18 @@ def _make_test_client(tmp_path: Path, *, google_client_id: str = "", google_veri
     migrate(settings.database_url)
     app = create_app(settings=settings, google_verifier=google_verifier)
     return TestClient(app), app
+
+
+def _direct_google_login(client, app, token):
+    challenge = client.get('/api/auth/google/challenge')
+    assert challenge.status_code == 200
+    nonce = challenge.json()['data']['nonce']
+    verifier = app.state.auth_service.google_verifier
+    app.state.auth_service.google_verifier = lambda value, settings: {**verifier(value, settings), 'nonce': nonce}
+    try:
+        return client.post('/api/auth/google', json={'id_token': token})
+    finally:
+        app.state.auth_service.google_verifier = verifier
 
 
 def test_alembic_migration_upgrade_and_downgrade_tc_auth_07(tmp_path: Path, monkeypatch):
@@ -184,7 +197,7 @@ def test_google_oauth_login_tc_auth_13(tmp_path: Path):
     unconf_client, _ = _make_test_client(tmp_path / "u")
     (tmp_path / "u").mkdir(parents=True, exist_ok=True)
     with unconf_client:
-        res = unconf_client.post("/api/auth/google", json={"id_token": "dummy-token-123456"})
+        res = unconf_client.get("/api/auth/google/challenge")
         assert res.status_code == 503
 
     def fake_verifier(id_token: str, settings: Settings):
@@ -198,7 +211,7 @@ def test_google_oauth_login_tc_auth_13(tmp_path: Path):
         }
 
     (tmp_path / "c").mkdir(parents=True, exist_ok=True)
-    client, _ = _make_test_client(
+    client, app = _make_test_client(
         tmp_path / "c",
         google_client_id="mock-google-client-id",
         google_verifier=fake_verifier,
@@ -208,7 +221,7 @@ def test_google_oauth_login_tc_auth_13(tmp_path: Path):
         assert cfg.status_code == 200
         assert cfg.json()["data"]["enabled"] is True
 
-        resp = client.post("/api/auth/google", json={"id_token": "valid-mock-id-token"})
+        resp = _direct_google_login(client, app, "valid-mock-id-token")
         assert resp.status_code == 200
         data = resp.json()["data"]
         assert data["user"]["email"] == "google.user@gmail.com"
@@ -238,7 +251,7 @@ def test_google_only_account_cannot_forgot_password_tc_auth_19(tmp_path: Path):
         google_verifier=fake_verifier,
     )
     with client:
-        login_res = client.post("/api/auth/google", json={"id_token": "valid-mock-id-token"})
+        login_res = _direct_google_login(client, app, "valid-mock-id-token")
         assert login_res.status_code == 200
 
         fp_res = client.post("/api/auth/forgot-password", json={"email": "only.google@gmail.com"})
@@ -327,7 +340,7 @@ def test_profile_update_and_change_password_tc_auth_20_21(tmp_path: Path):
         assert client.post("/api/auth/refresh").status_code == 401
 
         # Google-only account cannot change password
-        g_login = client.post("/api/auth/google", json={"id_token": "mock-token"})
+        g_login = _direct_google_login(client, app, "mock-token")
         assert g_login.status_code == 200
         g_token = g_login.json()["data"]["access_token"]
         assert g_login.json()["data"]["user"]["hasPassword"] is False

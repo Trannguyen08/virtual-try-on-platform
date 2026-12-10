@@ -12,7 +12,7 @@ def test_variant_inventory_rbac_tc_com_01(client):
     created = client.post(path, json=payload)
     assert created.status_code == 201, created.text
     item = created.json()["data"]
-    assert item["price"] == 199000
+    assert item["price"] == "199000"
     assert item["stock_quantity"] == 0 and item["available"] is False
     assert client.post(path, json=payload).status_code == 409
     assert client.post(path, json={**payload, "sku": "OTHER", "stock_quantity": 20}).status_code == 422

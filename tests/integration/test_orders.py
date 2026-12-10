@@ -64,7 +64,7 @@ def test_checkout_order_idempotency_tc_order_01(shop):
     created = submit(client, address)
     assert created.status_code == 201, created.text
     order = created.json()["data"]
-    assert order["total_amount"] == order["subtotal"] + order["shipping_fee"]
+    assert int(order["total_amount"]) == int(order["subtotal"]) + int(order["shipping_fee"])
     assert order["payment_status"] == "unpaid" and order["order_status"] == "pending"
     assert submit(client, address).json()["data"]["id"] == order["id"]
     assert submit(client, address, customer_note="different").status_code == 409

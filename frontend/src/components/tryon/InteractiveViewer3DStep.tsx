@@ -1,3 +1,4 @@
+import { formatMoney } from '../../api/money';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -755,7 +756,7 @@ export const InteractiveViewer3DStep: React.FC<InteractiveViewer3DStepProps> = (
                   {garment.name}
                 </h3>
                 <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--vfit-primary-container)' }}>
-                  {garment.price.toLocaleString('vi-VN')}₫
+                  {formatMoney(garment.price)}
                 </div>
               </div>
 
@@ -886,7 +887,7 @@ export const InteractiveViewer3DStep: React.FC<InteractiveViewer3DStepProps> = (
                     category: garment.category,
                     categoryLabel: garment.categoryLabel,
                     price: garment.price,
-                    formattedPrice: `${garment.price.toLocaleString('vi-VN')}₫`,
+                    formattedPrice: `${formatMoney(garment.price)}`,
                     size: selectedSize,
                     colorName: garment.colors[0]?.name || 'Mặc định',
                     colorHex: garment.colors[0]?.hex || '#080a61',

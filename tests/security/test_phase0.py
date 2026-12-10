@@ -38,10 +38,10 @@ def secured(tmp_path):
 def test_jwt_fail_fast_tc_p0_04(env, secret, valid):
     """Test Case ID: TC-P0-04. Production rejects absent/default secrets."""
     if valid:
-        assert Settings(app_env=env, jwt_secret_key=secret)
+        assert Settings(app_env=env, jwt_secret_key=secret, cookie_secure=(env == 'production'))
     else:
         with pytest.raises(ValueError):
-            Settings(app_env=env, jwt_secret_key=secret)
+            Settings(app_env=env, jwt_secret_key=secret, cookie_secure=(env == 'production'))
 
 
 def test_proxy_and_expiry_tc_p0_05():

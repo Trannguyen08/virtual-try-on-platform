@@ -4,11 +4,11 @@ import json
 from uuid import uuid4
 from sqlalchemy import delete, func, select
 from backend.core.errors import AppException
+from backend.core.money import MAX_MONEY, money_string
 from backend.db.models import (OrderRecord, OrderItemRecord, OrderHistoryRecord, CartRecord, CartItemRecord,
     ProductVariantRecord, ProductRecord, UserAddressRecord, InventoryMovementRecord, AuthAuditLogRecord, utc_now)
 from backend.services.shopping import lock_user, price
 
-MAX_MONEY = 9_000_000_000_000_000_000
 TRANSITIONS = {"pending": {"confirmed", "cancelled"}, "confirmed": {"packing", "cancelled"},
                "packing": {"shipping", "cancelled"}, "shipping": {"delivered"}}
 
@@ -20,8 +20,11 @@ def fail(code, message, status=409):
 def order_view(db, order):
     items = list(db.scalars(select(OrderItemRecord).where(OrderItemRecord.order_id == order.id).order_by(OrderItemRecord.id)))
     histories = list(db.scalars(select(OrderHistoryRecord).where(OrderHistoryRecord.order_id == order.id).order_by(OrderHistoryRecord.created_at, OrderHistoryRecord.id)))
-    return {key: getattr(order, key) for key in ("id", "order_number", "order_status", "payment_status", "subtotal", "shipping_fee", "discount_amount", "total_amount", "shipping_address_snapshot", "customer_note", "created_at", "updated_at")} | {
-        "items": [{key: getattr(item, key) for key in ("id", "variant_id", "product_name_snapshot", "sku_snapshot", "size_snapshot", "color_snapshot", "unit_price", "quantity", "subtotal")} for item in items],
+    monetary = {"subtotal", "shipping_fee", "discount_amount", "total_amount", "unit_price"}
+    def fields(row, keys):
+        return {key: money_string(getattr(row, key)) if key in monetary else getattr(row, key) for key in keys}
+    return fields(order, ("id", "order_number", "order_status", "payment_status", "subtotal", "shipping_fee", "discount_amount", "total_amount", "shipping_address_snapshot", "customer_note", "created_at", "updated_at")) | {
+        "items": [fields(item, ("id", "variant_id", "product_name_snapshot", "sku_snapshot", "size_snapshot", "color_snapshot", "unit_price", "quantity", "subtotal")) for item in items],
         "history": [{key: getattr(item, key) for key in ("old_status", "new_status", "changed_by", "note", "created_at")} for item in histories]}
 
 
@@ -71,9 +74,9 @@ def preview(sessions, uid, payload, fee):
         lock_user(db, uid)
         cart, rows, address, subtotal, warnings = build_checkout(db, uid, payload, fee)
         return {"items": [{"product_name": p.name, "sku": v.sku, "size": v.size, "color": v.color,
-            "quantity": i.quantity, "unit_price": unit, "subtotal": i.quantity * unit} for i, v, p, unit in rows],
-            "shipping_address": address, "subtotal": subtotal, "shipping_fee": fee, "discount_amount": 0,
-            "total_amount": subtotal + fee, "warnings": warnings, "checkout_valid": True}
+            "quantity": i.quantity, "unit_price": money_string(unit), "subtotal": money_string(i.quantity * unit)} for i, v, p, unit in rows],
+            "shipping_address": address, "subtotal": money_string(subtotal), "shipping_fee": money_string(fee), "discount_amount": "0",
+            "total_amount": money_string(subtotal + fee), "warnings": warnings, "checkout_valid": True}
 
 
 def create_order(sessions, uid, payload, key, fee):

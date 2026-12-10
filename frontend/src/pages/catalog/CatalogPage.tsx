@@ -1,3 +1,4 @@
+import { formatMoney, compareMoney } from '../../api/money';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Product } from '../../data/mockProducts';
 import { useGarmentProducts } from '../../hooks/useGarmentProducts';
@@ -208,7 +209,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
         return false;
       }
       // Price filter
-      if (product.price > maxPrice) {
+      if (compareMoney(product.price, String(maxPrice)) > 0) {
         return false;
       }
       // Search query
@@ -231,8 +232,8 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
           isAnchor: anchorProduct?.id === product.id,
         }))
         .sort((a, b) => {
-          if (sortBy === 'price-asc') return a.product.price - b.product.price;
-          if (sortBy === 'price-desc') return b.product.price - a.product.price;
+          if (sortBy === 'price-asc') return compareMoney(a.product.price, b.product.price);
+          if (sortBy === 'price-desc') return compareMoney(b.product.price, a.product.price);
           if (sortBy === 'newest') return (b.product.isNew ? 1 : 0) - (a.product.isNew ? 1 : 0);
           return (b.product.tryCount || 0) - (a.product.tryCount || 0);
         });
@@ -256,8 +257,8 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
       const scoreDiff = (b.pairing?.score || 0) - (a.pairing?.score || 0);
       if (Math.abs(scoreDiff) > 1) return scoreDiff;
 
-      if (sortBy === 'price-asc') return a.product.price - b.product.price;
-      if (sortBy === 'price-desc') return b.product.price - a.product.price;
+      if (sortBy === 'price-asc') return compareMoney(a.product.price, b.product.price);
+      if (sortBy === 'price-desc') return compareMoney(b.product.price, a.product.price);
       if (sortBy === 'newest') return (b.product.isNew ? 1 : 0) - (a.product.isNew ? 1 : 0);
       return (b.product.tryCount || 0) - (a.product.tryCount || 0);
     });
@@ -943,7 +944,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                       </h3>
 
                       <div className="vfit-product-price">
-                        {`${product.price.toLocaleString('vi-VN')}₫`}
+                        {`${formatMoney(product.price)}`}
                       </div>
 
                       {/* Nút thao tác trực tiếp */}

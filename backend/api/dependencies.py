@@ -6,7 +6,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from backend.core.errors import AppException
-from backend.core.security import decode_token
+from backend.core.security import decode_token, ensure_utc, utc_now
 from backend.db.auth_repository import AuthRepository
 from backend.db.models import UserRecord
 from backend.services.auth_service import AuthService
@@ -59,6 +59,8 @@ def get_current_user(
     user = repo.get_user_by_id(db, payload["sub"])
     if user is None or not user.is_active:
         raise AppException(401, "USER_INACTIVE", "Tài khoản không tồn tại hoặc đã bị khóa.")
+    if user.locked_until and ensure_utc(user.locked_until) > utc_now():
+        raise AppException(401, "USER_LOCKED", "Tài khoản đang bị khóa.")
     return user
 
 

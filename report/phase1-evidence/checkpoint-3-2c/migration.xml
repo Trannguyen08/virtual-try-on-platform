@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="1.823" timestamp="2026-12-10T21:47:26.001596+07:00" hostname="DESKTOP-4GTI2RJ"><testcase classname="tests.redis_money_migration_test" name="test_money_migration_safe_tc_money32a_02" time="1.377" /></testsuite></testsuites>

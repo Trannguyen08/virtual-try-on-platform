@@ -1,0 +1,19 @@
+﻿branch and status:
+feature/phase-1-ecommerce-core
+recent history:
+14b070c feat(commerce): add checkout orders and harden Google OAuth
+dc9fbe0 feat(commerce): add authenticated carts and addresses
+0aaaee7 feat(commerce): add variant and inventory foundation checkpoint
+03e6964 fix: resolve phase 0.1 remaining issues and validate real pipelines
+01debfd docs: finalize phase 0 verification evidence
+fd4f608 fix(security): stabilize phase 0 APIs database and catalog
+f63005d chore: snapshot source before phase 0 stabilization
+0f50fc7 feat(auth): async OTP, profile/security, standalone admin console, 10/page pagination & Redis cache
+e3e0993 feat(auth): implement JWT auth, real SMTP OTP, Google OAuth, UI and security tests
+ab40a89 feat(frontend): integrate AR Live Mirror route, navbar link, and 3D try-on handoff
+8480898 feat: implement 2.5D live cloth warping and biometric alignment mirror
+76833d3 feat(assets): add AR garment textures, rigged models, and asset prep scripts
+3041af1 feat(backend): add AR VTON API endpoint, CatVTON setup script, and unit tests
+1a37d69 feat(mascot): integrate 6 official anime shimeji companions and speech bubble stylist
+90ea17a update: catagory
+working diff:

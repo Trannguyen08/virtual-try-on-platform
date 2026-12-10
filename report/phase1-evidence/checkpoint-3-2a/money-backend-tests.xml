@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="12" time="4.533" timestamp="2026-12-10T17:52:32.433992+07:00" hostname="DESKTOP-4GTI2RJ"><testcase classname="tests.integration.test_money_boundaries" name="test_variant_price_integer_boundary_tc_money32_01" time="0.415" /><testcase classname="tests.integration.test_orders" name="test_checkout_order_idempotency_tc_order_01" time="0.361"><failure message="AssertionError: assert '199000' == '1990000'&#10;  &#10;  - 1990000&#10;  ?       -&#10;  + 199000">shop = (&lt;starlette.testclient.TestClient object at 0x00000249278047D0&gt;, 'u9b6a2617914749a8a7ba14bc131452f2')
+
+    def test_checkout_order_idempotency_tc_order_01(shop):
+        """Test Case ID: TC-ORDER-01. Preview, create, retry, snapshots and atomic movements."""
+        client, uid = shop
+        variant, address = prepare(client)
+        before = client.post("/api/v1/checkout/preview", json={"address_id":address})
+        assert before.status_code == 200
+        created = submit(client, address)
+        assert created.status_code == 201, created.text
+        order = created.json()["data"]
+&gt;       assert order["total_amount"] == order["subtotal"] + order["shipping_fee"]
+E       AssertionError: assert '199000' == '1990000'
+E         
+E         - 1990000
+E         ?       -
+E         + 199000
+
+tests\integration\test_orders.py:67: AssertionError</failure></testcase><testcase classname="tests.integration.test_orders" name="test_cancel_restores_exactly_once_tc_order_02" time="0.376" /><testcase classname="tests.integration.test_orders" name="test_order_access_and_state_tc_order_03" time="0.421" /><testcase classname="tests.integration.test_orders" name="test_rollback_stock_and_changed_price_tc_order_04" time="0.466" /><testcase classname="tests.integration.test_orders" name="test_concurrent_checkout_tc_order_05" time="0.000" /><testcase classname="tests.integration.test_orders" name="test_concurrent_retry_and_cancel_tc_order_06" time="0.347" /><testcase classname="tests.integration.test_orders" name="test_multi_item_atomic_failure_tc_order_07" time="0.355" /><testcase classname="tests.integration.test_orders" name="test_auth_and_untrusted_amount_tc_order_08" time="0.313" /><testcase classname="tests.integration.test_orders" name="test_transaction_failure_rolls_back_tc_order_09" time="0.350" /><testcase classname="tests.unit.backend.test_commerce" name="test_variant_inventory_rbac_tc_com_01" time="0.411"><failure message="AssertionError: assert '199000' == 199000">client = &lt;starlette.testclient.TestClient object at 0x0000024927E9E950&gt;
+
+    def test_variant_inventory_rbac_tc_com_01(client):
+        """Test Case ID: TC-COM-01. Server price inheritance, conflicts, auth, stock safety and audit commit together."""
+        path = "/api/v1/admin/products/coolmate-compact-tee/variants"
+        payload = {"sku": "TEST-SKU", "size": "M", "color": "Test"}
+        assert client.post(path, json=payload).status_code == 403
+        with client.app.state.sessions.begin() as db:
+            db.get(UserRecord, "phase0-user-a").role = "admin"
+        created = client.post(path, json=payload)
+        assert created.status_code == 201, created.text
+        item = created.json()["data"]
+&gt;       assert item["price"] == 199000
+E       AssertionError: assert '199000' == 199000
+
+tests\unit\backend\test_commerce.py:15: AssertionError</failure></testcase><testcase classname="tests.unit.backend.test_commerce" name="test_legacy_backfill_tc_com_02" time="0.216" /></testsuite></testsuites>

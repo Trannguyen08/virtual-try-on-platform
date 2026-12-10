@@ -1,3 +1,4 @@
+import { formatMoney } from '../../api/money';
 import React, { useEffect, useState } from 'react';
 import { Product } from '../../data/mockProducts';
 import { AiSizeAdvisorModal } from '../ai/AiSizeAdvisorModal';
@@ -261,9 +262,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               <h2 id="asset-product-title" className="vfit-product-modal-title">{product.name}</h2>
               <div className="vfit-product-price-box" style={{ margin: '0.85rem 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div>
-                  <span className="vfit-price-main">{product.price ? `${product.price.toLocaleString('vi-VN')}₫` : '389.000₫'}</span>
+                  <span className="vfit-price-main">{formatMoney(product.price)}</span>
                   {product.originalPrice && (
-                    <span className="vfit-price-original">{product.originalPrice.toLocaleString('vi-VN')}₫</span>
+                    <span className="vfit-price-original">{formatMoney(product.originalPrice)}</span>
                   )}
                 </div>
                 <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
@@ -412,9 +413,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
               <div className="vfit-product-price-box" style={{ margin: '0.85rem 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div>
-                  <span className="vfit-price-main">{product.price.toLocaleString('vi-VN')}₫</span>
+                  <span className="vfit-price-main">{formatMoney(product.price)}</span>
                   {product.originalPrice && (
-                    <span className="vfit-price-original">{product.originalPrice.toLocaleString('vi-VN')}₫</span>
+                    <span className="vfit-price-original">{formatMoney(product.originalPrice)}</span>
                   )}
                 </div>
                 <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>

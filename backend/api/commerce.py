@@ -1,13 +1,14 @@
 """Variant and inventory contracts for the first ecommerce checkpoint."""
 from uuid import uuid4
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from backend.api.dependencies import require_admin
 from backend.core.errors import AppException
 from backend.db.models import ProductRecord, ProductVariantRecord, InventoryMovementRecord, AuthAuditLogRecord, UserRecord, utc_now
 from backend.schemas.common import SuccessResponse
+from backend.core.money import MAX_MONEY, money_string
 
 router = APIRouter(tags=["commerce"])
 
@@ -17,8 +18,21 @@ class VariantInput(BaseModel):
     sku: str = Field(min_length=1, max_length=100, pattern=r"^[A-Z0-9][A-Z0-9_-]*$")
     size: str = Field(min_length=1, max_length=32)
     color: str = Field(min_length=1, max_length=120)
-    price_override: int | None = Field(default=None, ge=0, strict=True)
+    price_override: str | None = Field(default=None, pattern=r'^(0|[1-9][0-9]*)$', max_length=19)
     is_active: bool = True
+
+    @field_validator('price_override')
+    @classmethod
+    def check_range(cls, value):
+        if value is not None and int(value) > MAX_MONEY:
+            raise ValueError('Price exceeds BIGINT range')
+        return value
+
+    def values_for_db(self):
+        result = self.model_dump()
+        if result['price_override'] is not None:
+            result['price_override'] = int(result['price_override'])
+        return result
 
 
 class Adjustment(BaseModel):
@@ -29,8 +43,8 @@ class Adjustment(BaseModel):
 
 def view(variant, product):
     return {"id": variant.id, "product_id": variant.product_id, "sku": variant.sku,
-            "size": variant.size, "color": variant.color, "price": product.price if variant.price_override is None else variant.price_override,
-            "price_override": variant.price_override, "currency": "VND", "is_active": variant.is_active,
+            "size": variant.size, "color": variant.color, "price": money_string(product.price if variant.price_override is None else variant.price_override),
+            "price_override": money_string(variant.price_override) if variant.price_override is not None else None, "currency": "VND", "is_active": variant.is_active,
             "stock_quantity": variant.stock_quantity,
             "available": product.is_active and variant.is_active and variant.stock_quantity > 0}
 
@@ -62,7 +76,7 @@ def create_variant(product_id: str, payload: VariantInput, request: Request, adm
             product = db.get(ProductRecord, product_id)
             if product is None:
                 raise AppException(404, "PRODUCT_NOT_FOUND", "Product not found")
-            row = ProductVariantRecord(id=str(uuid4()), product_id=product_id, **payload.model_dump())
+            row = ProductVariantRecord(id=str(uuid4()), product_id=product_id, **payload.values_for_db())
             db.add(row)
             db.flush()
             db.add(AuthAuditLogRecord(user_id=admin.id, event_type="commerce.variant.created", success=True, detail=f"variant_id={row.id}"))
@@ -78,7 +92,7 @@ def edit_variant(variant_id: str, payload: VariantInput, request: Request, admin
             row = db.scalar(select(ProductVariantRecord).where(ProductVariantRecord.id == variant_id).with_for_update())
             if row is None:
                 raise AppException(404, "VARIANT_NOT_FOUND", "Variant not found")
-            for key, value in payload.model_dump().items():
+            for key, value in payload.values_for_db().items():
                 setattr(row, key, value)
             row.updated_at = utc_now()
             db.flush()

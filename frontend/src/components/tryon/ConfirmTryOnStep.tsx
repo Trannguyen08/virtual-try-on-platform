@@ -1,3 +1,4 @@
+import { formatMoney } from '../../api/money';
 import React, { useState } from 'react';
 import { Product } from '../../data/mockProducts';
 import { BodyCustomParams, BODY_PRESETS } from '../../data/bodyPresets';
@@ -307,7 +308,7 @@ export const ConfirmTryOnStep: React.FC<ConfirmTryOnStepProps> = ({
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <span style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--vfit-primary-container)' }}>
-                    {garment.price.toLocaleString('vi-VN')}₫
+                    {formatMoney(garment.price)}
                   </span>
                 </div>
               </div>

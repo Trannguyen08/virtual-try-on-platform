@@ -68,6 +68,7 @@ class CacheService:
         self._memory = _MemoryTTLCache()
         self._redis: Any | None = None
         self._backend_name = "memory_fallback"
+        self._redis_configured = bool((redis_url or "").strip()) or redis_client is not None
 
         if redis_client is not None:
             self._redis = redis_client
@@ -142,6 +143,41 @@ class CacheService:
                 raw = self._memory.pop(key)
         else:
             raw = self._memory.pop(key)
+        if raw is None:
+            return None
+        try:
+            return json.loads(raw)
+        except (TypeError, ValueError):
+            return None
+
+    def oauth_set(self, key: str, value: Any, *, memory: bool, ttl_seconds: int) -> None:
+        from backend.core.errors import AppException
+        raw = json.dumps(value, ensure_ascii=False)
+        if memory:
+            self._memory.set(key, raw, ttl_seconds)
+            return
+        if self._redis is None:
+            code = "OAUTH_STORE_UNAVAILABLE" if self._redis_configured else "OAUTH_STORE_NOT_CONFIGURED"
+            raise AppException(503, code, "OAuth state store unavailable")
+        try:
+            self._redis.setex(key, ttl_seconds, raw)
+        except Exception as exc:
+            code = "OAUTH_STORE_TIMEOUT" if "timeout" in type(exc).__name__.lower() else "OAUTH_STORE_UNAVAILABLE"
+            raise AppException(503, code, "OAuth state store unavailable") from exc
+
+    def oauth_consume(self, key: str, *, memory: bool) -> Any | None:
+        from backend.core.errors import AppException
+        if memory:
+            raw = self._memory.pop(key)
+        else:
+            if self._redis is None:
+                code = "OAUTH_STORE_UNAVAILABLE" if self._redis_configured else "OAUTH_STORE_NOT_CONFIGURED"
+                raise AppException(503, code, "OAuth state store unavailable")
+            try:
+                raw = self._redis.getdel(key)
+            except Exception as exc:
+                code = "OAUTH_STORE_TIMEOUT" if "timeout" in type(exc).__name__.lower() else "OAUTH_STORE_UNAVAILABLE"
+                raise AppException(503, code, "OAuth state store unavailable") from exc
         if raw is None:
             return None
         try:

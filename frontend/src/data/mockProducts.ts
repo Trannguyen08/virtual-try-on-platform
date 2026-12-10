@@ -6,8 +6,8 @@ export interface Product {
   accessoryType?: 'shoes' | 'glasses' | 'hat' | 'watch';
   categoryLabel: string;
   tagline: string;
-  price: number;
-  originalPrice?: number;
+  price: string;
+  originalPrice?: string;
   material: string;
   stretchFactor?: number;
   sizeChart?: Record<string, Record<string, number>>;

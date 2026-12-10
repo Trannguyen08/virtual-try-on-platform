@@ -1,5 +1,89 @@
 # Phase 1 — E-Commerce MVP
 
+## Checkpoint 3.2C — Final Regression & Acceptance (2026-12-10)
+
+Trạng thái **PARTIALLY COMPLETED**. Nhánh `feature/phase-1-ecommerce-core`, HEAD `14b070c`; thay đổi 3.2/3.2A/3.2B và test nghiệm thu chưa commit, không push/merge. Không có file tracked bị xóa hoặc file staged khi bắt đầu. [Git state](../report/phase1-evidence/checkpoint-3-2c/git-state.log).
+
+### Git, evidence và database
+
+- Đủ 11 file evidence Checkpoint 2 đã khôi phục; evidence 3.2/3.2A/3.2B hiện có trong working tree. Evidence gốc chưa track của Checkpoint 3/3.1 không còn trong Git, không thể khôi phục; suite PostgreSQL mới bên dưới là lượt chạy lại, không phải log cũ. Các file evidence mới và một phần test/source đang untracked, chưa được commit.
+- Source có một Alembic head `20261210_0009`, chuỗi 0006 → 0007 → 0008 → 0009. PostgreSQL test schema upgrade/check, bảo toàn Product/Variant/Cart/Order và guard downgrade đã chạy lại. Database chính đọc riêng vẫn `0005`; chỉ schema/database thử nghiệm được nâng cấp. [Migration test](../report/phase1-evidence/checkpoint-3-2c/migration.xml), [database log](../report/phase1-evidence/checkpoint-3-2c/database.log).
+- Database test xác nhận 10 cột tiền Product/Variant/Cart/Order/Order Items là BIGINT; Python tính integer; API Product → Variant → Cart → Preview → Order → My Orders → Admin Order trả decimal strings. Test PostgreSQL dùng giá vượt `Number.MAX_SAFE_INTEGER`; frontend dùng string/BigInt. Contract API number→string là breaking change, client ngoài repository chưa xác minh.
+- Quét các file evidence theo mẫu Google secret, private key, Redis URL chứa password và token dạng JWT không thấy kết quả nghi vấn; không chứng minh tuyệt đối không có secret. `.env` không được track; không đưa secret vào evidence.
+
+### OAuth và giới hạn
+
+- Authorization Code dùng state/nonce một lần, PKCE S256 và Google JWKS/RS256; direct ID token yêu cầu challenge/nonce gắn server state. Redis test thật dùng GETDEL và hai app; staging/production fail-closed. Cookie/Origin/CORS được kiểm thử tự động, không thay thế kiểm tra deployment.
+- Local Google thật đã được người dùng xác nhận trong [3.2B](../report/phase1-evidence/checkpoint-3-2b/oauth-local-e2e.md) (login, profile, reload, logout, login lại), kèm audit tổng hợp. **Staging HTTPS BLOCKED**: chưa có môi trường/domain và chưa kiểm tra TLS, proxy log hay cookie thực tế; [checklist](../report/phase1-evidence/checkpoint-3-2c/staging-status.md). Account linking có xác minh chưa triển khai; không tự link email. Chưa kiểm tra Google key rotation, Redis restart/password sai hoặc replay với Google thật.
+- Cart/Checkout/My Orders/Admin Order UI hoàn chỉnh chưa có. Build và mock tests không nghiệm thu camera, webcam/AR, Blender, CatVTON hoặc Garment3D thực tế; chưa xác minh browser/hardware E2E.
+
+### Kết quả kiểm thử
+
+| Nhóm | Total | Pass | Fail | Skip |
+|---|---:|---:|---:|---:|
+| Backend unit (trong regression) | 294 | 294 | 0 | 0 |
+| Backend integration (trong regression) | 117 | 117 | 0 | 0 |
+| Backend security (trong regression) | 31 | 31 | 0 | 0 |
+| Mock E2E (trong regression) | 1 | 1 | 0 | 0 |
+| PostgreSQL riêng, gồm money/migration/order/OAuth | 58 | 58 | 0 | 0 |
+| Redis test thật | 4 | 4 | 0 | 0 |
+| OAuth/security suite riêng | 37 | 37 | 0 | 0 |
+| Money suite riêng | 12 | 12 | 0 | 0 |
+| Migration riêng | 1 | 1 | 0 | 0 |
+| Frontend Vitest | 16 | 16 | 0 | 0 |
+| Full backend regression | **443** | **443** | **0** | **0** |
+
+Các suite PostgreSQL/Redis/OAuth/Money/Migration là lượt chạy riêng, không cộng vào 443. Manual local E2E không cộng vào automated test. [Regression](../report/phase1-evidence/checkpoint-3-2c/regression.xml), [PostgreSQL](../report/phase1-evidence/checkpoint-3-2c/postgresql.xml), [Redis](../report/phase1-evidence/checkpoint-3-2c/redis-tests.xml), [OAuth](../report/phase1-evidence/checkpoint-3-2c/oauth-tests.xml), [money](../report/phase1-evidence/checkpoint-3-2c/money-tests.xml), [Vitest](../report/phase1-evidence/checkpoint-3-2c/frontend-tests-final.xml), [frontend build](../report/phase1-evidence/checkpoint-3-2c/frontend-build-final.log). Frontend auth client có test config Google, refresh cookie và logout khi network lỗi; chưa có UI E2E.
+
+Không đánh dấu toàn bộ Phase 1 hoàn thành. Trước Checkpoint 4 cần quyết định xử lý staging HTTPS/account linking, xác minh external consumers của money contract và các kiểm thử/UI còn thiếu theo phạm vi nghiệm thu.
+
+---
+
+## Checkpoint 3.2B — Google OAuth Final Security & Verification (2026-12-10)
+
+Trạng thái **PARTIALLY COMPLETED**: local Google thật đã kiểm thử lại thành công; staging HTTPS và một số ca tích hợp còn BLOCKED/chưa kiểm chứng. Nhánh `feature/phase-1-ecommerce-core`, base `14b070c`; giữ nguyên các thay đổi 3.2/3.2A chưa commit, không push/merge.
+
+- **Kiến trúc và endpoint:** frontend đang dùng Authorization Code Flow qua GET `/api/auth/google/login` → GET `/api/auth/google/callback`; backend đổi code và cấp session hiện có. GET `/api/auth/google/challenge` và POST `/api/auth/google` vẫn được giữ do không thể xác minh consumer ngoài repository; frontend không còn dùng API token trực tiếp. POST `/api/auth/refresh` và `/api/auth/logout` dùng refresh cookie.
+- **Direct ID token:** challenge và nonce được server sinh, state lưu hash với TTL 300 giây và gắn cookie HttpOnly/SameSite Strict; POST dùng state từ cookie để consume nguyên tử rồi kiểm nonce trong token đã xác minh. Test hai phiên độc lập, token A/cookie B, replay và hai request đồng thời; chưa khẳng định bảo vệ khi cookie hoặc thiết bị đã bị đánh cắp.
+- **Code flow:** state random gắn cookie HttpOnly/SameSite Lax và server transaction, nonce, PKCE S256, đổi code backend và kiểm RS256/JWKS, issuer, audience/authorized party, expiry/iat, subject và email verified. Callback xóa cookie và trả no-store/no-referrer cả khi gặp lỗi. [Tài liệu Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect) và [xác minh ID token](https://developers.google.com/identity/sign-in/web/backend-auth). JWKS key rotation và PKCE sai chưa được kiểm chứng với Google thật.
+- **Redis:** OAuth dùng store riêng fail-closed, không fallback RAM khi Redis lỗi; local memory phải chọn tường minh, development/test một process. Redis 7 test thật kiểm TTL/GETDEL, consume đồng thời giữa kết nối độc lập và callback qua hai app; unavailable trả 503. Test chưa kiểm chứng Redis restart, password sai hoặc timeout mạng thật. Redis test được giữ chạy vì backend local đang sử dụng; không dùng Redis production.
+- **Cookie/CORS/CSRF:** staging/production nay yêu cầu `COOKIE_SECURE=true`; local vẫn cho HTTP. CORS cho phép origins cấu hình, credentials, preflight và header cần thiết; refresh/logout/direct token POST từ browser kiểm Origin và từ chối cross-site không có Origin. Non-browser request không có Origin vẫn được hỗ trợ. Chưa kiểm chứng reverse proxy, TLS termination hoặc cookie/CORS trên staging HTTPS.
+- **Account/session:** không tự link theo email, không tăng role; inactive/locked bị chặn, refresh token rotation/logout dùng hệ thống hiện có. Chưa triển khai quy trình account linking an toàn, ghi **BLOCKED** cho nhu cầu liên kết tài khoản hiện hữu.
+- **Kiểm thử:** [security/auth](../report/phase1-evidence/checkpoint-3-2b/oauth-security-final.xml) 59 pass; [PostgreSQL OAuth](../report/phase1-evidence/checkpoint-3-2b/oauth-postgresql.xml) 24 pass; [Redis thật](../report/phase1-evidence/checkpoint-3-2b/oauth-redis-final.xml) 4 pass; [regression](../report/phase1-evidence/checkpoint-3-2b/regression-final.xml) 440 pass, 0 fail/skip; [frontend build](../report/phase1-evidence/checkpoint-3-2b/frontend-build.log) PASS. Regression chạy trước khi thêm ba ca kiểm thử thuật toán/authorized-party cuối; các ca đó nằm trong suite security cuối. Không cộng các suite tập con.
+- **Google thực tế:** người dùng xác nhận login, profile, reload, logout và login lại trên local với database/Redis test; audit tổng hợp ghi 2 login, 1 logout, 4 refresh records trong đó 3 revoked. [Evidence local](../report/phase1-evidence/checkpoint-3-2b/oauth-local-e2e.md). Replay được kiểm thử tự động với provider giả lập, chưa replay thực với Google. [Staging HTTPS BLOCKED và checklist](../report/phase1-evidence/checkpoint-3-2b/oauth-staging-e2e.md).
+- **Database:** database chính kiểm tra read-only ở 0005; database thử riêng ở 0009, không áp migration lên database chính. [Database log](../report/phase1-evidence/checkpoint-3-2b/database.log). Không có cấu hình proxy staging trong repository được xác minh; log proxy thực tế cần owner rà soát riêng.
+
+---
+
+## Checkpoint 3.2A — Money Database & API Standardization (2026-12-10)
+
+Trạng thái **PARTIALLY COMPLETED**: backend và các consumer trong source đã chuyển contract tiền, nhưng chưa kiểm tra trực quan toàn bộ UI và chưa xác minh consumer bên ngoài. Nhánh `feature/phase-1-ecommerce-core`, base `14b070c`; giữ nguyên các thay đổi 3.2 chưa commit, không push/merge.
+
+- Migration `20261210_0009` sau `0008` chuyển `products.price`, `products.original_price`, `product_variants.price_override`, `cart_items.added_unit_price` từ INTEGER sang BIGINT. Các cột tiền Order đã là BIGINT. Upgrade từ chối dữ liệu tiền âm; downgrade kiểm tra từng cột trong miền INTEGER trước khi đổi kiểu, không cắt dữ liệu. Không sửa migration cũ hoặc database chính.
+- ORM tiếp tục dùng Python int; `backend/core/money.py` kiểm tra 0..9223372036854775807 và serialize thành decimal string. Product catalog/detail, variant/admin inventory, cart, checkout preview và customer/admin order trả string; input `price_override` của admin yêu cầu decimal string hợp lệ, không nhận number/float/scientific notation. Cart và checkout vẫn không nhận giá từ client. Các phép nhân/tổng được kiểm tra overflow trước ghi order.
+- Frontend dùng string/BigInt cho giá trong Product, shopping/orders client, catalog, product detail, showroom, try-on và lịch sử mới; so sánh/sắp xếp/format dùng utility. Dữ liệu giá number cũ trong browser storage chỉ chuyển khi là safe integer, từ chối số đã mất chính xác. UI mua hàng đầy đủ chưa tồn tại để nghiệm thu Cart/Checkout/Order bằng browser.
+- **Breaking change:** API `/api/v1` đã đổi kiểu tiền từ JSON number sang string; admin variant request cũng yêu cầu string. Consumer ngoài repository cần cập nhật đồng bộ trước deploy; chưa xác minh có consumer bên ngoài hay không. Không ép về JavaScript Number để giữ tương thích vì sẽ mất chính xác.
+- PostgreSQL test trên schema dùng một lần nâng từ 0008 lên 0009 với Product, Variant, Cart, Order có dữ liệu; snapshot trước/sau khớp, Alembic check PASS, guard downgrade đã kiểm tra riêng cả bốn cột khi giá vượt INTEGER, sau đó downgrade/re-upgrade thành công. Database chính kiểm tra read-only vẫn ở `20261210_0005`. Chưa áp migration lên database chính.
+- [PostgreSQL integration/migration](../report/phase1-evidence/checkpoint-3-2a/money-postgres-final.xml): 38 pass, gồm giá vượt `Number.MAX_SAFE_INTEGER` từ Product → Variant → Cart → Preview → Order và overflow cart. [Vitest](../report/phase1-evidence/checkpoint-3-2a/money-frontend-final.xml): 14 pass. [Frontend build](../report/phase1-evidence/checkpoint-3-2a/frontend-build.log) PASS. Full regression **435 pass, 0 fail/skip**: [XML](../report/phase1-evidence/checkpoint-3-2a/regression-last.xml); không cộng các suite tập con vào tổng. [Inventory field/API/consumer](../report/phase1-evidence/checkpoint-3-2a/money-inventory.md).
+- Cần kiểm tra trực quan catalog/detail và các luồng liên quan với dữ liệu thật trên staging riêng, và kiểm tra client bên ngoài. Staging/production chưa triển khai; không tuyên bố toàn bộ Phase 1 hoàn tất.
+
+---
+
+## Checkpoint 3.2 — Final Security & API Contract Hardening (2026-12-10)
+
+Trạng thái **PARTIALLY COMPLETED**. Nhánh `feature/phase-1-ecommerce-core`, base `14b070c`; thay đổi chưa commit, không push/merge. Staging Google OAuth HTTPS chưa có môi trường để kiểm chứng.
+
+- **Evidence:** khôi phục đúng 11 file Checkpoint 2 từ lịch sử Git, đối chiếu commit, kích thước và XML; [nhật ký](../report/phase1-evidence/checkpoint-3-2/evidence-recovery.log). Evidence chưa theo dõi của Checkpoint 3/3.1/OAuth không có trong Git; chạy lại các suite hiện có và lưu kết quả mới. [Local OAuth lịch sử](../report/phase1-evidence/checkpoint-3-2/oauth-local-e2e.md) chỉ ghi lại báo cáo người dùng trước đó, không phải bản gốc.
+- **OAuth:** endpoint ID token trực tiếp vẫn tồn tại nhưng nay yêu cầu `/api/auth/google/challenge`, nonce do server sinh và state cookie dùng một lần, hết hạn sau 5 phút; token thiếu/sai nonce, thiếu state hoặc replay bị từ chối. Frontend không còn hàm direct ID-token cũ vốn không có consumer. Đây là thay đổi contract: consumer ngoài dự án phải chuyển sang code flow hoặc thực hiện challenge trước. Code flow vẫn dùng state/nonce/PKCE, JWKS và xác minh chữ ký như trước.
+- **Session:** account lock hiện được kiểm tra tại `get_current_user` và refresh, ảnh hưởng tất cả API dùng dependency này. Không tự liên kết Google qua email và không đổi cơ chế session. Không có thay đổi schema OAuth.
+- **OAuth state store:** `OAUTH_STATE_STORE=redis` mặc định fail-closed khi thiếu cấu hình hoặc Redis lỗi/timeout; không dùng cache fallback. `memory` phải bật tường minh và chỉ cho development/test một process. Nếu local đang có Redis không chạy, cần khởi động Redis hoặc cấu hình rõ `OAUTH_STATE_STORE=memory` trước khi restart backend test. Redis 7 test riêng đã kiểm tra hai instance cùng atomic GETDEL; container test đã dừng/xóa sau thử nghiệm. Chưa phân biệt state hết hạn với state đã tiêu thụ vì cả hai đều trả từ chối an toàn.
+- **Money — chưa hoàn tất:** khảo sát phát hiện Product.price/original_price, Variant.price_override và Cart.added_unit_price là PostgreSQL `INTEGER` 32-bit, trong khi tiền của Order là `BIGINT` 64-bit. Đã chặn variant price vượt 2.147.483.647 và dùng giới hạn BIGINT chính xác khi tạo đơn; thêm utility BigInt frontend cùng test. API tiền **vẫn là JSON number**, các màn catalog vẫn dùng number và utility chưa được tích hợp. Cần migration 32→64-bit có kiểm thử dữ liệu/downgrade, thay serialization đồng bộ Product→Order và cập nhật tất cả consumer/UI trước khi tuyên bố contract decimal string hoàn tất. Chưa đổi kiểu API từng phần để tránh làm hỏng consumer.
+- **Frontend test:** cài Vitest 5.1.2 và nâng Vite 6.4.6 cùng plugin tương thích do phiên bản test runner cũ có cảnh báo nghiêm trọng; `npm audit` ghi nhận 0 lỗ hổng tại lượt chạy. 11 test Vitest đạt, gồm shopping/order request, auth header, idempotency, lỗi HTTP/network và BigInt utility; build PASS. Chưa có auth client integration/timeout thật hoặc test toàn bộ consumer tiền.
+- **Test thực tế:** [OAuth/Auth suite](../report/phase1-evidence/checkpoint-3-2/oauth-tests.xml) 55 pass; [PostgreSQL OAuth/Order](../report/phase1-evidence/checkpoint-3-2/postgresql.xml) 55 pass; [security/money/Redis](../report/phase1-evidence/checkpoint-3-2/security-money-tests.xml) 5 pass; [Vitest](../report/phase1-evidence/checkpoint-3-2/frontend-tests.xml) 11 pass; [build](../report/phase1-evidence/checkpoint-3-2/frontend-build.log). Full regression **424 pass, 0 fail/skip**: [XML](../report/phase1-evidence/checkpoint-3-2/regression-final.xml). Lượt regression bắt đầu trước thay đổi cuối nhằm phân biệt lỗi Redis; [security suite cuối](../report/phase1-evidence/checkpoint-3-2/security-final.xml) 6/6 pass sau thay đổi. Các suite là lượt riêng, không cộng vào full regression. Real Google local được xác nhận ở phiên trước, chưa chạy lại sau thay đổi 3.2; staging E2E BLOCKED.
+- **Database:** source head `20261210_0008`, database chính kiểm tra read-only vẫn `20261210_0005`; không áp migration lên database chính. [Database log](../report/phase1-evidence/checkpoint-3-2/database.log).
+
+---
+
 ## Google OAuth — Security & E2E Verification (2026-12-10)
 
 Trạng thái **PARTIALLY COMPLETED**; **real Google OAuth E2E local PASS** theo thao tác người dùng và audit tổng hợp, còn staging HTTPS chưa kiểm chứng. Đã dùng database thử nghiệm riêng cho tài khoản test, không thay đổi dữ liệu tài khoản hoặc migration trên database chính; thay đổi chưa commit trên nhánh `feature/phase-1-ecommerce-core`.

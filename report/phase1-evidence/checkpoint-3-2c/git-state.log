@@ -1,0 +1,56 @@
+﻿Git status:
+## feature/phase-1-ecommerce-core...origin/feature/phase-1-ecommerce-core
+ M .env.example
+ M backend/api/auth.py
+ M backend/api/commerce.py
+ M backend/api/dependencies.py
+ M backend/api/products.py
+ M backend/core/config.py
+ M backend/db/models.py
+ M backend/services/auth_service.py
+ M backend/services/cache_service.py
+ M backend/services/orders.py
+ M backend/services/shopping.py
+ M docs/phase-1-ecommerce-report.md
+ M frontend/package-lock.json
+ M frontend/package.json
+ M frontend/src/App.tsx
+ M frontend/src/api/authService.ts
+ M frontend/src/api/ordersApi.ts
+ M frontend/src/api/shoppingApi.ts
+ M frontend/src/components/catalog/ProductDetailModal.tsx
+ M frontend/src/components/catalog/VirtualShowroomRail.tsx
+ M frontend/src/components/home/FeaturedProductsSection.tsx
+ M frontend/src/components/tryon/ConfirmTryOnStep.tsx
+ M frontend/src/components/tryon/InteractiveViewer3DStep.tsx
+ M frontend/src/components/tryon/SelectGarmentStep.tsx
+ M frontend/src/data/mockHistory.ts
+ M frontend/src/data/mockProducts.ts
+ M frontend/src/hooks/useGarmentProducts.ts
+ M frontend/src/pages/Garment3DPage.tsx
+ M frontend/src/pages/catalog/CatalogPage.tsx
+ M frontend/src/pages/tryon/OutfitTryOnPage.tsx
+ M frontend/src/services/customGarmentStorage.ts
+ M tests/integration/auth/test_auth_api.py
+ M tests/integration/auth/test_google_oauth_hardening.py
+ M tests/integration/test_order_hardening.py
+ M tests/integration/test_orders.py
+ M tests/integration/test_shopping.py
+ M tests/security/test_phase0.py
+ M tests/unit/backend/test_commerce.py
+?? backend/core/money.py
+?? backend/db/migrations/versions/20261210_0009_money_bigint.py
+?? frontend/src/api/commerceClients.test.ts
+?? frontend/src/api/money.test.ts
+?? frontend/src/api/money.ts
+?? report/
+?? tests/integration/auth/test_oauth_32b.py
+?? tests/integration/auth/test_oauth_state_contract.py
+?? tests/integration/test_money_boundaries.py
+?? tests/integration/test_money_contract.py
+?? tests/redis/
+?? tests/redis_money_migration_test.py
+HEAD:
+14b070c feat(commerce): add checkout orders and harden Google OAuth
+Deleted:
+Staged:

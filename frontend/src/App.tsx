@@ -1,4 +1,5 @@
 import React, { Suspense, useEffect, useState } from 'react';
+import { normalizeLegacyMoney } from './api/money';
 import { Footer } from './components/common/Footer';
 import { AppTab, Navbar } from './components/common/Navbar';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
@@ -140,7 +141,7 @@ const MainContent: React.FC = () => {
       category: item.category,
       categoryLabel: item.categoryLabel,
       tagline: 'Bộ sưu tập cá nhân',
-      price: item.price ?? 0,
+      price: normalizeLegacyMoney(item.price ?? '0'),
       material: 'Vải cao cấp',
       imageUrl: item.resultPhotoUrl || '/images/mpfb-tshirt.svg',
       gender: 'unisex' as const,

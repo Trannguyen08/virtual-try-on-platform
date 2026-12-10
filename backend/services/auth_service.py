@@ -636,6 +636,8 @@ class AuthService:
                 user = self.repo.get_user_by_id(session, payload["sub"])
                 if user is None or not user.is_active:
                     pending_error = AppException(401, "USER_INACTIVE", "Tài khoản không còn hoạt động.")
+                elif user.locked_until and ensure_utc(user.locked_until) > now:
+                    pending_error = AppException(401, "USER_LOCKED", "Tài khoản đang bị khóa.")
                 else:
                     result = self._issue_session_tokens(
                         session,
@@ -826,6 +828,7 @@ class AuthService:
         self,
         *,
         id_token: str,
+        nonce: str,
         ip_address: str | None = None,
         user_agent: str | None = None,
     ) -> SessionTokensResult:
@@ -837,6 +840,9 @@ class AuthService:
             )
 
         claims = self.google_verifier(id_token, self.settings)
+        actual_nonce = claims.get("nonce")
+        if not isinstance(actual_nonce, str) or not hmac.compare_digest(actual_nonce.encode(), nonce.encode()):
+            raise AppException(401, "INVALID_GOOGLE_NONCE", "Phiên đăng nhập Google không hợp lệ.")
         return self._login_or_create_google_claims(
             claims, ip_address=ip_address, user_agent=user_agent
         )
@@ -912,8 +918,8 @@ class AuthService:
         nonce = secrets.token_urlsafe(32)
         verifier = secrets.token_urlsafe(64)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
-        self.cache.set_json("vfit:oauth:" + hashlib.sha256(state.encode()).hexdigest(),
-                            {"nonce": nonce, "verifier": verifier}, ttl_seconds=300)
+        self.cache.oauth_set("vfit:oauth:" + hashlib.sha256(state.encode()).hexdigest(),
+                            {"nonce": nonce, "verifier": verifier}, memory=self.settings.oauth_state_store == "memory", ttl_seconds=300)
         params = urlencode({
             "client_id": self.settings.google_client_id,
             "redirect_uri": self.settings.google_redirect_uri,
@@ -929,8 +935,21 @@ class AuthService:
         return f"https://accounts.google.com/o/oauth2/v2/auth?{params}", state
 
     def consume_google_state(self, state: str) -> dict[str, str] | None:
-        value = self.cache.consume_json("vfit:oauth:" + hashlib.sha256(state.encode()).hexdigest())
+        value = self.cache.oauth_consume("vfit:oauth:" + hashlib.sha256(state.encode()).hexdigest(), memory=self.settings.oauth_state_store == "memory")
         return value if isinstance(value, dict) and value.get("nonce") and value.get("verifier") else None
+
+    def create_google_direct_challenge(self) -> tuple[str, str]:
+        if not self.settings.google_client_id:
+            raise AppException(503, "GOOGLE_OAUTH_NOT_CONFIGURED", "Đăng nhập Google chưa được cấu hình.")
+        state, nonce = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+        self.cache.oauth_set("vfit:oauth:direct:" + hashlib.sha256(state.encode()).hexdigest(),
+                             {"nonce": nonce}, memory=self.settings.oauth_state_store == "memory", ttl_seconds=300)
+        return state, nonce
+
+    def consume_google_direct_challenge(self, state: str) -> str | None:
+        value = self.cache.oauth_consume("vfit:oauth:direct:" + hashlib.sha256(state.encode()).hexdigest(),
+                                         memory=self.settings.oauth_state_store == "memory")
+        return value.get("nonce") if isinstance(value, dict) else None
 
     def exchange_google_code(
         self,
@@ -970,7 +989,7 @@ class AuthService:
             raise AppException(401, "GOOGLE_ID_TOKEN_MISSING", "Google không trả về id_token hợp lệ.")
         claims = self.google_verifier(id_token, self.settings)
         received_nonce = claims.get("nonce")
-        if not isinstance(received_nonce, str) or not hmac.compare_digest(received_nonce, oauth_state["nonce"]):
+        if not isinstance(received_nonce, str) or not hmac.compare_digest(received_nonce.encode(), oauth_state["nonce"].encode()):
             raise AppException(401, "INVALID_GOOGLE_NONCE", "Phiên đăng nhập Google không hợp lệ.")
         return self._login_or_create_google_claims(
             claims, ip_address=ip_address, user_agent=user_agent

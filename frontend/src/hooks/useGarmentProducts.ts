@@ -3,6 +3,7 @@ import { API_BASE_URL } from '../api/config';
 import { bodyBuilderApi } from '../api/bodyBuilderApi';
 import { Product } from '../data/mockProducts';
 import { customGarmentStorage } from '../services/customGarmentStorage';
+import { parseMoney } from '../api/money';
 
 const labels: Record<Product['category'], string> = {
   t_shirt: 'Áo thun', shirt: 'Áo sơ mi', dress: 'Váy đầm', jacket: 'Áo khoác', pants: 'Quần',
@@ -18,7 +19,7 @@ export const BUILTIN_ACCESSORIES: Product[] = [
     accessoryType: 'shoes',
     categoryLabel: 'Giày dép 3D',
     tagline: 'Chunky Sneaker thể thao • Đế đệm khí êm ái',
-    price: 890000,
+    price: '890000',
     material: 'Da nhân tạo & Cao su lưu hóa',
     imageUrl: '/images/acc-cyber-sneaker.svg',
     gender: 'unisex',
@@ -34,7 +35,7 @@ export const BUILTIN_ACCESSORIES: Product[] = [
     accessoryType: 'glasses',
     categoryLabel: 'Phụ kiện kính mắt 3D',
     tagline: 'Gọng titan siêu nhẹ • Tròng phân cực chống UV',
-    price: 450000,
+    price: '450000',
     material: 'Hợp kim Titan & Tròng Polycarbonate',
     imageUrl: '/images/acc-cyber-glasses.svg',
     gender: 'unisex',
@@ -50,7 +51,7 @@ export const BUILTIN_ACCESSORIES: Product[] = [
     accessoryType: 'hat',
     categoryLabel: 'Mũ nón 3D',
     tagline: 'Form cứng cáp • Vải kaki cotton cao cấp',
-    price: 250000,
+    price: '250000',
     material: '100% Kaki Cotton',
     imageUrl: '/images/acc-street-cap.svg',
     gender: 'unisex',
@@ -84,14 +85,17 @@ export function useGarmentProducts() {
           const json = await res.json();
           if (json.data && Array.isArray(json.data) && json.data.length > 0) {
             if (cancelled) return;
-            const mapped: Product[] = json.data.map((item: any): Product => ({
+            const mapped: Product[] = json.data.map((item: any): Product => {
+              parseMoney(item.price);
+              if (item.original_price !== null && item.original_price !== undefined) parseMoney(item.original_price);
+              return ({
               id: item.id,
               name: item.name,
               brand: item.brand,
               category: item.category,
               categoryLabel: labels[item.category as Product['category']] || 'Trang phục',
               tagline: `${item.brand} • ${item.material}`,
-              price: item.price || 0,
+              price: item.price ?? '0',
               originalPrice: item.original_price,
               material: item.material || 'Cotton',
               stretchFactor: item.stretch_factor || 1.0,
@@ -105,7 +109,8 @@ export function useGarmentProducts() {
               garmentId: item.asset_3d_id || item.id,
               isNew: true,
               collection: item.brand,
-            }));
+              });
+            });
             setBaseProducts(mapped);
             setCatalogLoaded(true);
             setRefitStatus(`Đã nạp ${mapped.length} sản phẩm thương mại từ Database kèm bảng Size Chart.`);
@@ -125,7 +130,7 @@ export function useGarmentProducts() {
             id: item.id, name: item.name, category: item.category,
             categoryLabel: labels[item.category], tagline: item.mode === 'reference_alignment'
               ? 'Căn theo chiều cao • giữ tư thế gốc' : item.thumbnail_url ? 'MakeHuman Community • ảnh asset gốc' : 'Refit theo body • ảnh biểu tượng',
-            price: 0, material: 'Chất liệu gốc của asset',
+            price: '0', material: 'Chất liệu gốc của asset',
             imageUrl: item.thumbnail_url || (item.category === 'pants' ? '/images/mpfb-pants.svg' : '/images/mpfb-tshirt.svg'),
             gender: item.gender || 'unisex', sizes: item.sizes,
             colors: [{ name: 'Chất liệu gốc', hex: '#ffffff' }],

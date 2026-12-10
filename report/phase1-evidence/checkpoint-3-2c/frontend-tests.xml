@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="14" failures="0" errors="0" time="0.0808615">
+    <testsuite name="src/api/commerceClients.test.ts" timestamp="2026-12-10T14:45:25.919Z" hostname="DESKTOP-4GTI2RJ" tests="11" failures="0" errors="0" skipped="0" time="0.0296071">
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; sends authenticated cart item without client price" time="0.0126292">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; forwards idempotency key and exposes backend conflict" time="0.0034253">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; rejects unsafe money and propagates a network failure" time="0.002706">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; preserves exact decimal string above Number safe integer" time="0.0009043">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; rejects malformed decimal money" time="0.0010791">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; preserves error status 401" time="0.0018767">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; preserves error status 403" time="0.0009753">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; preserves error status 404" time="0.0008167">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; preserves error status 409" time="0.0008236">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; preserves error status 422" time="0.0009329">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; propagates an aborted request" time="0.0010352">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/api/money.test.ts" timestamp="2026-12-10T14:45:25.926Z" hostname="DESKTOP-4GTI2RJ" tests="3" failures="0" errors="0" skipped="0" time="0.0512544">
+        <testcase classname="src/api/money.test.ts" name="TC-MONEY-32: exact integer VND &gt; computes beyond Number precision" time="0.0440241">
+        </testcase>
+        <testcase classname="src/api/money.test.ts" name="TC-MONEY-32: exact integer VND &gt; rejects invalid, negative and overflowing values" time="0.0035321">
+        </testcase>
+        <testcase classname="src/api/money.test.ts" name="TC-MONEY-32: exact integer VND &gt; reads exact legacy browser values without accepting imprecise numbers" time="0.0006211">
+        </testcase>
+    </testsuite>
+</testsuites>

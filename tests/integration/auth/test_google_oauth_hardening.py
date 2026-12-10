@@ -112,6 +112,9 @@ def test_account_safety_tc_google_04(oauth, condition):
         db.add(UserRecord(id='existing-user', email=claims['email'], full_name='Existing', is_verified=True,
                           is_active=condition != 'inactive', google_sub=('test-sub' if condition in ('inactive', 'locked') else 'other-sub' if condition == 'other_sub' else None),
                           locked_until=utc_now() + timedelta(minutes=5) if condition == 'locked' else None))
+    challenge = client.get('/api/auth/google/challenge')
+    assert challenge.status_code == 200
+    claims['nonce'] = challenge.json()['data']['nonce']
     response = client.post('/api/auth/google', json={'id_token': 'simulated-token'})
     assert response.status_code == (403 if condition in ('inactive', 'locked') else 409)
     with app.state.sessions() as db:
@@ -149,15 +152,22 @@ def test_concurrent_google_identity_tc_google_07(postgres_app, shop, monkeypatch
     service = client.app.state.auth_service
     subject = 'sub-' + uuid4().hex
     claims = {'sub': subject, 'email': subject + '@example.test', 'email_verified': True}
-    monkeypatch.setattr(service, 'settings', replace(service.settings, google_client_id='test-client'))
-    monkeypatch.setattr(service, 'google_verifier', lambda *_: claims.copy())
-    def login(_):
-        return client.post('/api/auth/google', json={'id_token': 'simulated-token'})
+    monkeypatch.setattr(service, 'settings', replace(service.settings, google_client_id='test-client', oauth_state_store='memory'))
+    challenges = []
+    for token in ['simulated-token-1', 'simulated-token-2']:
+        response = client.get('/api/auth/google/challenge')
+        assert response.status_code == 200
+        challenges.append((token, response.json()['data']['nonce'], response.cookies.get('vfit_google_direct_state')))
+    nonces = {token: nonce for token, nonce, _ in challenges}
+    monkeypatch.setattr(service, 'google_verifier', lambda token, _: {**claims, 'nonce': nonces[token]})
+    def login(entry):
+        token, _, state = entry
+        return client.post('/api/auth/google', headers={'Cookie': f'vfit_google_direct_state={state}'}, json={'id_token': token})
     if postgres_app:
         with ThreadPoolExecutor(2) as pool:
-            responses = list(pool.map(login, range(2)))
+            responses = list(pool.map(login, challenges))
     else:
-        responses = [login(0), login(1)]
+        responses = [login(entry) for entry in challenges]
     assert [r.status_code for r in responses] == [200, 200]
     assert responses[0].json()['data']['user']['id'] == responses[1].json()['data']['user']['id']
     with client.app.state.sessions() as db:

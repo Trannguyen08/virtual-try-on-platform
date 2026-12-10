@@ -1,0 +1,22 @@
+﻿report/phase1-evidence/checkpoint-2/address-tests.xml | last commit dc9fbe0b5346073684a623e67d114f547bea46ca | bytes 1129
+report/phase1-evidence/checkpoint-2/build.log | last commit dc9fbe0b5346073684a623e67d114f547bea46ca | bytes 2392
+report/phase1-evidence/checkpoint-2/cart-tests.xml | last commit dc9fbe0b5346073684a623e67d114f547bea46ca | bytes 2670
+report/phase1-evidence/checkpoint-2/database.log | last commit dc9fbe0b5346073684a623e67d114f547bea46ca | bytes 564
+report/phase1-evidence/checkpoint-2/live-readonly.log | last commit dc9fbe0b5346073684a623e67d114f547bea46ca | bytes 154
+report/phase1-evidence/checkpoint-2/migration.log | last commit dc9fbe0b5346073684a623e67d114f547bea46ca | bytes 848
+report/phase1-evidence/checkpoint-2/postgresql-tests.xml | last commit dc9fbe0b5346073684a623e67d114f547bea46ca | bytes 2680
+report/phase1-evidence/checkpoint-2/regression.log | last commit dc9fbe0b5346073684a623e67d114f547bea46ca | bytes 1954
+report/phase1-evidence/checkpoint-2/regression.xml | last commit dc9fbe0b5346073684a623e67d114f547bea46ca | bytes 46931
+report/phase1-evidence/checkpoint-2/shopping-tests.log | last commit dc9fbe0b5346073684a623e67d114f547bea46ca | bytes 1144
+report/phase1-evidence/checkpoint-2/shopping-tests.xml | last commit dc9fbe0b5346073684a623e67d114f547bea46ca | bytes 4231
+address-tests.xml valid XML; root= testsuites
+build.log nonempty= True
+cart-tests.xml valid XML; root= testsuites
+database.log nonempty= True
+live-readonly.log nonempty= True
+migration.log nonempty= True
+postgresql-tests.xml valid XML; root= testsuites
+regression.log nonempty= True
+regression.xml valid XML; root= testsuites
+shopping-tests.log nonempty= True
+shopping-tests.xml valid XML; root= testsuites

@@ -199,7 +199,7 @@ def test_variant_checkout_race_tc_order_hard_08(postgres_app, shop, change):
     admin_token = client.headers['Authorization']
     client.headers['Authorization'] = customer_token
     sku = 'SKU' + uuid4().hex.upper()
-    body = {'sku': sku, 'size': 'M', 'color': variant, 'price_override': 10 if change == 'price' else None, 'is_active': change != 'inactive'}
+    body = {'sku': sku, 'size': 'M', 'color': variant, 'price_override': '10' if change == 'price' else None, 'is_active': change != 'inactive'}
     barrier = Barrier(2) if postgres_app else None
     def checkout():
         if barrier: barrier.wait(timeout=10)

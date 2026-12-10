@@ -1,13 +1,14 @@
 import { API_BASE_URL } from './config';
 import { privateFetch } from './privateClient';
+import { Money, parseMoney } from './money';
 
 export interface CartItem {
   id: string; product_id: string; variant_id: string; sku: string;
   product_name: string; size: string; color: string; image: string;
-  quantity: number; unit_price: number; subtotal: number; added_unit_price: number;
+  quantity: number; unit_price: Money; subtotal: Money; added_unit_price: Money;
   stock_quantity: number; warnings: ('PRICE_CHANGED' | 'STOCK_CHANGED' | 'INACTIVE' | 'INSUFFICIENT_STOCK')[];
 }
-export interface Cart { id: string; items: CartItem[]; total: number; currency: 'VND' }
+export interface Cart { id: string; items: CartItem[]; total: Money; currency: 'VND' }
 export interface AddressInput {
   recipient_name: string; phone: string; province: string; district: string;
   ward: string; address_detail: string; is_default: boolean;
@@ -21,6 +22,12 @@ async function request<T>(path: string, method = 'GET', body?: object): Promise<
   });
   const envelope = await response.json();
   if (!response.ok || envelope.error) throw new Error(envelope.error?.message || `Request failed (${response.status})`);
+  if (path.startsWith('/cart')) {
+    parseMoney(envelope.data.total);
+    for (const item of envelope.data.items) {
+      parseMoney(item.unit_price); parseMoney(item.subtotal); parseMoney(item.added_unit_price);
+    }
+  }
   return envelope.data as T;
 }
 

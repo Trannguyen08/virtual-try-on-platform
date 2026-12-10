@@ -47,7 +47,7 @@ class CartItemRecord(Base):
     cart_id: Mapped[str] = mapped_column(ForeignKey("carts.id"), nullable=False, index=True)
     variant_id: Mapped[str] = mapped_column(ForeignKey("product_variants.id"), nullable=False)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
-    added_unit_price: Mapped[int] = mapped_column(Integer, nullable=False)
+    added_unit_price: Mapped[int] = mapped_column(BigInteger, nullable=False)
     observed_stock_quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
@@ -81,7 +81,7 @@ class ProductVariantRecord(Base):
     sku: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     size: Mapped[str] = mapped_column(String(32), nullable=False)
     color: Mapped[str] = mapped_column(String(120), nullable=False)
-    price_override: Mapped[int | None] = mapped_column(Integer)
+    price_override: Mapped[int | None] = mapped_column(BigInteger)
     stock_quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
@@ -243,8 +243,8 @@ class ProductRecord(Base):
     brand: Mapped[str] = mapped_column(String(100), nullable=False, default="Generic")
     category: Mapped[str] = mapped_column(String(50), nullable=False)  # 't_shirt', 'shirt', 'pants', 'jacket', 'dress'
     gender: Mapped[str] = mapped_column(String(32), nullable=False, default="unisex")  # 'menswear', 'womenswear', 'unisex'
-    price: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    original_price: Mapped[int | None] = mapped_column(Integer)
+    price: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    original_price: Mapped[int | None] = mapped_column(BigInteger)
     material: Mapped[str] = mapped_column(String(255), nullable=False, default="Cotton")
     stretch_factor: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
     size_chart: Mapped[dict] = mapped_column(JSON, nullable=False)

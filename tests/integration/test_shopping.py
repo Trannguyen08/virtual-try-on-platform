@@ -71,10 +71,10 @@ def test_cart_crud_prices_tc_shop_01(shop, variant):
     assert shop.get("/api/v1/cart").json()["data"]["items"] == []
     first = shop.post("/api/v1/cart/items", json=dict(variant_id=variant, quantity=1)).json()["data"]
     item = first["items"][0]
-    assert first["total"] == 199000
+    assert first["total"] == "199000"
     merged = shop.post("/api/v1/cart/items", json=dict(variant_id=variant, quantity=2)).json()["data"]
     assert len(merged["items"]) == 1 and merged["items"][0]["quantity"] == 3
-    assert merged["total"] == 597000
+    assert merged["total"] == "597000"
     assert shop.patch(f"/api/v1/cart/items/{item['id']}", json={"quantity": 2}).status_code == 200
     with shop.app.state.sessions.begin() as db:
         row = db.get(ProductVariantRecord, variant)
@@ -82,11 +82,11 @@ def test_cart_crud_prices_tc_shop_01(shop, variant):
         row.price_override = 250000
         row.stock_quantity = 1
     changed = shop.get("/api/v1/cart").json()["data"]
-    assert changed["total"] == 500000
+    assert changed["total"] == "500000"
     assert set(changed["items"][0]["warnings"]) == {"PRICE_CHANGED", "STOCK_CHANGED", "INSUFFICIENT_STOCK"}
     assert shop.delete(f"/api/v1/cart/items/{item['id']}").json()["data"]["items"] == []
     shop.post("/api/v1/cart/items", json=dict(variant_id=variant, quantity=1))
-    assert shop.delete("/api/v1/cart/items").json()["data"]["total"] == 0
+    assert shop.delete("/api/v1/cart/items").json()["data"]["total"] == "0"
 
 
 @pytest.mark.parametrize("quantity", [0, -1, 1.5, True, "1", 6])

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from backend.api.dependencies import get_db
 from backend.db.models import ProductRecord
 from backend.schemas.common import SuccessResponse
+from backend.core.money import money_string
 
 
 router = APIRouter(prefix="/products", tags=["products"])
@@ -25,8 +26,8 @@ class ProductResponseSchema(BaseModel):
     brand: str
     category: str
     gender: str
-    price: int
-    original_price: Optional[int] = None
+    price: str
+    original_price: Optional[str] = None
     material: str
     stretch_factor: float
     size_chart: Dict[str, Dict[str, float]]
@@ -64,8 +65,8 @@ def list_products(
             brand=r.brand,
             category=r.category,
             gender=r.gender,
-            price=r.price,
-            original_price=r.original_price,
+            price=money_string(r.price),
+            original_price=money_string(r.original_price) if r.original_price is not None else None,
             material=r.material,
             stretch_factor=r.stretch_factor,
             size_chart=r.size_chart,
@@ -102,8 +103,8 @@ def get_product(
             brand=record.brand,
             category=record.category,
             gender=record.gender,
-            price=record.price,
-            original_price=record.original_price,
+            price=money_string(record.price),
+            original_price=money_string(record.original_price) if record.original_price is not None else None,
             material=record.material,
             stretch_factor=record.stretch_factor,
             size_chart=record.size_chart,

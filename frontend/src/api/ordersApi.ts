@@ -1,5 +1,6 @@
 import { API_BASE_URL } from './config';
 import { privateFetch } from './privateClient';
+import { Money, parseMoney } from './money';
 
 export type OrderStatus = 'pending' | 'confirmed' | 'packing' | 'shipping' | 'delivered' | 'cancelled';
 export interface CheckoutPreviewRequest { address_id: string; customer_note?: string | null }
@@ -8,18 +9,18 @@ export interface ShippingSnapshot {
   recipient_name: string; phone: string; province: string; district: string; ward: string; address_detail: string;
 }
 export interface CheckoutPreviewResponse {
-  items: { product_name: string; sku: string; size: string; color: string; quantity: number; unit_price: number; subtotal: number }[];
-  shipping_address: ShippingSnapshot; subtotal: number; shipping_fee: number; discount_amount: number;
-  total_amount: number; warnings: { variant_id: string; code: 'PRICE_CHANGED' | 'STOCK_CHANGED' }[]; checkout_valid: boolean;
+  items: { product_name: string; sku: string; size: string; color: string; quantity: number; unit_price: Money; subtotal: Money }[];
+  shipping_address: ShippingSnapshot; subtotal: Money; shipping_fee: Money; discount_amount: Money;
+  total_amount: Money; warnings: { variant_id: string; code: 'PRICE_CHANGED' | 'STOCK_CHANGED' }[]; checkout_valid: boolean;
 }
 export interface OrderItemSnapshot {
   id: string; variant_id: string; product_name_snapshot: string; sku_snapshot: string; size_snapshot: string;
-  color_snapshot: string; unit_price: number; quantity: number; subtotal: number;
+  color_snapshot: string; unit_price: Money; quantity: number; subtotal: Money;
 }
 export interface OrderHistoryItem { old_status: OrderStatus | null; new_status: OrderStatus; changed_by: string; note: string | null; created_at: string }
 export interface OrderSummary {
-  id: string; order_number: string; order_status: OrderStatus; payment_status: 'unpaid'; subtotal: number;
-  shipping_fee: number; discount_amount: number; total_amount: number; created_at: string; updated_at: string;
+  id: string; order_number: string; order_status: OrderStatus; payment_status: 'unpaid'; subtotal: Money;
+  shipping_fee: Money; discount_amount: Money; total_amount: Money; created_at: string; updated_at: string;
 }
 export interface OrderDetail extends OrderSummary {
   shipping_address_snapshot: ShippingSnapshot; customer_note: string | null; items: OrderItemSnapshot[]; history: OrderHistoryItem[];
@@ -39,8 +40,9 @@ function validateMoney(value: unknown): void {
   if (Array.isArray(value)) { value.forEach(validateMoney); return; }
   if (value === null || typeof value !== 'object') return;
   for (const [key, child] of Object.entries(value)) {
-    if (moneyFields.has(key) && (typeof child !== 'number' || !Number.isSafeInteger(child))) {
-      throw new OrderApiError(502, 'UNSAFE_MONEY', 'Server amount cannot be represented safely');
+    if (moneyFields.has(key)) {
+      try { parseMoney(child as string); }
+      catch { throw new OrderApiError(502, 'INVALID_MONEY', 'Server amount is invalid'); }
     }
     validateMoney(child);
   }

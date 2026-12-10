@@ -1,4 +1,5 @@
 import { Product } from '../data/mockProducts';
+import { normalizeLegacyMoney } from '../api/money';
 
 const STORAGE_KEY = 'vfit.custom_garments';
 type Listener = () => void;
@@ -20,8 +21,12 @@ export const customGarmentStorage = {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return [];
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
+      return Array.isArray(parsed) ? parsed.map((product) => ({ ...product,
+        price: normalizeLegacyMoney(product.price),
+        originalPrice: product.originalPrice == null ? undefined : normalizeLegacyMoney(product.originalPrice),
+      })) : [];
+    } catch (error) {
+      console.error('Invalid stored garment price', error);
       return [];
     }
   },

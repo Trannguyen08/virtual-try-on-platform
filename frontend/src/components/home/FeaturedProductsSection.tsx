@@ -1,3 +1,4 @@
+import { formatMoney } from '../../api/money';
 import React, { useState } from 'react';
 import { Product } from '../../data/mockProducts';
 import { useGarmentProducts } from '../../hooks/useGarmentProducts';
@@ -136,11 +137,11 @@ export const FeaturedProductsSection: React.FC<FeaturedProductsSectionProps> = (
                 </h3>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
                   <span style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--vfit-primary-container)' }}>
-                    {`${product.price.toLocaleString('vi-VN')}₫`}
+                    {`${formatMoney(product.price)}`}
                   </span>
                   {product.originalPrice && (
                     <span style={{ fontSize: '0.85rem', color: 'var(--vfit-outline)', textDecoration: 'line-through' }}>
-                      {product.originalPrice.toLocaleString('vi-VN')}₫
+                      {formatMoney(product.originalPrice)}
                     </span>
                   )}
                 </div>

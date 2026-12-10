@@ -1,3 +1,4 @@
+import { formatMoney } from '../../api/money';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Product } from '../../data/mockProducts';
 import { evaluateStylePairing, StylePairingResult } from '../../utils/stylePairing';
@@ -531,7 +532,7 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
             </h3>
             <div className="vfit-minimal-sub">
               <span style={{ color: '#b91c1c', fontWeight: 800, fontSize: '0.98rem' }}>
-                {activeProduct.price.toLocaleString('vi-VN')}₫
+                {formatMoney(activeProduct.price)}
               </span>
               <span>•</span>
               <span>{activeProduct.categoryLabel}</span>

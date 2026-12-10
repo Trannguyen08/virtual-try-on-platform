@@ -5,6 +5,7 @@ Cart validation is advisory, not a reservation. Checkout must recheck stock/pric
 from uuid import uuid4
 from sqlalchemy import select, delete, update
 from backend.core.errors import AppException
+from backend.core.money import money_string, MAX_MONEY
 from backend.db.models import CartRecord, CartItemRecord, UserAddressRecord, UserRecord, ProductVariantRecord, ProductRecord, utc_now
 
 
@@ -30,6 +31,7 @@ def price(variant, product):
 def snapshot(db, cart):
     rows = db.execute(select(CartItemRecord, ProductVariantRecord, ProductRecord).join(ProductVariantRecord, CartItemRecord.variant_id == ProductVariantRecord.id).join(ProductRecord, ProductVariantRecord.product_id == ProductRecord.id).where(CartItemRecord.cart_id == cart.id).order_by(CartItemRecord.created_at, CartItemRecord.id))
     items = []
+    total = 0
     for item, variant, product in rows:
         current = price(variant, product)
         warnings = []
@@ -41,11 +43,15 @@ def snapshot(db, cart):
             warnings.append("INACTIVE")
         if item.quantity > variant.stock_quantity:
             warnings.append("INSUFFICIENT_STOCK")
+        subtotal = current * item.quantity
+        total += subtotal
+        if subtotal > MAX_MONEY or total > MAX_MONEY:
+            raise AppException(409, 'AMOUNT_TOO_LARGE', 'Cart amount exceeds supported limit')
         items.append(dict(id=item.id, product_id=product.id, variant_id=variant.id, sku=variant.sku,
             product_name=product.name, size=variant.size, color=variant.color, image=product.image_url,
-            quantity=item.quantity, unit_price=current, subtotal=current * item.quantity,
-            added_unit_price=item.added_unit_price, stock_quantity=variant.stock_quantity, warnings=warnings))
-    return dict(id=cart.id, items=items, total=sum(item["subtotal"] for item in items), currency="VND")
+            quantity=item.quantity, unit_price=money_string(current), subtotal=money_string(subtotal),
+            added_unit_price=money_string(item.added_unit_price), stock_quantity=variant.stock_quantity, warnings=warnings))
+    return dict(id=cart.id, items=items, total=money_string(total), currency="VND")
 
 
 def cart_operation(sessions, user_id, action="get", item_id=None, payload=None):

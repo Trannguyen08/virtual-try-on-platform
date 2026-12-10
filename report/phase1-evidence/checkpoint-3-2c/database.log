@@ -1,0 +1,18 @@
+﻿Main DB revision (read-only):
+20261210_0005
+Dedicated test DB revision:
+20261210_0009
+    table_name    |   column_name    | data_type 
+------------------+------------------+-----------
+ cart_items       | added_unit_price | bigint
+ order_items      | subtotal         | bigint
+ order_items      | unit_price       | bigint
+ orders           | discount_amount  | bigint
+ orders           | shipping_fee     | bigint
+ orders           | subtotal         | bigint
+ orders           | total_amount     | bigint
+ product_variants | price_override   | bigint
+ products         | original_price   | bigint
+ products         | price            | bigint
+(10 rows)
+
