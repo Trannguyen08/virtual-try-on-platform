@@ -2,9 +2,12 @@
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Path, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Path, Request
 from fastapi.responses import FileResponse
 from pydantic import Field
+
+from backend.api.ownership import own, require_owner, private_user
+from backend.db.models import UserRecord
 
 from backend.schemas.common import ContractModel, SuccessResponse
 from backend.services.blender_body import BlenderBodyJobs
@@ -63,9 +66,11 @@ def get_refit_garments() -> SuccessResponse[list[dict]]:
 
 @router.post("/generate", status_code=202)
 def generate(parameters: BodyParameters, background_tasks: BackgroundTasks,
-             request: Request) -> SuccessResponse[dict]:
+             request: Request, user: UserRecord = Depends(private_user)) -> SuccessResponse[dict]:
     body_jobs: BlenderBodyJobs = request.app.state.body_jobs
     job = body_jobs.create("body", parameters.model_dump())
+    own(request, "body", job["job_id"], user.id)
+    own(request, "blender_job", job["job_id"], user.id)
     background_tasks.add_task(body_jobs.run, job["job_id"], parameters.model_dump())
     return SuccessResponse(data=job)
 
@@ -73,33 +78,39 @@ def generate(parameters: BodyParameters, background_tasks: BackgroundTasks,
 @router.put("/bodies/{body_id}", status_code=202)
 def update_body(body_id: Annotated[str, Path(pattern=r"^[a-f0-9]{32}$")],
                 parameters: BodyParameters, background_tasks: BackgroundTasks,
-                request: Request) -> SuccessResponse[dict]:
+                request: Request, user: UserRecord = Depends(private_user)) -> SuccessResponse[dict]:
     body_jobs: BlenderBodyJobs = request.app.state.body_jobs
+    require_owner(request, "body", body_id, user.id)
     job = body_jobs.update_body(body_id, parameters.model_dump())
+    own(request, "blender_job", job["job_id"], user.id)
     background_tasks.add_task(body_jobs.run, job["job_id"], parameters.model_dump())
     return SuccessResponse(data=job)
 
 
 @router.post("/clothing", status_code=202)
 def clothing(parameters: ClothingParameters, background_tasks: BackgroundTasks,
-             request: Request) -> SuccessResponse[dict]:
+             request: Request, user: UserRecord = Depends(private_user)) -> SuccessResponse[dict]:
     body_jobs: BlenderBodyJobs = request.app.state.body_jobs
+    require_owner(request, "body", parameters.body_job_id, user.id)
     params = parameters.model_dump()
     job = body_jobs.create("clothing", params, parameters.body_job_id)
+    own(request, "blender_job", job["job_id"], user.id)
     background_tasks.add_task(body_jobs.run, job["job_id"], params)
     return SuccessResponse(data=job)
 
 
 @router.get("/jobs/{job_id}")
 def get_job(job_id: Annotated[str, Path(pattern=r"^[a-f0-9]{32}$")],
-            request: Request) -> SuccessResponse[dict]:
+            request: Request, user: UserRecord = Depends(private_user)) -> SuccessResponse[dict]:
     body_jobs: BlenderBodyJobs = request.app.state.body_jobs
+    require_owner(request, "blender_job", job_id, user.id)
     return SuccessResponse(data=body_jobs.get(job_id))
 
 
 @router.get("/bodies/{body_id}")
 def get_body(body_id: Annotated[str, Path(pattern=r"^[a-f0-9]{32}$")],
-             request: Request) -> SuccessResponse[dict]:
+             request: Request, user: UserRecord = Depends(private_user)) -> SuccessResponse[dict]:
+    require_owner(request, "body", body_id, user.id)
     storage = request.app.state.storage
     storage.mpfb_body_path(body_id)
     return SuccessResponse(data={
@@ -113,7 +124,8 @@ def get_body(body_id: Annotated[str, Path(pattern=r"^[a-f0-9]{32}$")],
 
 @router.get("/assets/{job_id}.glb", response_class=FileResponse)
 def get_asset(job_id: Annotated[str, Path(pattern=r"^[a-f0-9]{32}$")],
-              request: Request) -> FileResponse:
+              request: Request, user: UserRecord = Depends(private_user)) -> FileResponse:
     body_jobs: BlenderBodyJobs = request.app.state.body_jobs
+    require_owner(request, "blender_job", job_id, user.id)
     return FileResponse(body_jobs.asset(job_id), media_type="model/gltf-binary",
-                        filename=f"body-{job_id}.glb")
+                        filename=f"body-{job_id}.glb", headers={"Cache-Control": "private, no-store"})

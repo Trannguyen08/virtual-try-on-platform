@@ -25,6 +25,17 @@ class Base(DeclarativeBase):
     pass
 
 
+class ResourceOwnerRecord(Base):
+    """Durable ownership for body, image, Blender and standalone garment jobs.
+
+    Absence of a row means inaccessible legacy data, never public ownership.
+    """
+    __tablename__ = "resource_owners"
+    resource_type: Mapped[str] = mapped_column(String(32), primary_key=True)
+    resource_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+
+
 class BodyRecord(Base):
     __tablename__ = "bodies"
     body_id: Mapped[str] = mapped_column(String(100), primary_key=True)

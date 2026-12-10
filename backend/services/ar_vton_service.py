@@ -74,7 +74,6 @@ class ArAiVtonService:
             "diffusers_installed": diffusers_ok,
             "accelerate_installed": accelerate_ok,
             "catvton_repo_present": repo_ok,
-            "catvton_repo_dir": str(self._catvton_dir),
             "setup_script": "scripts/setup_catvton_rtx3060.ps1",
         }
 

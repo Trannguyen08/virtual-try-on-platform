@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="1.082" timestamp="2026-12-10T13:15:00.104577+07:00" hostname="DESKTOP-4GTI2RJ"><testcase classname="tests.security.test_phase0" name="test_owned_body_asset_and_job_tc_p0_03" time="0.922" /></testsuite></testsuites>

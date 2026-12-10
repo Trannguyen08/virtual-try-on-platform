@@ -136,7 +136,7 @@ export const FeaturedProductsSection: React.FC<FeaturedProductsSectionProps> = (
                 </h3>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
                   <span style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--vfit-primary-container)' }}>
-                    {product.fittingMode ? 'Có sẵn để thử' : `${product.price.toLocaleString('vi-VN')}₫`}
+                    {`${product.price.toLocaleString('vi-VN')}₫`}
                   </span>
                   {product.originalPrice && (
                     <span style={{ fontSize: '0.85rem', color: 'var(--vfit-outline)', textDecoration: 'line-through' }}>

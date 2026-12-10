@@ -1,3 +1,4 @@
+import { privateFetch } from './privateClient';
 import { API_BASE_URL } from './config';
 import { ApiResponse } from './types';
 
@@ -86,7 +87,7 @@ async function request<T>(
   const requestMethod = typeof signalOrMethod === 'string'
     ? signalOrMethod
     : method || (body ? 'POST' : 'GET');
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await privateFetch(`${API_BASE_URL}${path}`, {
     method: requestMethod,
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,

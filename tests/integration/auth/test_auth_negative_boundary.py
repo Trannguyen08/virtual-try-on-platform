@@ -29,6 +29,8 @@ def _client(tmp_path: Path, *, rate_limit: int = 40) -> tuple[TestClient, object
         auth_lockout_base_seconds=300,
         otp_resend_cooldown_seconds=60,
     )
+    from tests.phase0_helpers import migrate
+    migrate(settings.database_url)
     app = create_app(settings=settings)
     return TestClient(app), app
 

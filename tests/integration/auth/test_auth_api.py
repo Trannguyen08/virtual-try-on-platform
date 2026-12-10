@@ -32,6 +32,8 @@ def _make_test_client(tmp_path: Path, *, google_client_id: str = "", google_veri
         auth_rate_limit_window_seconds=60,
         otp_resend_cooldown_seconds=2,
     )
+    from tests.phase0_helpers import migrate
+    migrate(settings.database_url)
     app = create_app(settings=settings, google_verifier=google_verifier)
     return TestClient(app), app
 

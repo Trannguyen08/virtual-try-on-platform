@@ -181,7 +181,7 @@ export const Garment3DPage: React.FC<Garment3DPageProps> = ({
           </div>
           {generation.assets.thumbnail_url && (
             <figure className="g3d-processed-preview">
-              <img src={generation.assets.thumbnail_url} alt="Trang phục sau khi tách nền" />
+              <img crossOrigin="use-credentials" src={generation.assets.thumbnail_url} alt="Trang phục sau khi tách nền" />
               <figcaption>Kết quả tách nền dùng để dựng mesh</figcaption>
             </figure>
           )}

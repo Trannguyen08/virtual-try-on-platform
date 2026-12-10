@@ -1,3 +1,4 @@
+import { privateFetch } from './privateClient';
 import { ApiResponse } from './types';
 import { API_BASE_URL } from './config';
 
@@ -70,6 +71,14 @@ export interface JobData {
 
 const API_BASE = API_BASE_URL;
 
+class BackendResponseError extends Error {}
+
+async function checkResponse(response: Response): Promise<void> {
+  if (response.ok) return;
+  const payload = await response.json().catch(() => null);
+  throw new BackendResponseError(payload?.error?.message || `Yêu cầu thất bại (${response.status})`);
+}
+
 export const tryonApi = {
   /**
    * Gọi POST /api/tryon/analyze hoặc dùng mock nếu backend chưa khởi động
@@ -80,16 +89,18 @@ export const tryonApi = {
       formData.append('image', imageFile, 'photo.jpg');
       formData.append('height_cm', heightCm.toString());
 
-      const res = await fetch(`${API_BASE}/api/tryon/analyze`, {
+      const res = await privateFetch(`${API_BASE}/api/tryon/analyze`, {
         method: 'POST',
         body: formData,
       });
+      await checkResponse(res);
 
       if (res.ok) {
         const json: ApiResponse<BodyData> = await res.json();
         if (json.data) return json.data;
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof BackendResponseError) throw error;
       // Backend offline: tự động dùng client-side mock
     }
 
@@ -128,11 +139,12 @@ export const tryonApi = {
     onProgress?: (msg: string) => void
   ): Promise<FitResult> {
     try {
-      const fitRes = await fetch(`${API_BASE}/api/tryon/fit`, {
+      const fitRes = await privateFetch(`${API_BASE}/api/tryon/fit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ body_id: bodyId, garment_id: garmentId, size }),
       });
+      await checkResponse(fitRes);
 
       if (fitRes.ok) {
         const fitJson: ApiResponse<JobData> = await fitRes.json();
@@ -143,7 +155,8 @@ export const tryonApi = {
           // Poll job
           for (let i = 0; i < 20; i++) {
             await new Promise((r) => setTimeout(r, 800));
-            const jobRes = await fetch(`${API_BASE}/api/jobs/${jobId}`);
+            const jobRes = await privateFetch(`${API_BASE}/api/jobs/${jobId}`);
+            await checkResponse(jobRes);
             if (jobRes.ok) {
               const jobJson: ApiResponse<JobData> = await jobRes.json();
               if (jobJson.data?.status === 'completed' && jobJson.data.result) {
@@ -152,11 +165,16 @@ export const tryonApi = {
               if (jobJson.data?.status === 'running') {
                 onProgress?.('Đang xử lý kết quả thử đồ...');
               }
+              if (jobJson.data?.status === 'failed') {
+                throw new BackendResponseError(jobJson.data.error?.message || 'Xử lý thử đồ thất bại');
+              }
             }
           }
+          throw new BackendResponseError('Hết thời gian chờ kết quả thử đồ');
         }
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof BackendResponseError) throw error;
       // Backend offline: chuyển sang client-side mock
     }
 

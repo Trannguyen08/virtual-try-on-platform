@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 
 from garment.reconstruction.contracts import (
@@ -14,6 +14,9 @@ from garment.reconstruction.contracts import (
     SUPPORTED_REFERENCE_MEASUREMENTS,
 )
 from garment.reconstruction.errors import ReconstructionError
+
+from backend.api.ownership import own, require_owner, private_user
+from backend.db.models import UserRecord
 
 from .models import JobRecord, JobStatus
 from .schemas import (
@@ -37,6 +40,7 @@ def service_from(request: Request) -> Garment3DService:
 async def create_generation(
     request: Request,
     front: Annotated[UploadFile, File()],
+    user: Annotated[UserRecord, Depends(private_user)],
     left: Annotated[UploadFile | None, File()] = None,
     back: Annotated[UploadFile | None, File()] = None,
     right: Annotated[UploadFile | None, File()] = None,
@@ -114,6 +118,8 @@ async def create_generation(
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
 
+    own(request, "garment_job", record.id, user.id)
+    own(request, "generation", record.generation_id, user.id)
     return CreateGenerationResponse(
         job_id=record.id,
         generation_id=record.generation_id,
@@ -125,7 +131,8 @@ async def create_generation(
 
 
 @router.get("/jobs/{job_id}", response_model=JobResponse)
-async def get_job(request: Request, job_id: str) -> JobResponse:
+async def get_job(request: Request, job_id: str, user: UserRecord = Depends(private_user)) -> JobResponse:
+    require_owner(request, "garment_job", job_id, user.id)
     record = await service_from(request).refresh(job_id)
     if record is None:
         raise HTTPException(
@@ -136,7 +143,8 @@ async def get_job(request: Request, job_id: str) -> JobResponse:
 
 
 @router.get("/generations/{generation_id}", response_model=GenerationResponse)
-async def get_generation(request: Request, generation_id: str) -> GenerationResponse:
+async def get_generation(request: Request, generation_id: str, user: UserRecord = Depends(private_user)) -> GenerationResponse:
+    require_owner(request, "generation", generation_id, user.id)
     service = service_from(request)
     record = service.get_by_generation(generation_id)
     if record is None:
@@ -172,7 +180,8 @@ async def get_generation(request: Request, generation_id: str) -> GenerationResp
 
 
 @router.get("/artifacts/{generation_id}/model.glb", response_class=FileResponse)
-async def get_model(request: Request, generation_id: str) -> FileResponse:
+async def get_model(request: Request, generation_id: str, user: UserRecord = Depends(private_user)) -> FileResponse:
+    require_owner(request, "generation", generation_id, user.id)
     path = service_from(request).artifact(generation_id, "model")
     if path is None:
         raise HTTPException(status_code=404, detail="Model artifact not found")
@@ -182,7 +191,8 @@ async def get_model(request: Request, generation_id: str) -> FileResponse:
 
 
 @router.get("/artifacts/{generation_id}/thumbnail.png", response_class=FileResponse)
-async def get_thumbnail(request: Request, generation_id: str) -> FileResponse:
+async def get_thumbnail(request: Request, generation_id: str, user: UserRecord = Depends(private_user)) -> FileResponse:
+    require_owner(request, "generation", generation_id, user.id)
     path = service_from(request).artifact(generation_id, "thumbnail")
     if path is None:
         raise HTTPException(status_code=404, detail="Thumbnail not found")
@@ -193,7 +203,8 @@ async def get_thumbnail(request: Request, generation_id: str) -> FileResponse:
     "/artifacts/{generation_id}/garment-metadata.json",
     response_class=FileResponse,
 )
-async def get_metadata(request: Request, generation_id: str) -> FileResponse:
+async def get_metadata(request: Request, generation_id: str, user: UserRecord = Depends(private_user)) -> FileResponse:
+    require_owner(request, "generation", generation_id, user.id)
     path = service_from(request).artifact(generation_id, "metadata")
     if path is None:
         raise HTTPException(status_code=404, detail="Garment metadata not found")

@@ -33,17 +33,6 @@ textarea {
   font-family: inherit;
 }
 
-/* Keep the interface text-led and remove inline decorative UI glyphs. */
-svg {
-  display: none !important;
-}
-
-.vfit-icon-btn,
-.vfit-input-icon,
-.vfit-security-badge-outer {
-  display: none !important;
-}
-
 main {
   width: 100%;
   max-width: none;

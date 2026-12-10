@@ -1,3 +1,4 @@
+import { privateFetch } from './privateClient';
 import { API_BASE_URL } from './config';
 import { ApiResponse } from './types';
 
@@ -27,7 +28,7 @@ export interface ArVtonResult {
 
 export const arVtonApi = {
   async getStatus(signal?: AbortSignal): Promise<ArVtonStatus> {
-    const res = await fetch(`${API_BASE_URL}/api/ar-vton/status`, { signal });
+    const res = await privateFetch(`${API_BASE_URL}/api/ar-vton/status`, { signal });
     const payload: ApiResponse<ArVtonStatus> = await res.json();
     if (!res.ok || !payload.data) {
       throw new Error(payload.error?.message || `Không kiểm tra được trạng thái AI (${res.status})`);
@@ -58,7 +59,7 @@ export const arVtonApi = {
     form.append('num_steps', String(params.numSteps ?? 18));
     form.append('seed', String(params.seed ?? 42));
 
-    const res = await fetch(`${API_BASE_URL}/api/ar-vton/tryon`, {
+    const res = await privateFetch(`${API_BASE_URL}/api/ar-vton/tryon`, {
       method: 'POST',
       body: form,
       signal: params.signal,

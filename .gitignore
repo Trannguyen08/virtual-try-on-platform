@@ -89,3 +89,6 @@ ai/models/weights/
 
 # Local AI VTON cloned weights & repos (RTX 3060)
 /external/
+
+# Host-local GPU process locks
+data/locks/

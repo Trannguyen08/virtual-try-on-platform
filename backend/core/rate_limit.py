@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ipaddress import ip_address, ip_network
 import math
 import threading
 import time
@@ -17,6 +18,7 @@ class RateLimiter:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
+        self._expires: dict[tuple[str, str, str], float] = {}
         self._buckets: dict[tuple[str, str, str], deque[float]] = defaultdict(deque)
 
     def check(
@@ -34,7 +36,13 @@ class RateLimiter:
         key = (scope, client_ip or "unknown", identifier.lower().strip())
 
         with self._lock:
+            for expired in [k for k, deadline in self._expires.items() if deadline <= current]:
+                self._buckets.pop(expired, None)
+                self._expires.pop(expired, None)
+            if key not in self._buckets and len(self._buckets) >= 10_000:
+                return False, max(1, window_seconds)
             bucket = self._buckets[key]
+            self._expires[key] = current + window_seconds
             while bucket and bucket[0] <= cutoff:
                 bucket.popleft()
             if len(bucket) >= max_requests:
@@ -46,15 +54,31 @@ class RateLimiter:
     def reset(self) -> None:
         with self._lock:
             self._buckets.clear()
+            self._expires.clear()
 
 
 def extract_client_ip(request: Request) -> str:
-    forwarded = request.headers.get("X-Forwarded-For", "").strip()
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    if request.client and request.client.host:
-        return request.client.host
-    return "unknown"
+    peer = request.client.host if request.client else "unknown"
+    settings = request.app.state.settings
+    networks = tuple(ip_network(value) for value in settings.trusted_proxy_cidrs)
+    def trusted(value: str) -> bool:
+        try:
+            return any(ip_address(value) in network for network in networks)
+        except ValueError:
+            return False
+    if not trusted(peer):
+        return peer
+    chain = request.headers.get("X-Forwarded-For", "").split(",")
+    for value in reversed(chain):
+        value = value.strip()
+        try:
+            ip_address(value)
+        except ValueError:
+            return peer
+        if not trusted(value):
+            return value
+    return peer
+
 
 
 def enforce_rate_limit(

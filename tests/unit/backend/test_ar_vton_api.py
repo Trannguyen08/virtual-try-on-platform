@@ -27,7 +27,7 @@ def test_tc_ar_vton_001_status_endpoint_returns_diagnostics():
     assert payload["setup_script"] == "scripts/setup_catvton_rtx3060.ps1"
 
 
-def test_tc_ar_vton_002_tryon_zero_crash_fallback_when_not_installed(monkeypatch):
+def test_tc_ar_vton_002_tryon_zero_crash_fallback_when_not_installed(monkeypatch, client):
     """TC-AR-VTON-002: When PyTorch/CatVTON is absent, POST /api/ar-vton/tryon returns 503 AI_VTON_NOT_READY cleanly."""
     from backend.services import ar_vton_service as svc_mod
 
@@ -46,8 +46,6 @@ def test_tc_ar_vton_002_tryon_zero_crash_fallback_when_not_installed(monkeypatch
     )
     svc_mod.ar_vton_service._pipeline = None
 
-    app = create_app()
-    client = TestClient(app)
     resp = client.post(
         "/api/ar-vton/tryon",
         files={"person_image": ("cam.png", _make_png_bytes(), "image/png")},

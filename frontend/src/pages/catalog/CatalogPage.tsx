@@ -943,7 +943,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                       </h3>
 
                       <div className="vfit-product-price">
-                        {product.fittingMode ? 'Có sẵn để thử 3D' : `${product.price.toLocaleString('vi-VN')}₫`}
+                        {`${product.price.toLocaleString('vi-VN')}₫`}
                       </div>
 
                       {/* Nút thao tác trực tiếp */}
@@ -1118,8 +1118,8 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
                   {[
                     { key: 'all', label: 'Tất cả' },
-                    { key: 'female', label: 'Nữ (Womenswear)' },
-                    { key: 'male', label: 'Nam (Menswear)' },
+                    { key: 'womenswear', label: 'Nữ (Womenswear)' },
+                    { key: 'menswear', label: 'Nam (Menswear)' },
                     { key: 'unisex', label: 'Unisex Capsule' },
                   ].map((g) => (
                     <label

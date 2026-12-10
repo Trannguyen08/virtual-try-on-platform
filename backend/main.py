@@ -59,11 +59,11 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         try:
-            from backend.db.models import Base
+            from backend.db.schema import require_current_schema
 
             step_started = perf_counter()
             startup_logger.info("Startup: checking database schema")
-            Base.metadata.create_all(engine)
+            require_current_schema(engine)
             startup_logger.info("Startup: database schema ready in %.2fs", perf_counter() - step_started)
 
             step_started = perf_counter()
@@ -76,7 +76,7 @@ def create_app(
             from backend.db.seed_products import seed_products
             with sessions() as session:
                 seeded_count = seed_products(session)
-            startup_logger.info("Startup: seeded %d products in %.2fs", seeded_count, perf_counter() - step_started)
+            startup_logger.info("Startup: seed result %s in %.2fs", seeded_count, perf_counter() - step_started)
 
             step_started = perf_counter()
             startup_logger.info("Startup: initializing Garment 3D")
@@ -128,6 +128,8 @@ def create_app(
         if request.url.path.startswith("/api/auth"):
             response.headers.setdefault("Cache-Control", "no-store")
             response.headers.setdefault("Pragma", "no-cache")
+        if any(part in request.url.path for part in ("/body-builder/", "/image-jobs", "/garment3d/")):
+            response.headers["Cache-Control"] = "private, no-store"
         return response
 
     app.add_middleware(
@@ -142,6 +144,10 @@ def create_app(
         app.include_router(router, prefix="/api")
     app.include_router(ai.router, prefix="/api/v1")
     app.include_router(products.router, prefix="/api/v1")
+    garment_app.state.settings = settings
+    garment_app.state.sessions = sessions
+    garment_app.state.rate_limiter = app.state.rate_limiter
+    register_error_handlers(garment_app)
     app.mount("/garment3d", garment_app)
     return app
 

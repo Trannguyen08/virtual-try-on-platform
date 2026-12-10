@@ -27,7 +27,7 @@ function GarmentModel({
   annotations: GarmentViewerAnnotation[];
   annotationSide: 'front' | 'back';
 }) {
-  const gltf = useGLTF(url);
+  const gltf = useGLTF(url, true, true, (loader) => loader.setWithCredentials(true));
   useEffect(() => {
     gltf.scene.traverse((child) => {
       if (child instanceof THREE.Mesh && child.material) {

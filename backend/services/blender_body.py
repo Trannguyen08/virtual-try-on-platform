@@ -133,7 +133,7 @@ class BlenderBodyJobs:
                             "action": "body",
                             "status": "completed",
                             "source_id": None,
-                            "asset_url": f"/api/body-builder/jobs/{job_id}/asset",
+                            "asset_url": f"/api/body-builder/assets/{job_id}.glb",
                             "error": None,
                             "method": "mpfb",
                             "source": "module",

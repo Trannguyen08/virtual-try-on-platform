@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
-import asyncio
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, UploadFile
+from fastapi import APIRouter, Depends, Request, File, Form, UploadFile
+
+from backend.api.ownership import private_user
+from backend.core.rate_limit import enforce_rate_limit
+from backend.db.models import UserRecord
+from backend.services.gpu_guard import run_guarded
+from backend.services.safe_image import read_gpu_image
 
 from backend.schemas.common import SuccessResponse
 from backend.services.ar_vton_service import ar_vton_service
@@ -22,6 +27,8 @@ def get_ar_vton_status() -> SuccessResponse[dict]:
 @router.post("/tryon", response_model=SuccessResponse[dict])
 async def run_ar_ai_tryon(
     person_image: Annotated[UploadFile, File()],
+    request: Request,
+    user: Annotated[UserRecord, Depends(private_user)],
     garment_id: Annotated[str | None, Form()] = None,
     garment_image: Annotated[UploadFile | None, File()] = None,
     cloth_mask: Annotated[UploadFile | None, File()] = None,
@@ -29,12 +36,14 @@ async def run_ar_ai_tryon(
     seed: Annotated[int, Form()] = 42,
 ) -> SuccessResponse[dict]:
     """Run local CatVTON AI virtual try-on from a webcam snapshot on RTX 3060."""
-    person_bytes = await person_image.read()
-    garment_bytes = await garment_image.read() if garment_image is not None else None
-    mask_bytes = await cloth_mask.read() if cloth_mask is not None else None
+    settings = request.app.state.settings
+    enforce_rate_limit(request, "gpu", identifier=user.id, max_requests=3, window_seconds=60)
+    person_bytes = await read_gpu_image(person_image, settings)
+    garment_bytes = await read_gpu_image(garment_image, settings) if garment_image else None
+    mask_bytes = await read_gpu_image(cloth_mask, settings) if cloth_mask else None
 
-    result = await asyncio.to_thread(
-        ar_vton_service.run_tryon_sync,
+    result = await run_guarded(
+        settings, ar_vton_service.run_tryon_sync,
         person_bytes=person_bytes,
         garment_id=garment_id,
         garment_bytes=garment_bytes,

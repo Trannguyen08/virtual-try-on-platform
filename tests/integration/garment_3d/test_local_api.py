@@ -1,3 +1,4 @@
+from tests.phase0_helpers import authenticate
 import time
 from dataclasses import replace
 from io import BytesIO
@@ -37,7 +38,7 @@ def garment_png_bytes() -> bytes:
 
 
 def test_local_api_generates_downloadable_body_ready_assets_tc_garment_int_01(
-    tmp_path: Path,
+    tmp_path: Path, isolated_main_database,
 ) -> None:
     """TC-GARMENT-INT-01: local API returns input-derived GLB and fit metadata."""
     settings = replace(
@@ -50,6 +51,7 @@ def test_local_api_generates_downloadable_body_ready_assets_tc_garment_int_01(
     )
 
     with TestClient(create_app(settings)) as client:
+        authenticate(client)
         created = client.post(
             "/garment3d/generations",
             files={"front": ("front.png", garment_png_bytes(), "image/png")},

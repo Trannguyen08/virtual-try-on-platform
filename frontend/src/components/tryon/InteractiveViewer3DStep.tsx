@@ -171,7 +171,7 @@ export const InteractiveViewer3DStep: React.FC<InteractiveViewer3DStepProps> = (
     // 6B. Load realistic 3D human GLB mesh from Blender MPFB engine if available
     const targetGlb = customParams?.glbModelUrl || bodyData?.mesh?.url || '/models/body_default.glb';
     if (targetGlb) {
-      const gltfLoader = new GLTFLoader();
+      const gltfLoader = new GLTFLoader().setWithCredentials(true);
       gltfLoader.load(
         targetGlb,
         (gltf) => {

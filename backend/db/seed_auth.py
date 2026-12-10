@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 
 from backend.core.config import Settings
 from backend.core.security import hash_password
-from backend.db.models import Base, UserRecord, utc_now
+from backend.db.models import UserRecord, utc_now
+from backend.db.schema import require_current_schema
 from backend.db.session import make_engine, make_session_factory
 
 SAMPLE_USERS: tuple[dict[str, str], ...] = (
@@ -62,7 +63,7 @@ def seed_auth_users(session: Session) -> int:
 def main() -> None:
     settings = Settings()
     engine = make_engine(settings.database_url)
-    Base.metadata.create_all(engine)
+    require_current_schema(engine)
     sessions = make_session_factory(engine)
     with sessions() as session:
         created = seed_auth_users(session)

@@ -92,6 +92,15 @@ def create_app(
             allow_methods=["*"],
             allow_headers=["*"],
         )
+    # Standalone deployment uses the same authoritative auth database as the main API.
+    from backend.core.config import Settings
+    from backend.db.session import make_engine, make_session_factory
+    from backend.core.errors import register_error_handlers
+    from backend.core.rate_limit import RateLimiter
+    application.state.settings = Settings()
+    application.state.sessions = make_session_factory(make_engine(application.state.settings.database_url))
+    application.state.rate_limiter = RateLimiter()
+    register_error_handlers(application)
     application.include_router(router, prefix=route_prefix)
 
     @application.get("/health")

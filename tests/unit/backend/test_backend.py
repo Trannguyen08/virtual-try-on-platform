@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from backend.core.config import Settings
 from backend.core.errors import AppException
 from backend.main import create_app
+from tests.phase0_helpers import authenticate, grant
 from backend.schemas.body import BodySchema
 from backend.schemas.common import ErrorResponse, SuccessResponse
 from backend.schemas.fit import FitRequest
@@ -95,6 +96,7 @@ def test_analyze_mime_mismatch_truncated_and_pixel_limit(client, png_bytes):
                                files={"image": ("test.png", content, mime)})
         assert_error(response, 400, "INVALID_IMAGE")
     with TestClient(create_app(Settings(max_image_pixels=32))) as small_client:
+        authenticate(small_client)
         response = small_client.post("/api/tryon/analyze", data={"height_cm": "170"},
                                      files={"image": ("test.png", png_bytes, "image/png")})
         assert_error(response, 413, "IMAGE_TOO_LARGE")
@@ -125,7 +127,7 @@ def test_fit_all_sizes_and_job_identity(client, body, size):
 
 
 @pytest.mark.parametrize("change,status,code", [
-    ({"body_id": "missing"}, 404, "BODY_NOT_FOUND"),
+    ({"body_id": "missing"}, 404, "RESOURCE_NOT_FOUND"),
     ({"garment_id": "missing"}, 404, "GARMENT_NOT_FOUND"),
     ({"size": "XXL"}, 422, "VALIDATION_ERROR"),
     ({"size": "m"}, 422, "VALIDATION_ERROR"),
@@ -144,7 +146,7 @@ def test_fit_missing_invalid_json_and_unknown_job(client):
     assert_error(client.post("/api/tryon/fit", json={}), 422, "VALIDATION_ERROR")
     assert_error(client.post("/api/tryon/fit", content=b"{bad", headers={"Content-Type": "application/json"}),
                  422, "VALIDATION_ERROR")
-    assert_error(client.get("/api/jobs/job_missing"), 404, "JOB_NOT_FOUND")
+    assert_error(client.get("/api/jobs/job_missing"), 404, "RESOURCE_NOT_FOUND")
 
 
 def test_size_not_in_garment_catalog(app, client, body, monkeypatch):
@@ -177,6 +179,7 @@ def test_job_state_transitions_tc_api_03(app, client, body):
     service = app.state.orchestrator
     request = FitRequest(body_id=body["body_id"], garment_id="demo-tshirt", size="M")
     job = service.jobs.create(request, "mock")
+    grant(client, "fit_job", job.job_id)
     assert client.get(f"/api/jobs/{job.job_id}").json()["data"]["status"] == "pending"
 
     def work():
@@ -190,6 +193,7 @@ def test_job_state_transitions_tc_api_03(app, client, body):
     # A duplicate dispatch must not rerun a terminal job.
     service.jobs.run(job.job_id, lambda: pytest.fail("Duplicate execution"))
     with TestClient(create_app()) as restarted:
+        authenticate(restarted)
         persisted = restarted.get(f"/api/jobs/{job.job_id}")
         assert persisted.status_code == 200
         assert persisted.json()["data"]["status"] == "completed"
@@ -254,6 +258,7 @@ def test_asset_resolved_path_cannot_escape_root(tmp_path, monkeypatch):
 
 def test_missing_assets_are_null(tmp_path, png_bytes):
     with TestClient(create_app(Settings(asset_dir=tmp_path))) as client:
+        authenticate(client)
         assert client.get("/api/garments").json()["data"][0]["mesh"] is None
         body = client.post("/api/tryon/analyze", data={"height_cm": "170"},
                            files={"image": ("demo.png", png_bytes, "image/png")}).json()["data"]
@@ -282,6 +287,7 @@ def test_unexpected_api_error_uses_safe_envelope(app, monkeypatch):
 
     monkeypatch.setattr(app.state.orchestrator.provider, "garments", fail)
     with TestClient(app, raise_server_exceptions=False) as client:
+        authenticate(client)
         response = client.get("/api/garments")
     assert_error(response, 500, "INTERNAL_ERROR")
     assert "private" not in response.text

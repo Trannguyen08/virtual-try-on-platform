@@ -67,7 +67,7 @@ export const GeneratedBodyViewer: React.FC<Props> = ({
     const observer = new ResizeObserver(resize);
     observer.observe(container);
     resize();
-    new GLTFLoader().load(url, (gltf) => {
+    new GLTFLoader().setWithCredentials(true).load(url, (gltf) => {
       if (cancelled) {
         gltf.scene.traverse((node) => {
           if (node instanceof THREE.Mesh) {

@@ -3,14 +3,12 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.main import app
 from backend.db.seed_products import SEED_PRODUCTS_CATALOG
 
-client = TestClient(app)
 
 
 @pytest.mark.fast
-def test_list_products_endpoint():
+def test_list_products_endpoint(client):
     """Kiểm tra API lấy danh sách sản phẩm thời trang từ Database."""
     response = client.get("/api/v1/products")
     assert response.status_code == 200
@@ -29,7 +27,7 @@ def test_list_products_endpoint():
 
 
 @pytest.mark.fast
-def test_filter_products_by_brand_and_category():
+def test_filter_products_by_brand_and_category(client):
     """Kiểm tra lọc sản phẩm theo thương hiệu và danh mục."""
     # Lọc thương hiệu Coolmate
     res_coolmate = client.get("/api/v1/products?brand=Coolmate")
@@ -48,7 +46,7 @@ def test_filter_products_by_brand_and_category():
 
 
 @pytest.mark.fast
-def test_get_single_product_detail():
+def test_get_single_product_detail(client):
     """Kiểm tra API lấy chi tiết sản phẩm và bảng size chuẩn."""
     res = client.get("/api/v1/products/coolmate-compact-tee")
     assert res.status_code == 200

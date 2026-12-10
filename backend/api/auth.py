@@ -58,6 +58,11 @@ GOOGLE_STATE_COOKIE_NAME = "vfit_google_oauth_state"
 def _set_refresh_cookie(response: Response, result: SessionTokensResult, request: Request) -> None:
     settings = request.app.state.settings
     response.set_cookie(
+        key="vfit_asset_access", value=result.response.access_token,
+        httponly=True, secure=settings.cookie_secure, samesite="lax",
+        max_age=result.response.expires_in, path="/",
+    )
+    response.set_cookie(
         key=REFRESH_COOKIE_NAME,
         value=result.refresh_token,
         httponly=True,
@@ -70,6 +75,8 @@ def _set_refresh_cookie(response: Response, result: SessionTokensResult, request
 
 def _clear_refresh_cookie(response: Response, request: Request) -> None:
     settings = request.app.state.settings
+    response.delete_cookie(key="vfit_asset_access", path="/", httponly=True,
+                           secure=settings.cookie_secure, samesite="lax")
     response.delete_cookie(
         key=REFRESH_COOKIE_NAME,
         httponly=True,
