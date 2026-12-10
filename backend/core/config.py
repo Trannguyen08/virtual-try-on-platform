@@ -107,6 +107,8 @@ class Settings:
     gpu_timeout_seconds: int = field(default_factory=lambda: _env_int("GPU_TIMEOUT_SECONDS", 180))
     gpu_lock_dir: Path = field(default_factory=lambda: Path(os.getenv("GPU_LOCK_DIR", str(PROJECT_ROOT / "data" / "locks"))))
 
+    ecommerce_shipping_fee_vnd: int = field(default_factory=lambda: _env_int("ECOMMERCE_SHIPPING_FEE_VND", 0))
+
     # Redis Cache
     redis_url: str = field(default_factory=lambda: os.getenv("REDIS_URL", "").strip())
     redis_cache_ttl_seconds: int = field(
@@ -130,6 +132,8 @@ class Settings:
         from ipaddress import ip_network
         for network in self.trusted_proxy_cidrs:
             ip_network(network)
+        if not 0 <= self.ecommerce_shipping_fee_vnd <= 2_000_000_000:
+            raise ValueError("Invalid ECOMMERCE_SHIPPING_FEE_VND")
         if self.gpu_timeout_seconds <= 0:
             raise ValueError("GPU_TIMEOUT_SECONDS must be positive")
         if self.jwt_algorithm not in {"HS256", "HS384", "HS512"}:

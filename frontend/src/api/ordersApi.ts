@@ -1,0 +1,81 @@
+import { API_BASE_URL } from './config';
+import { privateFetch } from './privateClient';
+
+export type OrderStatus = 'pending' | 'confirmed' | 'packing' | 'shipping' | 'delivered' | 'cancelled';
+export interface CheckoutPreviewRequest { address_id: string; customer_note?: string | null }
+export type CreateOrderRequest = CheckoutPreviewRequest;
+export interface ShippingSnapshot {
+  recipient_name: string; phone: string; province: string; district: string; ward: string; address_detail: string;
+}
+export interface CheckoutPreviewResponse {
+  items: { product_name: string; sku: string; size: string; color: string; quantity: number; unit_price: number; subtotal: number }[];
+  shipping_address: ShippingSnapshot; subtotal: number; shipping_fee: number; discount_amount: number;
+  total_amount: number; warnings: { variant_id: string; code: 'PRICE_CHANGED' | 'STOCK_CHANGED' }[]; checkout_valid: boolean;
+}
+export interface OrderItemSnapshot {
+  id: string; variant_id: string; product_name_snapshot: string; sku_snapshot: string; size_snapshot: string;
+  color_snapshot: string; unit_price: number; quantity: number; subtotal: number;
+}
+export interface OrderHistoryItem { old_status: OrderStatus | null; new_status: OrderStatus; changed_by: string; note: string | null; created_at: string }
+export interface OrderSummary {
+  id: string; order_number: string; order_status: OrderStatus; payment_status: 'unpaid'; subtotal: number;
+  shipping_fee: number; discount_amount: number; total_amount: number; created_at: string; updated_at: string;
+}
+export interface OrderDetail extends OrderSummary {
+  shipping_address_snapshot: ShippingSnapshot; customer_note: string | null; items: OrderItemSnapshot[]; history: OrderHistoryItem[];
+}
+export interface OrderListResponse { items: OrderDetail[]; total: number; page: number; page_size: number }
+export interface AdminOrderFilters {
+  user_id?: string; order_number?: string; status?: OrderStatus; payment_status?: 'unpaid';
+  start?: string; end?: string; page?: number; page_size?: number;
+}
+interface ApiEnvelope<T> { data: T | null; error: { code: string; message: string } | null }
+export class OrderApiError extends Error {
+  constructor(public readonly status: number, public readonly code: string, message: string) { super(message); }
+}
+
+const moneyFields = new Set(['unit_price', 'subtotal', 'shipping_fee', 'discount_amount', 'total_amount']);
+function validateMoney(value: unknown): void {
+  if (Array.isArray(value)) { value.forEach(validateMoney); return; }
+  if (value === null || typeof value !== 'object') return;
+  for (const [key, child] of Object.entries(value)) {
+    if (moneyFields.has(key) && (typeof child !== 'number' || !Number.isSafeInteger(child))) {
+      throw new OrderApiError(502, 'UNSAFE_MONEY', 'Server amount cannot be represented safely');
+    }
+    validateMoney(child);
+  }
+}
+
+async function request<T>(path: string, method = 'GET', body?: object, key?: string): Promise<T> {
+  const headers = new Headers();
+  if (body) headers.set('Content-Type', 'application/json');
+  if (key !== undefined) headers.set('Idempotency-Key', key);
+  const response = await privateFetch(`${API_BASE_URL}/api/v1${path}`, {
+    method, headers, body: body ? JSON.stringify(body) : undefined,
+  });
+  const envelope = await response.json() as ApiEnvelope<T>;
+  if (!response.ok || envelope.error || envelope.data === null) {
+    throw new OrderApiError(response.status, envelope.error?.code ?? 'REQUEST_FAILED', envelope.error?.message ?? `Request failed (${response.status})`);
+  }
+  validateMoney(envelope.data);
+  return envelope.data;
+}
+function query(filters: object): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== null) params.set(key, String(value));
+  const suffix = params.toString();
+  return suffix ? `?${suffix}` : '';
+}
+const id = (value: string) => encodeURIComponent(value);
+export const ordersApi = {
+  preview: (body: CheckoutPreviewRequest) => request<CheckoutPreviewResponse>('/checkout/preview', 'POST', body),
+  create: (body: CreateOrderRequest, idempotencyKey: string) => request<OrderDetail>('/orders', 'POST', body, idempotencyKey),
+  list: (filters: Pick<AdminOrderFilters, 'status' | 'page' | 'page_size'> = {}) => request<OrderListResponse>(`/orders${query(filters)}`),
+  get: (orderId: string) => request<OrderDetail>(`/orders/${id(orderId)}`),
+  history: (orderId: string) => request<OrderHistoryItem[]>(`/orders/${id(orderId)}/history`),
+  cancel: (orderId: string, note?: string) => request<OrderDetail>(`/orders/${id(orderId)}/cancel`, 'POST', { note: note ?? null }),
+  adminList: (filters: AdminOrderFilters = {}) => request<OrderListResponse>(`/admin/orders${query(filters)}`),
+  adminGet: (orderId: string) => request<OrderDetail>(`/admin/orders/${id(orderId)}`),
+  adminHistory: (orderId: string) => request<OrderHistoryItem[]>(`/admin/orders/${id(orderId)}/history`),
+  adminUpdateStatus: (orderId: string, status: OrderStatus, note?: string) => request<OrderDetail>(`/admin/orders/${id(orderId)}/status`, 'PATCH', { status, note: note ?? null }),
+};

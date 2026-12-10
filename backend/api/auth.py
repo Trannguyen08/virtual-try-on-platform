@@ -283,16 +283,37 @@ def google_callback(
         qs = urlencode({"auth": "google_error", "reason": "invalid_state"})
         return RedirectResponse(url=f"{frontend_base}/auth?{qs}", status_code=302)
 
-    if not hmac.compare_digest(state, vfit_google_oauth_state):
+    if len(state) > 128 or not hmac.compare_digest(state.encode("utf-8"), vfit_google_oauth_state.encode("utf-8")):
         qs = urlencode({"auth": "google_error", "reason": "state_mismatch"})
         return RedirectResponse(url=f"{frontend_base}/auth?{qs}", status_code=302)
 
-    result = auth_service.exchange_google_code(
-        code=code,
-        ip_address=extract_client_ip(request),
-        user_agent=request.headers.get("User-Agent"),
-    )
+    oauth_state = auth_service.consume_google_state(state)
+    if oauth_state is None:
+        qs = urlencode({"auth": "google_error", "reason": "invalid_state"})
+        return RedirectResponse(url=f"{frontend_base}/auth?{qs}", status_code=302)
+
+    try:
+        result = auth_service.exchange_google_code(
+            code=code,
+            oauth_state=oauth_state,
+            ip_address=extract_client_ip(request),
+            user_agent=request.headers.get("User-Agent"),
+        )
+    except AppException as exc:
+        reason = {
+            "GOOGLE_ACCOUNT_LINK_REQUIRED": "account_link_required",
+            "ACCOUNT_LOCKED": "account_locked",
+            "ACCOUNT_DISABLED": "account_disabled",
+        }.get(exc.error.code, "authentication_failed")
+        qs = urlencode({"auth": "google_error", "reason": reason})
+        resp = RedirectResponse(url=f"{frontend_base}/auth?{qs}", status_code=302)
+        resp.delete_cookie(key=GOOGLE_STATE_COOKIE_NAME, path="/api/auth/google")
+        resp.headers["Cache-Control"] = "no-store"
+        resp.headers["Referrer-Policy"] = "no-referrer"
+        return resp
     resp = RedirectResponse(url=f"{frontend_base}/?auth=google_success", status_code=302)
+    resp.headers["Cache-Control"] = "no-store"
+    resp.headers["Referrer-Policy"] = "no-referrer"
     resp.delete_cookie(key=GOOGLE_STATE_COOKIE_NAME, path="/api/auth/google")
     _set_refresh_cookie(resp, result, request)
     return resp

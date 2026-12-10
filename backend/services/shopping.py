@@ -9,7 +9,9 @@ from backend.db.models import CartRecord, CartItemRecord, UserAddressRecord, Use
 
 
 def lock_user(db, user_id):
-    db.execute(select(UserRecord.id).where(UserRecord.id == user_id).with_for_update()).scalar_one()
+    # Serialize cart/address operations without blocking FK KEY SHARE checks from
+    # order cancellation or inventory movements referencing the same user.
+    db.execute(select(UserRecord.id).where(UserRecord.id == user_id).with_for_update(key_share=True)).scalar_one()
 
 
 def cart_for(db, user_id):
@@ -76,6 +78,9 @@ def cart_operation(sessions, user_id, action="get", item_id=None, payload=None):
                     db.add(item)
                 else:
                     item.quantity = quantity
+                    if action == "patch":
+                        item.added_unit_price = price(variant, product)
+                        item.observed_stock_quantity = variant.stock_quantity
                     item.updated_at = utc_now()
         cart.updated_at = utc_now()
         db.flush()

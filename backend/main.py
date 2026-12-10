@@ -18,9 +18,10 @@ from backend.api import (
     products,
     tryon,
 )
-from backend.api import commerce, shopping
+from backend.api import commerce, shopping, orders
 from backend.core.config import Settings
 from backend.core.errors import register_error_handlers
+from backend.core.oauth_logging import configure_oauth_access_log_redaction
 from backend.core.rate_limit import RateLimiter
 from backend.db.repository import AssetRepository, BodyRepository, ImageTryOnRepository, JobRepository
 from backend.db.session import make_engine, make_session_factory
@@ -48,6 +49,7 @@ def create_app(
     google_verifier: GoogleTokenVerifier | None = None,
     cache_service: CacheService | None = None,
 ) -> FastAPI:
+    configure_oauth_access_log_redaction()
     settings = settings or Settings()
     engine = make_engine(settings.database_url)
     sessions = make_session_factory(engine)
@@ -129,16 +131,17 @@ def create_app(
         if request.url.path.startswith("/api/auth"):
             response.headers.setdefault("Cache-Control", "no-store")
             response.headers.setdefault("Pragma", "no-cache")
-        if any(part in request.url.path for part in ("/body-builder/", "/image-jobs", "/garment3d/", "/api/v1/cart", "/api/v1/addresses")):
+        if any(part in request.url.path for part in ("/body-builder/", "/image-jobs", "/garment3d/", "/api/v1/cart", "/api/v1/addresses", "/api/v1/orders", "/api/v1/checkout", "/api/v1/admin/orders")):
             response.headers["Cache-Control"] = "private, no-store"
         return response
 
     app.add_middleware(
         CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-        allow_headers=["Content-Type", "Authorization"],
+        allow_headers=["Content-Type", "Authorization", "Idempotency-Key"],
     )
     register_error_handlers(app)
+    app.include_router(orders.router, prefix="/api/v1")
     app.include_router(commerce.router, prefix="/api/v1")
     app.include_router(shopping.router, prefix="/api/v1")
     app.include_router(health.router)

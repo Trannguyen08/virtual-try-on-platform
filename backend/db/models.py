@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import (
     Boolean,
+    BigInteger,
     CheckConstraint,
     DateTime,
     Float,
@@ -369,3 +370,54 @@ class AuthAuditLogRecord(Base):
     __table_args__ = (
         Index("ix_auth_audit_logs_event_created", "event_type", "created_at"),
     )
+
+
+class OrderRecord(Base):
+    __tablename__ = "orders"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    order_number: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    subtotal: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    shipping_fee: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    discount_amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    total_amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    order_status: Mapped[str] = mapped_column(String(16), nullable=False)
+    payment_status: Mapped[str] = mapped_column(String(16), nullable=False)
+    shipping_address_snapshot: Mapped[dict] = mapped_column(JSON, nullable=False)
+    customer_note: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    __table_args__ = (UniqueConstraint("user_id", "idempotency_key", name="uq_order_idempotency"),
+        CheckConstraint("subtotal >= 0 AND shipping_fee >= 0 AND discount_amount >= 0 AND total_amount >= 0 AND total_amount = subtotal + shipping_fee - discount_amount", name="ck_order_amounts"),
+        CheckConstraint("order_status IN ('pending','confirmed','packing','shipping','delivered','cancelled')", name="ck_order_status"),
+        CheckConstraint("payment_status = 'unpaid'", name="ck_order_payment_status"))
+
+
+class OrderItemRecord(Base):
+    __tablename__ = "order_items"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id"), nullable=False, index=True)
+    variant_id: Mapped[str] = mapped_column(ForeignKey("product_variants.id"), nullable=False)
+    product_name_snapshot: Mapped[str] = mapped_column(String(255), nullable=False)
+    sku_snapshot: Mapped[str] = mapped_column(String(100), nullable=False)
+    size_snapshot: Mapped[str] = mapped_column(String(32), nullable=False)
+    color_snapshot: Mapped[str] = mapped_column(String(120), nullable=False)
+    unit_price: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    subtotal: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    __table_args__ = (UniqueConstraint("order_id", "variant_id", name="uq_order_item_variant"), CheckConstraint("unit_price >= 0 AND quantity > 0 AND subtotal = unit_price * quantity", name="ck_order_item_amounts"),)
+
+
+class OrderHistoryRecord(Base):
+    __tablename__ = "order_status_history"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id"), nullable=False, index=True)
+    old_status: Mapped[str | None] = mapped_column(String(16))
+    new_status: Mapped[str] = mapped_column(String(16), nullable=False)
+    changed_by: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    note: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    __table_args__ = (CheckConstraint("(old_status IS NULL OR old_status IN ('pending','confirmed','packing','shipping','delivered','cancelled')) AND new_status IN ('pending','confirmed','packing','shipping','delivered','cancelled')", name="ck_order_history_status"),)

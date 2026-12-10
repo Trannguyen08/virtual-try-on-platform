@@ -127,7 +127,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       const stored = authService.getStoredSession();
-      if (stored.token) {
+      if (stored.token && googleStatus !== 'google_success') {
         try {
           const freshUser = await authService.fetchMe(stored.token);
           const latestToken = authService.getStoredSession().token || stored.token;

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import base64
+import hmac
 import logging
 import math
 import secrets
@@ -16,6 +18,7 @@ import httpx
 import jwt
 from fastapi import BackgroundTasks
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.exc import IntegrityError
 
 from backend.core.config import Settings
 from backend.core.errors import AppException
@@ -52,6 +55,7 @@ from backend.services.email_service import EmailService
 logger = logging.getLogger(__name__)
 
 GoogleTokenVerifier = Callable[[str, Settings], dict[str, Any]]
+GOOGLE_JWKS = jwt.PyJWKClient("https://www.googleapis.com/oauth2/v3/certs", timeout=10)
 
 ADMIN_CACHE_PREFIX = "vfit:auth:admin:"
 HIGH_RISK_AUDIT_EVENTS: tuple[str, ...] = (
@@ -74,22 +78,24 @@ class SessionTokensResult:
 
 
 def default_google_id_token_verifier(id_token: str, settings: Settings) -> dict[str, Any]:
-    """Verify a Google ID token via Google's tokeninfo endpoint."""
+    """Verify Google signatures using its fixed JWKS, never put tokens in URLs."""
     try:
-        resp = httpx.get(
-            "https://oauth2.googleapis.com/tokeninfo",
-            params={"id_token": id_token},
-            timeout=10.0,
+        key = GOOGLE_JWKS.get_signing_key_from_jwt(id_token).key
+        claims = jwt.decode(
+            id_token, key, algorithms=["RS256"], audience=settings.google_client_id,
+            issuer=["accounts.google.com", "https://accounts.google.com"],
+            options={"require": ["iss", "aud", "exp", "iat", "sub"]},
         )
-    except httpx.HTTPError as exc:
+    except jwt.PyJWKClientConnectionError as exc:
         raise AppException(502, "GOOGLE_VERIFY_FAILED", "Không thể kết nối máy chủ xác thực Google.") from exc
-
-    if resp.status_code != 200:
-        raise AppException(401, "INVALID_GOOGLE_TOKEN", "Google token không hợp lệ hoặc đã hết hạn.")
-
-    claims = resp.json()
-    if settings.google_client_id and claims.get("aud") != settings.google_client_id:
-        raise AppException(401, "INVALID_GOOGLE_AUDIENCE", "Google token không thuộc ứng dụng này.")
+    except (jwt.PyJWTError, ValueError) as exc:
+        raise AppException(401, "INVALID_GOOGLE_TOKEN", "Google token không hợp lệ hoặc đã hết hạn.") from exc
+    audience = claims.get("aud")
+    authorized_party = claims.get("azp")
+    if (authorized_party is not None and authorized_party != settings.google_client_id) or (
+        isinstance(audience, list) and len(audience) > 1 and authorized_party != settings.google_client_id
+    ):
+        raise AppException(401, "INVALID_GOOGLE_TOKEN", "Google token không thuộc ứng dụng này.")
     if str(claims.get("email_verified", "")).lower() != "true":
         raise AppException(401, "GOOGLE_EMAIL_UNVERIFIED", "Tài khoản Google chưa xác minh email.")
     return claims
@@ -856,24 +862,23 @@ class AuthService:
             if user is None:
                 user = self.repo.get_user_by_email(session, email)
                 if user is not None:
-                    user.google_sub = sub
-                    if picture and not user.avatar_url:
-                        user.avatar_url = picture
-                    user.is_verified = True
+                    raise AppException(409, "GOOGLE_ACCOUNT_LINK_REQUIRED", "Email đã có tài khoản; cần xác minh trước khi liên kết Google.")
                 else:
-                    user = self.repo.create_user(
-                        session,
-                        email=email,
-                        full_name=name,
-                        password_hash=None,
-                        provider="google",
-                        google_sub=sub,
-                        avatar_url=picture,
-                        is_verified=True,
-                    )
+                    try:
+                        with session.begin_nested():
+                            user = self.repo.create_user(
+                                session, email=email, full_name=name, password_hash=None,
+                                provider="google", google_sub=sub, avatar_url=picture, is_verified=True,
+                            )
+                    except IntegrityError:
+                        user = self.repo.get_user_by_google_sub(session, sub)
+                        if user is None:
+                            raise AppException(409, "GOOGLE_ACCOUNT_LINK_REQUIRED", "Email đã có tài khoản; cần xác minh trước khi liên kết Google.")
 
             if not user.is_active:
                 raise AppException(403, "ACCOUNT_DISABLED", "Tài khoản đã bị vô hiệu hóa.")
+            if user.locked_until and ensure_utc(user.locked_until) > now:
+                raise AppException(403, "ACCOUNT_LOCKED", "Tài khoản đang bị khóa.")
 
             user.last_login_at = now
             user.updated_at = now
@@ -904,21 +909,34 @@ class AuthService:
                 "Đăng nhập Google chưa được cấu hình (thiếu GOOGLE_CLIENT_ID hoặc GOOGLE_CLIENT_SECRET trong .env).",
             )
         state = secrets.token_urlsafe(32)
+        nonce = secrets.token_urlsafe(32)
+        verifier = secrets.token_urlsafe(64)
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
+        self.cache.set_json("vfit:oauth:" + hashlib.sha256(state.encode()).hexdigest(),
+                            {"nonce": nonce, "verifier": verifier}, ttl_seconds=300)
         params = urlencode({
             "client_id": self.settings.google_client_id,
             "redirect_uri": self.settings.google_redirect_uri,
             "response_type": "code",
             "scope": "openid email profile",
             "state": state,
+            "nonce": nonce,
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
             "access_type": "offline",
             "prompt": "select_account",
         })
         return f"https://accounts.google.com/o/oauth2/v2/auth?{params}", state
 
+    def consume_google_state(self, state: str) -> dict[str, str] | None:
+        value = self.cache.consume_json("vfit:oauth:" + hashlib.sha256(state.encode()).hexdigest())
+        return value if isinstance(value, dict) and value.get("nonce") and value.get("verifier") else None
+
     def exchange_google_code(
         self,
         *,
         code: str,
+        oauth_state: dict[str, str],
         ip_address: str | None = None,
         user_agent: str | None = None,
     ) -> SessionTokensResult:
@@ -937,6 +955,7 @@ class AuthService:
                     "client_secret": self.settings.google_client_secret,
                     "redirect_uri": self.settings.google_redirect_uri,
                     "grant_type": "authorization_code",
+                    "code_verifier": oauth_state["verifier"],
                 },
                 timeout=10.0,
             )
@@ -950,6 +969,9 @@ class AuthService:
         if not id_token:
             raise AppException(401, "GOOGLE_ID_TOKEN_MISSING", "Google không trả về id_token hợp lệ.")
         claims = self.google_verifier(id_token, self.settings)
+        received_nonce = claims.get("nonce")
+        if not isinstance(received_nonce, str) or not hmac.compare_digest(received_nonce, oauth_state["nonce"]):
+            raise AppException(401, "INVALID_GOOGLE_NONCE", "Phiên đăng nhập Google không hợp lệ.")
         return self._login_or_create_google_claims(
             claims, ip_address=ip_address, user_agent=user_agent
         )

@@ -35,6 +35,13 @@ class _MemoryTTLCache:
         with self._lock:
             self._store[key] = (expires_at, raw)
 
+    def pop(self, key: str) -> str | None:
+        with self._lock:
+            entry = self._store.pop(key, None)
+            if entry is None or entry[0] <= time.monotonic():
+                return None
+            return entry[1]
+
     def delete_prefix(self, prefix: str) -> int:
         with self._lock:
             keys = [k for k in self._store if k.startswith(prefix)]
@@ -83,7 +90,7 @@ class CacheService:
             if client.ping():
                 self._redis = client
                 self._backend_name = "redis"
-                logger.info("CacheService connected to Redis at %s", clean_url)
+                logger.info("CacheService connected to Redis")
         except Exception as exc:
             logger.warning(
                 "Redis unavailable (%s); CacheService using in-memory TTL fallback.",
@@ -124,6 +131,23 @@ class CacheService:
             except Exception as exc:
                 logger.warning("Redis SETEX error (%s); storing in memory fallback.", type(exc).__name__)
         self._memory.set(key, raw, ttl)
+
+    def consume_json(self, key: str) -> Any | None:
+        """Atomically consume one entry; never reuse state after a successful read."""
+        if self._redis is not None:
+            try:
+                raw = self._redis.getdel(key)
+            except Exception:
+                # A missing fallback entry fails closed if the Redis result was lost.
+                raw = self._memory.pop(key)
+        else:
+            raw = self._memory.pop(key)
+        if raw is None:
+            return None
+        try:
+            return json.loads(raw)
+        except (TypeError, ValueError):
+            return None
 
     def delete_prefix(self, prefix: str) -> int:
         deleted = 0

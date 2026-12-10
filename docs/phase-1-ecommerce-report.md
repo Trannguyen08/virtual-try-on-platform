@@ -1,5 +1,89 @@
 # Phase 1 — E-Commerce MVP
 
+## Google OAuth — Security & E2E Verification (2026-12-10)
+
+Trạng thái **PARTIALLY COMPLETED**; **real Google OAuth E2E local PASS** theo thao tác người dùng và audit tổng hợp, còn staging HTTPS chưa kiểm chứng. Đã dùng database thử nghiệm riêng cho tài khoản test, không thay đổi dữ liệu tài khoản hoặc migration trên database chính; thay đổi chưa commit trên nhánh `feature/phase-1-ecommerce-core`.
+
+- Luồng frontend là Authorization Code Flow: backend tạo redirect Google và tự đổi code; callback xác minh ID token rồi cấp JWT/refresh cookie hiện có. API `/api/auth/google` nhận ID token trực tiếp vẫn tồn tại. Đối chiếu [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect), chữ ký RS256 được xác minh bằng Google JWKS cố định, kiểm issuer, audience/authorized party, hạn token, subject và email verified; không gửi token lên `tokeninfo` qua query string.
+- Phát hiện state trước đây chỉ so với cookie, không tiêu thụ một lần; nay lưu state băm TTL 5 phút, consume atomic, và dùng nonce + PKCE S256. Memory fallback chỉ phù hợp một process; triển khai nhiều worker cần Redis chung hỗ trợ GETDEL. Khi store không truy cập được hoặc state không có, callback từ chối và người dùng cần bắt đầu lại.
+- Chặn tự liên kết chỉ theo email trùng: trả `GOOGLE_ACCOUNT_LINK_REQUIRED`, kể cả khi đã tồn tại identity Google khác. User đăng nhập lại qua `google_sub` ổn định; email đổi không tự ghi đè email cũ. Chưa có quy trình xác minh/liên kết tài khoản chính thức, vì vậy người dùng mật khẩu có email trùng phải dùng đăng nhập cũ. Google giải thích rủi ro email của bên thứ ba tại [Backend authentication](https://developers.google.com/identity/sign-in/web/backend-auth).
+- Google login từ chối user inactive hoặc đang locked. Unique `google_sub`/email và savepoint xử lý race tạo user. Admin không được nâng quyền; user mới mặc định role user. Nếu frontend vừa hoàn tất callback, ưu tiên refresh cookie mới thay vì khôi phục access token cũ của tài khoản khác.
+- Filter của ứng dụng xóa query callback trong access log Uvicorn; log proxy/load balancer hoặc cấu hình logger khác phải được chủ hệ thống xác nhận và redaction riêng. Cache không còn ghi Redis URL. Callback lỗi chuyển hướng với mã lỗi an toàn; không trả code/token trong URL frontend.
+- Môi trường local có Client ID và Secret, nhưng frontend và redirect dùng HTTP, cookie Secure=false: đây không phải staging HTTPS. Người dùng đã tự đăng nhập Google hai lần, reload, logout và xem hồ sơ; audit database test ghi nhận 2 login, 1 logout và refresh records đã revoked. [Evidence local](../report/phase1-evidence/google-oauth/real-local-e2e.md). Cần tiếp tục xác minh staging HTTPS, cookie Secure/CORS và redaction log proxy. Không yêu cầu gửi password, code hay token qua chat.
+- Có thêm dependency `cryptography` để PyJWT xác minh chữ ký RSA; cài trong môi trường phát triển và khai báo tại `backend/requirements.txt`. Không thay schema.
+
+Kiểm thử provider giả lập: [OAuth trên PostgreSQL](../report/phase1-evidence/google-oauth/oauth-postgres-final.xml) 20/20 pass, gồm chữ ký RSA thật với khóa test, claims sai/hết hạn, state hết hạn/mismatch/replay/consume đồng thời, nonce/code sai, account conflict/locked/inactive, login/refresh/logout/revocation và tạo Google identity đồng thời. [Auth/security/order suite](../report/phase1-evidence/google-oauth/oauth-integration.xml) 70/70 pass; đây là tập con/lượt trước lần chỉnh callback cuối. [Frontend build](../report/phase1-evidence/google-oauth/frontend-build.log) PASS. Full regression 420/420 pass, 0 skip: [XML](../report/phase1-evidence/google-oauth/regression-latest.xml), [log](../report/phase1-evidence/google-oauth/regression-latest.log). Lượt regression bắt đầu trước khi bỏ Redis URL khỏi log và thêm assertion PKCE; các thay đổi cuối được kiểm tra lại trong suite tập trung. Không cộng test tập con vào tổng.
+
+Rủi ro còn lại: direct ID-token API không có nonce gắn phiên như authorization-code flow; kết quả local không thay thế nghiệm thu staging HTTPS; cấu hình log proxy/cookie/CORS staging chưa xác minh. Không khẳng định từng request browser độc lập chỉ từ báo cáo người dùng và số liệu audit tổng hợp.
+
+---
+
+## Checkpoint 3.1 — Checkout & Order Hardening (2026-12-10)
+
+Trạng thái **PARTIALLY COMPLETED**. Nhánh `feature/phase-1-ecommerce-core`, base `dc9fbe0`; thay đổi checkpoint 3 và 3.1 chưa commit. Không push/merge hoặc áp dụng migration lên database chính.
+
+### Khảo sát và thay đổi
+
+- `get_current_user` kiểm tra token revoked và inactive nhưng không kiểm tra `locked_until`: token đã cấp vẫn gọi được Order khi tài khoản bị khóa đăng nhập. Các route Checkout/Order nay dùng thêm kiểm tra lockout, admin tiếp tục dùng `require_admin`; các route khác không đổi. Đây là thay đổi hành vi 401 cho tài khoản đang bị khóa tại các route này.
+- Cart/Address và Checkout tuần tự hóa trên user. Khóa user chuyển từ `FOR UPDATE` sang `FOR NO KEY UPDATE`, vẫn chặn thao tác đồng thời trên cùng user nhưng tương thích với FK `KEY SHARE` khi các transaction kho tham chiếu user; tránh một chu kỳ khóa có thể xảy ra khi hủy và checkout cùng user. Checkout tiếp tục khóa variant theo ID rồi product theo ID; hủy khóa order rồi variant theo ID. Các test race không chứng minh mọi deadlock đều bất khả thi.
+- Order transition, history, admin audit và movement cùng transaction. Failure injection kiểm tra rollback khi khởi tạo movement thứ hai, history hoặc audit thất bại; chưa mô phỏng lỗi thực tế của database khi commit, và chưa inject tại mọi bước được yêu cầu.
+- Đã thêm `frontend/src/api/ordersApi.ts` dùng `privateFetch`, typed payload/response, error chứa HTTP status/code và header idempotency do caller cấp. Không có UI hoặc thanh toán. API trả tiền dạng JSON number; client từ chối số tiền ngoài miền integer an toàn của JavaScript bằng lỗi `UNSAFE_MONEY`, vì backend cho phép số lớn hơn. Cần thống nhất contract trước khi hỗ trợ những số tiền đó.
+- Không đổi schema hoặc tạo migration mới: head source `20261210_0008`; database chính đọc kiểm tra vẫn `20261210_0005`. Evidence migration/bảo toàn của 0008 xem Checkpoint 3. Idempotency key scoped theo user và được lưu cùng order, không có TTL tự động; hash chuẩn hóa qua Pydantic và JSON sort keys.
+
+### Kết quả kiểm tra
+
+| Nhóm | Kết quả thực tế | Giới hạn |
+|---|---|---|
+| Security | 6 trường hợp revoked/inactive/locked cho user và admin; 4 trường hợp client gửi field cấm | Chưa đầy đủ mọi endpoint và mọi trạng thái auth; thu hồi khi request đã qua dependency chưa được serialize với transaction |
+| PostgreSQL race | 26/26 ca hardening tổng cộng, gồm 5 cart/address, 3 variant, 2 key cùng cart, concurrent confirm và customer/admin cancel | Race dùng thread và connection độc lập; chưa điều khiển mọi thứ tự xen kẽ, chưa kiểm tra đổi default hoặc admin cancel vs shipping |
+| Rollback | 3 ca cancel đa item và 2 ca transition; kiểm tra status, stock, movement và history | Chưa inject lỗi commit thực, mọi bước inventory hoặc kiểm tra audit DB sau từng ca |
+| Idempotency/inventory | Hai key cùng cart chỉ một order; các ca cũ cùng key, rollback/retry, cancel và overselling trong suite PostgreSQL 31/31 | Timeout sau commit được mô phỏng bằng retry; chưa mô phỏng ngắt kết nối mạng thực |
+| Migration | Không thay schema; kết quả 0008 đã kiểm tra ở checkpoint 3, revision chính đọc riêng | Không chạy migration trên database chính |
+| Frontend | TypeScript/Vite build PASS; frontend test **BLOCKED** vì `vitest` không có trong môi trường | [Log](../report/phase1-evidence/checkpoint-3-1/frontend-tests.log); chưa có test tích hợp client và UI; cảnh báo bundle lớn hiện hữu |
+| Full regression | 400 pass, 0 fail, 0 skip: [regression-final.xml](../report/phase1-evidence/checkpoint-3-1/regression-final.xml) | Suite mock không chứng minh Blender, webcam hay OAuth thật; Google OAuth tài khoản thật vẫn BLOCKED theo user |
+
+Evidence: [PostgreSQL hardening](../report/phase1-evidence/checkpoint-3-1/hardening-final.xml), [log](../report/phase1-evidence/checkpoint-3-1/hardening-final.log), [suite PostgreSQL trước khi thêm bốn ca](../report/phase1-evidence/checkpoint-3-1/postgres-tests.xml), [database](../report/phase1-evidence/checkpoint-3-1/database.log), [frontend build](../report/phase1-evidence/checkpoint-3-1/frontend-build.log), [regression log](../report/phase1-evidence/checkpoint-3-1/regression-final.log).
+
+Chạy lại trên database test riêng tên bắt đầu `phase3_`, không ghi URL chứa mật khẩu vào log:
+
+```powershell
+$env:ORDERS_TEST_DATABASE_URL = '<PostgreSQL URL của database test phase3_...>'
+.\.venv\Scripts\python.exe -m pytest tests/integration/test_order_hardening.py tests/integration/test_orders.py
+.\.venv\Scripts\python.exe -m pytest tests/unit tests/integration tests/security tests/e2e/mock
+npm --prefix frontend run build
+```
+
+Chưa thể nghiệm thu hoàn toàn: cần kiểm thử ma trận auth/ownership và transition còn thiếu, các race/failure injection chưa nêu ở trên, frontend client integration, và giải quyết giới hạn biểu diễn tiền. Không chuyển sang Payment/COD dựa trên checkpoint này.
+
+---
+
+## Checkpoint 3 — Checkout và Order (đang nghiệm thu, 2026-12-10)
+
+Trạng thái **PARTIALLY COMPLETED**. Nền tảng API và transaction đã triển khai; các kiểm thử yêu cầu còn thiếu được liệt kê bên dưới. Không triển khai Payment/COD, không tuyên bố Phase 1 hoàn thành.
+
+- Khảo sát: Product/Variant/Inventory/Cart/Address được tái sử dụng; Checkout/Order/Item/History là bảng và service mới. Không sửa migration lịch sử. Stock=0 của checkpoint 1 và stock=7 của checkpoint 2 là hai database thử nghiệm khác nhau; database chính đang ở revision `20261210_0005`.
+- Migration `20261210_0008_orders` sau 0007 tạo `orders`, `order_items`, `order_status_history`; FK user/variant, unique user+idempotency key và order number, check trạng thái/tiền/số lượng. Tiền integer 64-bit VND. Snapshot địa chỉ và sản phẩm độc lập; variant đã dùng không bị xóa vì FK. Downgrade từ chối khi có order.
+- POST `/api/v1/checkout/preview`; POST/GET `/api/v1/orders`; GET `/orders/{id}`, `/orders/{id}/history`; POST `/orders/{id}/cancel`; GET `/admin/orders`, `/admin/orders/{id}`, `/admin/orders/{id}/history`; PATCH `/admin/orders/{id}/status`. Các route customer dùng JWT/ownership; admin dùng require_admin. Prefix đầy đủ `/api/v1`.
+- Checkout khóa user rồi variant theo ID tăng; xác minh địa chỉ, trạng thái hàng/kho và giá mới; tạo snapshot, trừ kho, ghi inventory movement và history, xóa cart trong cùng transaction. Giá đổi trả `PRICE_CHANGED`; khách xem giỏ rồi PATCH số lượng để xác nhận giá mới. Preview cảnh báo giá/kho đã đổi. Phí vận chuyển từ `ECOMMERCE_SHIPPING_FEE_VND` (mặc định 0 VND); discount=0. Không nhận tiền từ client.
+- Idempotency key bắt buộc qua header, unique trên user/key; hash payload được kiểm tra sau khóa user. Retry cùng payload trả cùng order; khác payload trả409. Việc hủy khóa order và các SKU, phục hồi kho và ghi movement/history trong một transaction. Customer chỉ hủy pending; admin hủy pending/confirmed/packing và chuyển các bước còn lại theo state machine. Payment status luôn unpaid, không có giao dịch thanh toán.
+- API/Service: `backend/api/orders.py`, `backend/services/orders.py`; sửa `backend/services/shopping.py` để PATCH giỏ xác nhận mốc giá/kho, config phí ship, CORS header idempotency và cache private. Admin transition ghi audit event; reason của movement chứa ID order.
+- PostgreSQL test: [XML](../report/phase1-evidence/checkpoint-3/postgres-orders.xml), [log](../report/phase1-evidence/checkpoint-3/database.log): gồm hai user tranh SKU cuối, concurrent retry/cancel và lỗi history rollback. [Migration log](../report/phase1-evidence/checkpoint-3/migration.log): upgrade/check/downgrade empty/reupgrade; migration trên schema có 21 products, 1 variant, 1 movement, 1 cart/item/address giữ nguyên. Không áp dụng migration lên database chính.
+- PostgreSQL: 9/9 pass. [Regression](../report/phase1-evidence/checkpoint-3/regression-final.xml): 374 pass, 0 fail/skip; [log](../report/phase1-evidence/checkpoint-3/regression-final.log); [build](../report/phase1-evidence/checkpoint-3/build.log) PASS. Số liệu lấy trực tiếp từ evidence, không cộng các test tập con.
+- Cần bổ sung trước khi đánh dấu COMPLETED: kiểm thử toàn bộ ma trận security/transition (token revoked/inactive), race giữa thay đổi variant/cart/address và checkout, failure injection ở từng bước transition/cancel, và nghiệm thu frontend/order UI khi được yêu cầu. Chưa có TypeScript order client. Hệ thống chưa hỗ trợ xác nhận thanh toán, COD, gateway hoặc UI mua hàng.
+
+### Đối chiếu tiêu chí nghiệm thu
+
+| Tiêu chí | Kết quả |
+|---|---|
+| Giá DB, phí ship backend, tổng tính server, tạo checkout | Đã triển khai và kiểm tra API; fee cấu hình mặc định 0 |
+| Order, items, snapshot, history, danh sách/chi tiết và admin API | Đã triển khai API và kiểm tra các luồng chính; chưa có UI |
+| Ownership | Đã kiểm tra quyền truy cập chính; ma trận security còn thiếu revoked/inactive |
+| Atomic transaction, overselling, idempotency, movement và cancel | Đã kiểm tra PostgreSQL tranh SKU cuối, retry và hủy đồng thời; chưa bao phủ mọi race/failure injection |
+| Migration, Alembic check, dữ liệu cũ | Đã kiểm tra trên database thử nghiệm riêng; database chính chưa nâng cấp |
+| Regression, security, evidence, báo cáo | Có kết quả và evidence kèm theo; chưa đủ toàn bộ ma trận kiểm thử yêu cầu |
+
+---
+
 Trạng thái Phase 1: **PARTIALLY COMPLETED**. **Checkpoint 2 — Cart và User Addresses: COMPLETED trong phạm vi backend/API và chuẩn bị client**.
 
 ## Checkpoint 2 — kết quả hiện tại (2026-12-10)
