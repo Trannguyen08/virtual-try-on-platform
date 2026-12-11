@@ -121,14 +121,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           <div className="vfit-input-wrapper">
             <input
               id="login-email"
-              name="vfit_field_login_account"
-              type="text"
+              name="email"
+              type="email"
               className="vfit-input-field"
-              placeholder="example@gmail.com"
+              placeholder="example@gmail.com…"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              autoComplete="one-time-code"
+              autoComplete="email"
               spellCheck={false}
               autoCapitalize="none"
             />
@@ -152,14 +152,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           <div className="vfit-input-wrapper">
             <input
               id="login-password"
-              name="vfit_secret_login_key"
-              type="text"
-              className={`vfit-input-field${!showPassword ? ' vfit-password-masked' : ''}`}
-              placeholder="•••••••••••"
+              name="password"
+              type={showPassword ? 'text' : 'password'}
+              className="vfit-input-field"
+              placeholder="Nhập mật khẩu…"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              autoComplete="one-time-code"
+              autoComplete="current-password"
               spellCheck={false}
               autoCapitalize="none"
             />

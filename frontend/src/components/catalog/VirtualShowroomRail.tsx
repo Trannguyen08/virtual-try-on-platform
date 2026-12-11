@@ -122,18 +122,24 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
     setShowActions(true);
   };
 
-  // Phím mũi tên
+  // Phím mũi tên (bỏ qua khi đang nhập trong input/select/textarea)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
+        return;
+      }
       if (e.key === 'ArrowLeft') {
-        handleStepPrev();
+        setActiveIndex((prev) => Math.max(0, prev - 1));
+        setShowActions(true);
       } else if (e.key === 'ArrowRight') {
-        handleStepNext();
+        setActiveIndex((prev) => Math.min(products.length - 1, prev + 1));
+        setShowActions(true);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  });
+  }, [products.length]);
 
   // Lăn chuột
   const handleWheel = (e: React.WheelEvent) => {

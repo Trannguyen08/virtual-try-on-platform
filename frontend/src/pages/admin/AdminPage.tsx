@@ -30,6 +30,7 @@ import {
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
 import { AdminPayments } from './AdminPayments';
+import { Avatar } from '../../components/ui/Avatar';
 
 type AdminSection = 'overview' | 'users' | 'logs' | 'security' | 'payments';
 
@@ -748,6 +749,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
   return (
     <div className="adm-shell">
+      {sidebarOpen ? (
+        <div
+          className="adm-sidebar-backdrop"
+          aria-hidden="true"
+          onClick={() => setSidebarOpen(false)}
+        />
+      ) : null}
       {/* Sidebar */}
       <aside className={`adm-sidebar${sidebarOpen ? ' open' : ''}`} aria-label="Menu quản trị">
         <div>
@@ -824,7 +832,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         {/* Sidebar Footer */}
         <div className="adm-sidebar-footer">
           <div className="adm-profile-chip">
-            <img src={user.avatarUrl || undefined} alt={user.name} />
+            <Avatar src={user.avatarUrl} name={user.name} size={36} />
             <div style={{ minWidth: 0 }}>
               <div className="adm-profile-name">{user.name}</div>
               <div className="adm-profile-email">{user.email}</div>
@@ -1116,11 +1124,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         <tr key={u.id}>
                           <td>
                             <div className="adm-user-cell">
-                              <img
-                                src={u.avatarUrl || undefined}
-                                alt={u.name}
-                                className="adm-user-avatar"
-                              />
+                              <Avatar src={u.avatarUrl} name={u.name} size={36} />
                               <div>
                                 <div className="adm-user-name">{u.name}</div>
                                 <div className="adm-user-email">{u.email}</div>

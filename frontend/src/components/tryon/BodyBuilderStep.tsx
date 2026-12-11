@@ -35,7 +35,7 @@ const Bs = {
   label: { fontSize: '.8rem', fontWeight: 700, color: '#677089', textTransform: 'uppercase' as const, letterSpacing: '.06em', marginBottom: 10, display: 'block' } as React.CSSProperties,
 
   /* basic info grid */
-  basicGrid: { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.85rem' } as React.CSSProperties,
+  basicGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.85rem' } as React.CSSProperties,
   fieldBox: { background: '#f7f8fc', border: '1.5px solid #e4e7f0', borderRadius: 14, padding: '0.7rem 0.9rem', display: 'flex', flexDirection: 'column' as const, gap: 4 } as React.CSSProperties,
   fieldName: { fontSize: '.75rem', fontWeight: 700, color: '#8991aa', textTransform: 'uppercase' as const, letterSpacing: '.06em' } as React.CSSProperties,
   fieldRow: { display: 'flex', alignItems: 'center', gap: 6 } as React.CSSProperties,
@@ -57,7 +57,7 @@ const Bs = {
   }),
 
   /* slider section */
-  sliderGrid: { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.9rem 1.5rem' } as React.CSSProperties,
+  sliderGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.9rem 1.25rem' } as React.CSSProperties,
   sliderRow: { display: 'flex', flexDirection: 'column' as const, gap: 4 } as React.CSSProperties,
   sliderHead: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } as React.CSSProperties,
   sliderLabel: { fontSize: '.8rem', fontWeight: 600, color: '#4f586d' } as React.CSSProperties,

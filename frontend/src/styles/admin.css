@@ -3,9 +3,9 @@
   min-height: 100vh;
   width: 100%;
   display: flex;
-  background-color: #f8fafc;
-  color: #0f172a;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--color-bg);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
 }
 
 .adm-shell svg.vfit-svg-visible {
@@ -765,7 +765,26 @@
   display: none;
 }
 
+.adm-payments-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.adm-sidebar-backdrop {
+  display: none;
+}
+
 @media (max-width: 900px) {
+  .adm-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+    background-color: rgba(15, 23, 42, 0.5);
+    backdrop-filter: blur(2px);
+  }
+
   .adm-sidebar {
     position: fixed;
     left: -268px;
@@ -784,5 +803,11 @@
   .adm-content {
     padding-left: 1rem;
     padding-right: 1rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .adm-kpi-grid {
+    grid-template-columns: 1fr;
   }
 }

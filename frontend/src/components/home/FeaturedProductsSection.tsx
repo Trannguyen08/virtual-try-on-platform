@@ -1,7 +1,9 @@
-import { formatMoney } from '../../api/money';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { PackageSearch } from 'lucide-react';
 import { Product } from '../../data/mockProducts';
 import { useGarmentProducts } from '../../hooks/useGarmentProducts';
+import { EmptyState } from '../ui/EmptyState';
+import { ProductCard } from '../ui/ProductCard';
 
 interface FeaturedProductsSectionProps {
   onSelectProductForTryOn: (product: Product) => void;
@@ -9,174 +11,111 @@ interface FeaturedProductsSectionProps {
   onViewAllCatalog: () => void;
 }
 
+const CATEGORIES = [
+  { key: 'all', label: 'Tất cả' },
+  { key: 't_shirt', label: 'Áo thun' },
+  { key: 'shirt', label: 'Áo sơ mi' },
+  { key: 'jacket', label: 'Áo khoác' },
+  { key: 'pants', label: 'Quần' },
+  { key: 'dress', label: 'Váy đầm' },
+];
+
 export const FeaturedProductsSection: React.FC<FeaturedProductsSectionProps> = ({
   onSelectProductForTryOn,
   onViewProductDetail,
   onViewAllCatalog,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const { products } = useGarmentProducts();
+  const { products, catalogLoaded } = useGarmentProducts();
 
-  const categories = [
-    { key: 'all', label: 'Tất cả' },
-    { key: 't_shirt', label: 'Áo thun' },
-    { key: 'shirt', label: 'Áo sơ mi' },
-    { key: 'dress', label: 'Váy đầm' },
-    { key: 'jacket', label: 'Áo khoác' },
-    { key: 'pants', label: 'Quần' },
-  ];
+  const storeProducts = useMemo(
+    () => products.filter((p) => !p.isCustom && !p.accessoryType),
+    [products]
+  );
 
-  const collection = products.filter((product) => product.collection === 'makehuman-20');
-  const featured = collection.length ? [
-    ...collection.filter((product) => product.category !== 'pants').slice(0, 4),
-    ...collection.filter((product) => product.category === 'pants').slice(0, 4),
-  ] : products;
-  const filteredProducts = (
-    selectedCategory === 'all'
-      ? featured
-      : products.filter((p) => p.category === selectedCategory)
-  ).slice(0, 8);
+  const visibleProducts = useMemo(() => {
+    const filtered =
+      selectedCategory === 'all'
+        ? storeProducts
+        : storeProducts.filter((p) => p.category === selectedCategory);
+    return filtered.slice(0, 8);
+  }, [storeProducts, selectedCategory]);
 
   return (
-    <section className="vfit-products-section">
-      {/* Top Header & Tabs */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '1.5rem' }}>
-        <div>
-          <span style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', color: 'var(--vfit-primary-container)' }}>
-            Lookbook Thịnh Hành
-          </span>
-          <h2 style={{ fontSize: '2.25rem', fontWeight: 800, color: 'var(--vfit-on-surface)', letterSpacing: '-0.025em', margin: '0.35rem 0 0 0' }}>
-            SẢN PHẨM NỔI BẬT
-          </h2>
-        </div>
+    <section className="hp-section">
+      <div className="ds-container">
+        <div className="hp-section-head">
+          <div>
+            <h2 className="hp-section-title">Sản phẩm nổi bật</h2>
+            <p className="hp-section-subtitle">
+              Chọn sản phẩm để xem bảng size chi tiết, kiểm tra tồn kho hoặc mở phòng thử đồ 3D.
+            </p>
+          </div>
 
-        {/* Category Tabs */}
-        <div className="vfit-category-tabs">
-          {categories.map((cat) => (
-            <button
-              key={cat.key}
-              type="button"
-              className={`vfit-tab-btn ${selectedCategory === cat.key ? 'active' : ''}`}
-              onClick={() => setSelectedCategory(cat.key)}
-            >
-              {cat.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Products Grid */}
-      <div className="vfit-product-grid">
-        {filteredProducts.slice(0, 4).map((product) => (
-          <div key={product.id} className="vfit-product-card">
-            {/* Thumbnail */}
-            <div
-              className="vfit-product-thumb"
-              style={{ cursor: onViewProductDetail ? 'pointer' : 'default' }}
-              onClick={() => onViewProductDetail && onViewProductDetail(product)}
-            >
-              <img src={product.imageUrl} alt={product.name} style={product.fittingMode ? { objectFit: 'contain', backgroundColor: '#f3f4f6' } : undefined} />
-
-              {/* Material Pill */}
-              <span
-                style={{
-                  position: 'absolute',
-                  bottom: '0.75rem',
-                  left: '0.75rem',
-                  backgroundColor: 'rgba(2, 4, 9, 0.75)',
-                  backdropFilter: 'blur(6px)',
-                  color: '#ffffff',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  padding: '0.25rem 0.65rem',
-                  borderRadius: '9999px',
-                }}
+          <div className="hp-tabs" role="tablist" aria-label="Lọc danh mục nổi bật">
+            {CATEGORIES.map((cat) => (
+              <button
+                key={cat.key}
+                type="button"
+                role="tab"
+                aria-selected={selectedCategory === cat.key}
+                className={`hp-tab ${selectedCategory === cat.key ? 'is-active' : ''}`}
+                onClick={() => setSelectedCategory(cat.key)}
               >
-                {product.material}
-              </span>
+                {cat.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
-              {/* Hot/New Badge */}
-              {product.isHot && (
-                <span
-                  style={{
-                    position: 'absolute',
-                    top: '0.75rem',
-                    left: '0.75rem',
-                    backgroundColor: 'var(--vfit-destructive-crimson)',
-                    color: '#ffffff',
-                    fontSize: '0.7rem',
-                    fontWeight: 700,
-                    padding: '0.2rem 0.5rem',
-                    borderRadius: '4px',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  HOT
-                </span>
-              )}
-            </div>
-
-            {/* Info */}
-            <div className="vfit-product-info">
-              <div>
-                <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--vfit-secondary)', letterSpacing: '0.05em' }}>
-                  {product.tagline}
-                </span>
-                <h3
-                  style={{
-                    fontSize: '1.05rem',
-                    fontWeight: 700,
-                    color: 'var(--vfit-on-surface)',
-                    margin: '0.25rem 0 0.5rem 0',
-                    lineHeight: '1.3',
-                    cursor: onViewProductDetail ? 'pointer' : 'default',
-                  }}
-                  onClick={() => onViewProductDetail && onViewProductDetail(product)}
-                >
-                  {product.name}
-                </h3>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
-                  <span style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--vfit-primary-container)' }}>
-                    {`${formatMoney(product.price)}`}
-                  </span>
-                  {product.originalPrice && (
-                    <span style={{ fontSize: '0.85rem', color: 'var(--vfit-outline)', textDecoration: 'line-through' }}>
-                      {formatMoney(product.originalPrice)}
-                    </span>
-                  )}
-                </div>
+        {!catalogLoaded ? (
+          <div className="hp-product-grid" aria-busy="true" aria-label="Đang tải sản phẩm…">
+            {[0, 1, 2, 3].map((idx) => (
+              <div key={idx} className="ds-card" style={{ padding: '0.75rem' }}>
+                <div className="ds-skeleton" style={{ aspectRatio: '3 / 4', width: '100%' }} />
+                <div className="ds-skeleton" style={{ height: '14px', width: '45%', marginTop: '0.875rem' }} />
+                <div className="ds-skeleton" style={{ height: '18px', width: '85%', marginTop: '0.5rem' }} />
+                <div className="ds-skeleton" style={{ height: '18px', width: '40%', marginTop: '0.5rem' }} />
               </div>
-
-              {/* Action Button */}
+            ))}
+          </div>
+        ) : visibleProducts.length === 0 ? (
+          <EmptyState
+            icon={<PackageSearch size={22} strokeWidth={1.75} />}
+            title="Chưa có sản phẩm trong danh mục này"
+            description="Hãy chọn danh mục khác hoặc xem toàn bộ bộ sưu tập hiện có."
+            action={
               <button
                 type="button"
-                className="vfit-btn-primary"
-                style={{ height: '2.65rem', fontSize: '0.85rem', marginTop: '1rem', borderRadius: 'var(--vfit-radius-md)' }}
-                onClick={() => onSelectProductForTryOn(product)}
+                className="ds-btn ds-btn--secondary ds-btn--sm"
+                onClick={() => setSelectedCategory('all')}
               >
-                <svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                  <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
-                </svg>
-                <span>THỬ NGAY</span>
+                Xem tất cả danh mục
               </button>
-            </div>
+            }
+          />
+        ) : (
+          <div className="hp-product-grid">
+            {visibleProducts.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                onViewDetail={onViewProductDetail}
+                onTryOn={onSelectProductForTryOn}
+              />
+            ))}
           </div>
-        ))}
-      </div>
+        )}
 
-      {/* View All Button */}
-      <div style={{ textAlign: 'center', marginTop: '3rem' }}>
-        <button
-          type="button"
-          className="vfit-btn-secondary"
-          style={{ display: 'inline-flex', padding: '0 2.5rem' }}
-          onClick={onViewAllCatalog}
-        >
-          <span>Khám phá toàn bộ danh mục ({products.length} trang phục)</span>
-          <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-            <path d="M5 12h14M12 5l7 7-7 7" />
-          </svg>
-        </button>
+        <div className="hp-section-footer">
+          <button
+            type="button"
+            className="ds-btn ds-btn--secondary ds-btn--lg"
+            onClick={onViewAllCatalog}
+          >
+            Xem toàn bộ danh mục ({storeProducts.length} sản phẩm)
+          </button>
+        </div>
       </div>
     </section>
   );

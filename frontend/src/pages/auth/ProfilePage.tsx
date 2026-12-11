@@ -1,12 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Eye, EyeOff, KeyRound, Ruler, Save, ShieldCheck, User as UserIcon } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Package, Ruler, Save, ShieldCheck, ShoppingBag, User as UserIcon } from 'lucide-react';
 import { BodyProfile } from '../../api/authTypes';
+import { Avatar } from '../../components/ui/Avatar';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
 
 interface ProfilePageProps {
   onNavigateHome: () => void;
   onNavigateAuth: () => void;
+  onNavigateOrders?: () => void;
+  onNavigateCart?: () => void;
 }
 
 function parseOptionalNumber(raw: string): number | null {
@@ -19,6 +22,8 @@ function parseOptionalNumber(raw: string): number | null {
 export const ProfilePage: React.FC<ProfilePageProps> = ({
   onNavigateHome,
   onNavigateAuth,
+  onNavigateOrders,
+  onNavigateCart,
 }) => {
   const { user, isAuthenticated, updateProfile, changePassword, isLoading } = useAuth();
   const { showToast } = useToast();
@@ -171,11 +176,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         {/* Hero Summary */}
         <div className="vfit-account-hero-card">
           <div className="vfit-account-identity">
-            <img
-              src={avatarUrl.trim() || user.avatarUrl || undefined}
-              alt={user.name}
-              className="vfit-account-avatar-lg"
-            />
+            <Avatar src={avatarUrl.trim() || user.avatarUrl} name={user.name} size={68} />
             <div>
               <h1 className="vfit-account-name">{user.name}</h1>
               <div className="vfit-account-email">{user.email}</div>
@@ -191,13 +192,35 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            className="vfit-mini-btn"
-            onClick={onNavigateHome}
-          >
-            ← Về trang chủ
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            {onNavigateOrders ? (
+              <button
+                type="button"
+                className="ds-btn ds-btn--secondary ds-btn--sm"
+                onClick={onNavigateOrders}
+              >
+                <Package size={15} strokeWidth={1.75} aria-hidden="true" />
+                <span>Đơn hàng của tôi</span>
+              </button>
+            ) : null}
+            {onNavigateCart ? (
+              <button
+                type="button"
+                className="ds-btn ds-btn--secondary ds-btn--sm"
+                onClick={onNavigateCart}
+              >
+                <ShoppingBag size={15} strokeWidth={1.75} aria-hidden="true" />
+                <span>Giỏ hàng</span>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="ds-btn ds-btn--ghost ds-btn--sm"
+              onClick={onNavigateHome}
+            >
+              Về trang chủ
+            </button>
+          </div>
         </div>
 
         {/* Navigation Tabs */}
@@ -394,13 +417,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   <div className="vfit-input-wrapper">
                     <input
                       id="cp-current"
-                      name="vfit_cp_current"
-                      type="text"
-                      className={`vfit-input-field${!showCurrentPw ? ' vfit-password-masked' : ''}`}
-                      placeholder="•••••••••••"
+                      name="current-password"
+                      type={showCurrentPw ? 'text' : 'password'}
+                      className="vfit-input-field"
+                      placeholder="Nhập mật khẩu hiện tại…"
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
-                      autoComplete="one-time-code"
+                      autoComplete="current-password"
                       spellCheck={false}
                       required
                     />
@@ -426,13 +449,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   <div className="vfit-input-wrapper">
                     <input
                       id="cp-new"
-                      name="vfit_cp_new"
-                      type="text"
-                      className={`vfit-input-field${!showNewPw ? ' vfit-password-masked' : ''}`}
-                      placeholder="•••••••••••"
+                      name="new-password"
+                      type={showNewPw ? 'text' : 'password'}
+                      className="vfit-input-field"
+                      placeholder="Nhập mật khẩu mới…"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      autoComplete="one-time-code"
+                      autoComplete="new-password"
                       spellCheck={false}
                       required
                     />
@@ -468,13 +491,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   <div className="vfit-input-wrapper">
                     <input
                       id="cp-confirm"
-                      name="vfit_cp_confirm"
-                      type="text"
-                      className={`vfit-input-field${!showConfirmPw ? ' vfit-password-masked' : ''}`}
-                      placeholder="•••••••••••"
+                      name="confirm-password"
+                      type={showConfirmPw ? 'text' : 'password'}
+                      className="vfit-input-field"
+                      placeholder="Nhập lại mật khẩu mới…"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      autoComplete="one-time-code"
+                      autoComplete="new-password"
                       spellCheck={false}
                       required
                     />

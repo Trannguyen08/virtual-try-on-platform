@@ -1,96 +1,63 @@
 import React from 'react';
+import { ShoppingBag, SlidersHorizontal, Sparkles } from 'lucide-react';
+
+const STEPS = [
+  {
+    index: '01',
+    title: 'Chọn sản phẩm & biến thể',
+    description:
+      'Duyệt danh mục theo thương hiệu, chất liệu và bảng size đo thực tế. Kiểm tra màu sắc và số lượng còn hàng cho từng kích cỡ.',
+    note: 'Hiển thị giá và tồn kho thực từ hệ thống',
+    icon: SlidersHorizontal,
+  },
+  {
+    index: '02',
+    title: 'Thử đồ trên Model 3D hoặc Gương AR',
+    description:
+      'Tạo hình thể 3D theo số đo cm của riêng bạn, phối nhiều món cùng lúc và sử dụng tư vấn size AI để đánh giá độ rộng cử động.',
+    note: 'Đơn vị đo ngoại vi cm · Mô hình 3D xoay 360°',
+    icon: Sparkles,
+  },
+  {
+    index: '03',
+    title: 'Thêm vào giỏ & đặt hàng COD',
+    description:
+      'Thêm đúng biến thể đã chọn vào giỏ hàng, rà soát địa chỉ giao hàng và tổng tiền trước khi xác nhận đơn hàng thanh toán khi nhận hàng.',
+    note: 'Theo dõi trạng thái và lịch sử thanh toán trực tiếp',
+    icon: ShoppingBag,
+  },
+];
 
 export const HowItWorksSection: React.FC = () => {
   return (
-    <section className="vfit-section-bg">
-      <div className="vfit-how-it-works-content" style={{ maxWidth: '1280px', margin: '0 auto', textAlign: 'center' }}>
-        <span
-          style={{
-            fontSize: '0.75rem',
-            fontWeight: 700,
-            textTransform: 'uppercase',
-            letterSpacing: '0.1em',
-            color: 'var(--vfit-primary-container)',
-            backgroundColor: 'var(--vfit-surface-container-highest)',
-            padding: '0.35rem 0.85rem',
-            borderRadius: '9999px',
-          }}
-        >
-          Quy trình đơn giản
-        </span>
-        <h2
-          style={{
-            fontSize: '2.25rem',
-            fontWeight: 800,
-            color: 'var(--vfit-on-surface)',
-            letterSpacing: '-0.025em',
-            margin: '0.75rem 0 0.5rem 0',
-          }}
-        >
-          CÁCH HOẠT ĐỘNG
-        </h2>
-        <p style={{ color: 'var(--vfit-secondary)', fontSize: '1rem', maxWidth: '36rem', margin: '0 auto' }}>
-          Tạo body, chọn ảnh trang phục và xem kết quả trong viewer 3D.
-        </p>
-
-        {/* 3 Steps Bento Grid */}
-        <div className="vfit-bento-grid">
-          {/* Step 1 */}
-          <div className="vfit-bento-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div className="vfit-step-icon">01</div>
-              <span className="vfit-step-num">01</span>
-            </div>
-            <div>
-              <h3 style={{ fontSize: '1.25rem', fontWeight: 700, margin: '0 0 0.4rem 0', color: 'var(--vfit-on-surface)' }}>
-                Thiết lập body 3D
-              </h3>
-              <p style={{ fontSize: '0.9rem', color: 'var(--vfit-secondary)', lineHeight: '1.6', margin: 0 }}>
-                Nhập chiều cao và số đo cơ thể để tạo hoặc cập nhật mô hình body.
-              </p>
-            </div>
-            <div style={{ marginTop: 'auto', paddingTop: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--vfit-primary-container)', fontSize: '0.8rem', fontWeight: 600 }}>
-              <span>Số đo nhập theo centimet</span>
-            </div>
+    <section className="hp-section hp-section--tinted">
+      <div className="ds-container">
+        <div className="hp-section-head">
+          <div>
+            <h2 className="hp-section-title">Quy trình mua sắm & thử đồ</h2>
+            <p className="hp-section-subtitle">
+              Ba bước gọn gàng giúp bạn xác nhận kích cỡ phù hợp trước khi đặt đơn.
+            </p>
           </div>
+        </div>
 
-          {/* Step 2 */}
-          <div className="vfit-bento-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div className="vfit-step-icon">02</div>
-              <span className="vfit-step-num">02</span>
-            </div>
-            <div>
-              <h3 style={{ fontSize: '1.25rem', fontWeight: 700, margin: '0 0 0.4rem 0', color: 'var(--vfit-on-surface)' }}>
-                Tải ảnh trang phục
-              </h3>
-              <p style={{ fontSize: '0.9rem', color: 'var(--vfit-secondary)', lineHeight: '1.6', margin: 0 }}>
-                Chọn ảnh mặt trước; ảnh mặt sau không bắt buộc. Có thể thêm áo và quần trong cùng một lượt.
-              </p>
-            </div>
-            <div style={{ marginTop: 'auto', paddingTop: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--vfit-primary-container)', fontSize: '0.8rem', fontWeight: 600 }}>
-              <span>Hỗ trợ ảnh JPG, PNG và WebP</span>
-            </div>
-          </div>
-
-          {/* Step 3 */}
-          <div className="vfit-bento-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div className="vfit-step-icon">03</div>
-              <span className="vfit-step-num">03</span>
-            </div>
-            <div>
-              <h3 style={{ fontSize: '1.25rem', fontWeight: 700, margin: '0 0 0.4rem 0', color: 'var(--vfit-on-surface)' }}>
-                Xem kết quả 3D
-              </h3>
-              <p style={{ fontSize: '0.9rem', color: 'var(--vfit-secondary)', lineHeight: '1.6', margin: 0 }}>
-                Xoay và quan sát cảnh body cùng trang phục đã ghép. Kết quả hiện tại là bản xem trước tĩnh.
-              </p>
-            </div>
-            <div style={{ marginTop: 'auto', paddingTop: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--vfit-primary-container)', fontSize: '0.8rem', fontWeight: 600 }}>
-              <span>Có thể xoay và phóng to bản xem trước</span>
-            </div>
-          </div>
+        <div className="hp-steps-grid">
+          {STEPS.map((step) => {
+            const Icon = step.icon;
+            return (
+              <article key={step.index} className="hp-step-card">
+                <div className="hp-step-head">
+                  <span className="hp-step-index" aria-hidden="true">{step.index}</span>
+                  <span className="hp-step-icon" aria-hidden="true">
+                    <Icon size={18} strokeWidth={1.75} />
+                  </span>
+                </div>
+                <h3>{step.title}</h3>
+                <p>{step.description}</p>
+                <span className="hp-step-note">{step.note}</span>
+              </article>
+            );
+          })}
         </div>
       </div>
     </section>

@@ -1,41 +1,26 @@
 /* ==========================================================================
    Virtual Try-On Platform - Authentication Styles
-   Faithfully implemented from Stitch AI Design System
+   Tokens governed by tokens.css (Single Source of Truth)
    ========================================================================== */
 
-:root {
-  --vfit-font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  
-  /* Color Palette */
-  --vfit-bg: #fff7fc;
-  --vfit-surface-card: #ffffff;
-  --vfit-surface-container: #f7eaf8;
-  --vfit-surface-container-low: #fdeffe;
-  --vfit-surface-container-highest: #ecdeed;
-  --vfit-primary-container: #080a61;
-  --vfit-dark-primary: #0f2ea9;
-  --vfit-on-primary: #ffffff;
-  --vfit-on-surface: #201923;
-  --vfit-secondary: #565f6e;
-  --vfit-outline: #777682;
-  --vfit-focus-ring: #3d7eff;
-  --vfit-secondary-container: #dae3f5;
-  --vfit-accent-lavender: #e5e8ff;
-  --vfit-destructive-crimson: #e11d48;
-  --vfit-success-emerald: #10b981;
-  --vfit-on-primary-fixed-variant: #393e8d;
-  --vfit-on-tertiary-fixed-variant: #003ab1;
-  
-  /* Radius */
-  --vfit-radius-md: 0.75rem;
-  --vfit-radius-lg: 1rem;
-  --vfit-radius-xl: 1.25rem;
-  --vfit-radius-full: 9999px;
-  
-  /* Shadows */
-  --vfit-shadow-card: 0 20px 40px -15px rgba(8, 10, 97, 0.08), 0 0 1px 1px rgba(8, 10, 97, 0.04);
-  --vfit-shadow-focus: 0 4px 20px -2px rgba(61, 126, 255, 0.25);
-  --vfit-shadow-btn: 0 10px 25px -5px rgba(8, 10, 97, 0.3);
+.ds-auth-shell {
+  position: relative;
+  min-height: 100vh;
+}
+
+.ds-auth-back-bar {
+  position: fixed;
+  top: 1.25rem;
+  left: 1.25rem;
+  z-index: 100;
+}
+
+@media (max-width: 960px) {
+  .ds-auth-back-bar {
+    position: static;
+    padding: 0.875rem 1rem 0;
+    background-color: var(--color-bg);
+  }
 }
 
 /* Base Container & Split-Screen Auth Layout */
