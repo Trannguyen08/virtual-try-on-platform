@@ -1,5 +1,16 @@
 # Phase 1 — E-Commerce MVP
 
+## Stabilization — Checkout Consistency (2026-12-11)
+
+**Đang nghiệm thu; chưa hoàn tất Phase 1.** Baseline Checkpoint 4–4.4 đã được bảo toàn tại commit cục bộ `8e8f4b4`, không push/merge. Backup đầy đủ và baseline mới được ghi trong [baseline review](../report/phase1-evidence/full-acceptance/baseline-review.md).
+
+- Checkout preview trả `cart_snapshot` do backend tạo từ user, active cart, dữ liệu item/variant/sản phẩm, địa chỉ và phí giao hàng. Create Order kiểm tra idempotency trước; với yêu cầu mới, backend so sánh snapshot trong transaction dưới cùng khóa user với các thao tác giỏ, sau đó kiểm tra lại sau khi khóa variant/product. Yêu cầu mới thiếu snapshot trả `CART_SNAPSHOT_REQUIRED`; dữ liệu thay đổi trả `CART_CHANGED`. Retry đơn cũ không có snapshot vẫn dùng request hash cũ.
+- `GET /api/v1/orders/by-idempotency-key` nhận key qua header, chỉ tra đơn của user hiện tại. Frontend lưu key và snapshot trước request; khi chưa rõ kết quả, tra đơn trước khi retry cùng payload. Không đưa key vào URL.
+- Contract tạo đơn mới là **breaking change** đối với client cũ: cần gọi preview và gửi `cart_snapshot`. `GET /cart` không còn làm thay đổi timestamp của giỏ. Không có migration mới cho snapshot.
+- [PostgreSQL consistency](../report/phase1-evidence/full-acceptance/checkout-consistency-verified.xml): 9 pass; [PostgreSQL checkout/payment suite](../report/phase1-evidence/full-acceptance/checkout-postgres-verified.xml): 65 pass; [frontend test](../report/phase1-evidence/full-acceptance/checkout-frontend-final.xml): 25 pass; [backend regression](../report/phase1-evidence/full-acceptance/final-regression.xml): 476 pass, 0 fail/skip. Các suite là lượt chạy riêng, không cộng vào regression. Browser COD, VNPay và staging cần có kết quả thực trước khi được đánh dấu PASS.
+
+---
+
 ## Checkpoint 4.4 — Frontend Payment & COD (2026-12-10)
 
 **PARTIALLY COMPLETED.** Nhánh `feature/phase-1-ecommerce-core`, HEAD `9014c67`; giữ các thay đổi Checkpoint 4–4.3 và thay đổi frontend 4.4 chưa commit, không push/merge, không migrate database chính.

@@ -1,0 +1,69 @@
+..........F...........................F......................            [100%]
+================================== FAILURES ===================================
+_________________ test_multi_item_atomic_failure_tc_order_07 __________________
+
+shop = (<starlette.testclient.TestClient object at 0x000001AB1DD8C1D0>, 'ub5ea3e174a874a93988f491d4eef9bec')
+
+    def test_multi_item_atomic_failure_tc_order_07(shop):
+        """Test Case ID: TC-ORDER-07. One unavailable item prevents all order, stock and movement changes."""
+        client, uid = shop
+        variant, address = prepare(client, 2)
+        other = str(uuid4())
+        with client.app.state.sessions.begin() as db:
+            db.add(ProductVariantRecord(id=other, product_id="coolmate-compact-tee", sku=other, size="L", color=other, stock_quantity=2))
+        assert client.post("/api/v1/cart/items", json={"variant_id": other, "quantity": 1}).status_code == 200
+        with client.app.state.sessions.begin() as db: db.get(ProductVariantRecord, other).stock_quantity = 0
+>       assert submit(client, address).status_code == 409
+E       AssertionError: assert 422 == 409
+E        +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+E        +    where <Response [422 Unprocessable Entity]> = submit(<starlette.testclient.TestClient object at 0x000001AB1DD8C1D0>, '63f8c5ff-ec4e-4ba6-a16b-3469c5fd4a44')
+
+tests\integration\test_orders.py:204: AssertionError
+________ test_checkout_mutation_race_tc_order_hard_06[address_delete] _________
+
+postgres_app = <starlette.testclient.TestClient object at 0x000001AB1E4C7890>
+shop = (<starlette.testclient.TestClient object at 0x000001AB1E4C7890>, 'u82f7b24766114212a6d0d5ec36c5737b')
+action = 'address_delete'
+
+    @pytest.mark.parametrize('action', ['patch', 'delete', 'add', 'address_update', 'address_delete'])
+    def test_checkout_mutation_race_tc_order_hard_06(postgres_app, shop, action):
+        """TC-ORDER-HARD-06: checkout and cart/address mutations have a consistent serial outcome."""
+        from threading import Barrier
+        client, uid = shop
+        variant, address = prepare(client, 5)
+        item_id = client.get('/api/v1/cart').json()['data']['items'][0]['id']
+        barrier = Barrier(2) if postgres_app else None
+        def checkout():
+            if barrier: barrier.wait(timeout=10)
+            return submit(client, address, key='mutation-race')
+        def mutate():
+            if barrier: barrier.wait(timeout=10)
+            if action == 'patch':
+                return client.patch(f'/api/v1/cart/items/{item_id}', json={'quantity': 2})
+            if action == 'delete':
+                return client.delete(f'/api/v1/cart/items/{item_id}')
+            if action == 'add':
+                return client.post('/api/v1/cart/items', json={'variant_id': variant, 'quantity': 1})
+            if action == 'address_delete':
+                return client.delete(f'/api/v1/addresses/{address}')
+            return client.put(f'/api/v1/addresses/{address}', json={'recipient_name': 'Updated', 'phone': '0912345678', 'province': 'Test', 'district': 'Test', 'ward': 'Test', 'address_detail': 'Updated', 'is_default': True})
+        if postgres_app:
+            with ThreadPoolExecutor(2) as pool:
+                future1, future2 = pool.submit(checkout), pool.submit(mutate)
+                ordered, changed = future1.result(timeout=20), future2.result(timeout=20)
+        else:
+            ordered, changed = checkout(), mutate()
+>       assert ordered.status_code in (201, 409, 404)
+E       assert 422 in (201, 409, 404)
+E        +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+
+tests\integration\test_order_hardening.py:148: AssertionError
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\6451071003\Repo GitHub\virtual-try-on-platform\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/integration/test_orders.py::test_multi_item_atomic_failure_tc_order_07
+FAILED tests/integration/test_order_hardening.py::test_checkout_mutation_race_tc_order_hard_06[address_delete]

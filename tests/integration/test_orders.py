@@ -52,7 +52,20 @@ def prepare(client, stock=3):
 
 
 def submit(client, address, key="key1", **extra):
-    return client.post("/api/v1/orders", headers={"Idempotency-Key":key}, json={"address_id":address, **extra})
+    cache = getattr(client, '_checkout_snapshots', None)
+    if cache is None:
+        cache = client._checkout_snapshots = {}
+    cache_key = (client.headers.get('Authorization'), key)
+    snapshot = cache.get(cache_key)
+    if snapshot is None:
+        response = client.post('/api/v1/checkout/preview', json={'address_id': address})
+        if response.status_code == 200:
+            snapshot = response.json()['data']['cart_snapshot']
+    payload = {'address_id': address, **({'cart_snapshot': snapshot} if snapshot else {}), **extra}
+    result = client.post('/api/v1/orders', headers={'Idempotency-Key': key}, json=payload)
+    if result.status_code == 201 and snapshot:
+        cache[cache_key] = snapshot
+    return result
 
 
 def test_checkout_order_idempotency_tc_order_01(shop):
@@ -116,8 +129,9 @@ def test_rollback_stock_and_changed_price_tc_order_04(shop):
     cart = client.get("/api/v1/cart").json()["data"]
     item = cart["items"][0]
     assert client.patch(f"/api/v1/cart/items/{item['id']}", json={"quantity":1}).status_code == 200
+    snapshot = client.post('/api/v1/checkout/preview', json={'address_id': address}).json()['data']['cart_snapshot']
     with client.app.state.sessions.begin() as db: db.get(ProductVariantRecord, variant).stock_quantity = 0
-    assert submit(client, address).json()["error"]["code"] == "INSUFFICIENT_STOCK"
+    assert submit(client, address, cart_snapshot=snapshot).json()["error"]["code"] == "INSUFFICIENT_STOCK"
     assert len(client.get("/api/v1/cart").json()["data"]["items"]) == 1
     with client.app.state.sessions() as db:
         assert not list(db.scalars(select(OrderRecord).where(OrderRecord.user_id == uid)))
@@ -137,14 +151,16 @@ def test_concurrent_checkout_tc_order_05(postgres_app):
     authenticate(client, uid1)
     variant, address1 = prepare(client, 1)
     token1 = client.headers["Authorization"]
+    snapshot1 = client.post('/api/v1/checkout/preview', json={'address_id':address1}).json()['data']['cart_snapshot']
     authenticate(client, uid2)
     address2 = client.post("/api/v1/addresses", json={"recipient_name":"Test", "phone":"0912345678", "province":"Test", "district":"Test", "ward":"Test", "address_detail":"Test"}).json()["data"]["id"]
     assert client.post("/api/v1/cart/items", json={"variant_id":variant,"quantity":1}).status_code == 200
     token2 = client.headers["Authorization"]
+    snapshot2 = client.post('/api/v1/checkout/preview', json={'address_id':address2}).json()['data']['cart_snapshot']
     def run(args):
-        token, address = args
-        return client.post("/api/v1/orders", headers={"Authorization":token,"Idempotency-Key":"race"}, json={"address_id":address})
-    with ThreadPoolExecutor(2) as pool: responses = list(pool.map(run, [(token1,address1),(token2,address2)]))
+        token, address, snapshot = args
+        return client.post("/api/v1/orders", headers={"Authorization":token,"Idempotency-Key":"race"}, json={"address_id":address,"cart_snapshot":snapshot})
+    with ThreadPoolExecutor(2) as pool: responses = list(pool.map(run, [(token1,address1,snapshot1),(token2,address2,snapshot2)]))
     assert sorted(r.status_code for r in responses) == [201,409]
     with client.app.state.sessions() as db:
         assert db.get(ProductVariantRecord, variant).stock_quantity == 0
@@ -155,6 +171,8 @@ def test_concurrent_retry_and_cancel_tc_order_06(postgres_app, shop):
     """Test Case ID: TC-ORDER-06. Concurrent retry creates once; concurrent cancellation restores once on PostgreSQL."""
     client, uid = shop
     variant, address = prepare(client, 2)
+    snapshot = client.post('/api/v1/checkout/preview', json={'address_id':address}).json()['data']['cart_snapshot']
+    client._checkout_snapshots = {(client.headers.get('Authorization'), 'same-key'): snapshot}
     def create(_): return submit(client, address, key="same-key")
     if postgres_app:
         with ThreadPoolExecutor(2) as pool: responses = list(pool.map(create, range(2)))
@@ -182,8 +200,9 @@ def test_multi_item_atomic_failure_tc_order_07(shop):
     with client.app.state.sessions.begin() as db:
         db.add(ProductVariantRecord(id=other, product_id="coolmate-compact-tee", sku=other, size="L", color=other, stock_quantity=2))
     assert client.post("/api/v1/cart/items", json={"variant_id": other, "quantity": 1}).status_code == 200
+    snapshot = client.post('/api/v1/checkout/preview', json={'address_id':address}).json()['data']['cart_snapshot']
     with client.app.state.sessions.begin() as db: db.get(ProductVariantRecord, other).stock_quantity = 0
-    assert submit(client, address).status_code == 409
+    assert submit(client, address, cart_snapshot=snapshot).status_code == 409
     assert len(client.get("/api/v1/cart").json()["data"]["items"]) == 2
     with client.app.state.sessions() as db:
         assert db.get(ProductVariantRecord, variant).stock_quantity == 2

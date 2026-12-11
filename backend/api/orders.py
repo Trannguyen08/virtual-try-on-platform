@@ -34,6 +34,10 @@ class CheckoutInput(BaseModel):
     customer_note: str | None = Field(default=None, max_length=500)
 
 
+class CreateOrderInput(CheckoutInput):
+    cart_snapshot: str | None = Field(default=None, pattern=r'^[a-f0-9]{64}$')
+
+
 class TransitionInput(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     status: Status
@@ -51,7 +55,7 @@ def checkout_preview(payload: CheckoutInput, request: Request, user: UserRecord 
 
 
 @router.post("/orders", status_code=201)
-def submit_order(payload: CheckoutInput, request: Request, key: str = Header(alias="Idempotency-Key", min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.:-]+$"), user: UserRecord = Depends(order_user)):
+def submit_order(payload: CreateOrderInput, request: Request, key: str = Header(alias="Idempotency-Key", min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.:-]+$"), user: UserRecord = Depends(order_user)):
     return SuccessResponse(data=create_order(request.app.state.sessions, user.id, payload, key, request.app.state.settings.ecommerce_shipping_fee_vnd))
 
 
@@ -81,6 +85,15 @@ def get_order(request, identifier, user_id=None):
         row = db.scalar(stmt)
         if row is None: raise AppException(404, "ORDER_NOT_FOUND", "Order not found")
         return order_view(db, row)
+
+
+@router.get("/orders/by-idempotency-key")
+def order_by_idempotency_key(request: Request, key: str = Header(alias="Idempotency-Key", min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.:-]+$"), user: UserRecord = Depends(order_user)):
+    with request.app.state.sessions() as db:
+        order = db.scalar(select(OrderRecord).where(OrderRecord.user_id == user.id, OrderRecord.idempotency_key == key))
+        if order is None:
+            raise AppException(404, "ORDER_NOT_FOUND", "Order not found")
+        return SuccessResponse(data=order_view(db, order))
 
 
 @router.get("/orders/{identifier}")

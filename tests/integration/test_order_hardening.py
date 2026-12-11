@@ -103,8 +103,9 @@ def test_different_keys_same_cart_tc_order_hard_05(postgres_app, shop):
     """TC-ORDER-HARD-05: independent requests using different keys serialize on the same cart."""
     client, uid = shop
     variant, address = prepare(client, 3)
+    snapshot = client.post('/api/v1/checkout/preview', json={'address_id': address}).json()['data']['cart_snapshot']
     def run(key):
-        return submit(client, address, key=key)
+        return submit(client, address, key=key, cart_snapshot=snapshot)
     if postgres_app:
         with ThreadPoolExecutor(2) as pool:
             responses = list(pool.map(run, ['one', 'two']))
@@ -124,10 +125,11 @@ def test_checkout_mutation_race_tc_order_hard_06(postgres_app, shop, action):
     client, uid = shop
     variant, address = prepare(client, 5)
     item_id = client.get('/api/v1/cart').json()['data']['items'][0]['id']
+    snapshot = client.post('/api/v1/checkout/preview', json={'address_id': address}).json()['data']['cart_snapshot']
     barrier = Barrier(2) if postgres_app else None
     def checkout():
         if barrier: barrier.wait(timeout=10)
-        return submit(client, address, key='mutation-race')
+        return submit(client, address, key='mutation-race', cart_snapshot=snapshot)
     def mutate():
         if barrier: barrier.wait(timeout=10)
         if action == 'patch':

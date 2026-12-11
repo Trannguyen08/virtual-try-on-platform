@@ -4,14 +4,14 @@ import { Money, parseMoney } from './money';
 
 export type OrderStatus = 'pending' | 'confirmed' | 'packing' | 'shipping' | 'delivered' | 'cancelled';
 export interface CheckoutPreviewRequest { address_id: string; customer_note?: string | null }
-export type CreateOrderRequest = CheckoutPreviewRequest;
+export interface CreateOrderRequest extends CheckoutPreviewRequest { cart_snapshot?: string }
 export interface ShippingSnapshot {
   recipient_name: string; phone: string; province: string; district: string; ward: string; address_detail: string;
 }
 export interface CheckoutPreviewResponse {
   items: { product_name: string; sku: string; size: string; color: string; quantity: number; unit_price: Money; subtotal: Money }[];
   shipping_address: ShippingSnapshot; subtotal: Money; shipping_fee: Money; discount_amount: Money;
-  total_amount: Money; warnings: { variant_id: string; code: 'PRICE_CHANGED' | 'STOCK_CHANGED' }[]; checkout_valid: boolean;
+  total_amount: Money; warnings: { variant_id: string; code: 'PRICE_CHANGED' | 'STOCK_CHANGED' }[]; checkout_valid: boolean; cart_snapshot: string;
 }
 export interface OrderItemSnapshot {
   id: string; variant_id: string; product_name_snapshot: string; sku_snapshot: string; size_snapshot: string;
@@ -74,6 +74,7 @@ export const ordersApi = {
   create: (body: CreateOrderRequest, idempotencyKey: string) => request<OrderDetail>('/orders', 'POST', body, idempotencyKey),
   list: (filters: Pick<AdminOrderFilters, 'status' | 'page' | 'page_size'> = {}) => request<OrderListResponse>(`/orders${query(filters)}`),
   get: (orderId: string) => request<OrderDetail>(`/orders/${id(orderId)}`),
+  byIdempotencyKey: (key: string) => request<OrderDetail>('/orders/by-idempotency-key', 'GET', undefined, key),
   history: (orderId: string) => request<OrderHistoryItem[]>(`/orders/${id(orderId)}/history`),
   cancel: (orderId: string, note?: string) => request<OrderDetail>(`/orders/${id(orderId)}/cancel`, 'POST', { note: note ?? null }),
   adminList: (filters: AdminOrderFilters = {}) => request<OrderListResponse>(`/admin/orders${query(filters)}`),

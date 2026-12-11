@@ -17,6 +17,28 @@ def fail(code, message, status=409):
     raise AppException(status, code, message)
 
 
+def cart_snapshot(db, user_id, address_id, shipping_fee):
+    """Fingerprint server-owned cart and delivery snapshot while the user row is locked."""
+    cart = db.scalar(select(CartRecord).where(CartRecord.user_id == user_id, CartRecord.status == 'active'))
+    if cart is None:
+        fail('CART_CHANGED', 'Cart has changed; review checkout again')
+    address = db.scalar(select(UserAddressRecord).where(UserAddressRecord.id == address_id, UserAddressRecord.user_id == user_id))
+    if not address:
+        fail('ADDRESS_NOT_FOUND', 'Address not found', 404)
+    items = list(db.scalars(select(CartItemRecord).where(CartItemRecord.cart_id == cart.id).order_by(CartItemRecord.variant_id, CartItemRecord.id)))
+    variants = list(db.execute(select(ProductVariantRecord, ProductRecord)
+        .join(ProductRecord, ProductRecord.id == ProductVariantRecord.product_id)
+        .where(ProductVariantRecord.id.in_([item.variant_id for item in items]))
+        .order_by(ProductVariantRecord.id)))
+    data = {'user': user_id, 'cart': cart.id, 'updated': cart.updated_at.isoformat(), 'fee': str(shipping_fee),
+            'address': [address.id, address.recipient_name, address.phone, address.province, address.district, address.ward, address.address_detail],
+            'items': [[item.id, item.variant_id, item.quantity, item.added_unit_price, item.observed_stock_quantity] for item in items],
+            'variants': [[variant.id, variant.sku, variant.size, variant.color,
+                          variant.is_active, product.id, product.name, product.is_active, price(variant, product)]
+                         for variant, product in variants]}
+    return hashlib.sha256(json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
+
+
 def order_view(db, order):
     items = list(db.scalars(select(OrderItemRecord).where(OrderItemRecord.order_id == order.id).order_by(OrderItemRecord.id)))
     histories = list(db.scalars(select(OrderHistoryRecord).where(OrderHistoryRecord.order_id == order.id).order_by(OrderHistoryRecord.created_at, OrderHistoryRecord.id)))
@@ -43,12 +65,12 @@ def build_checkout(db, user_id, payload, shipping_fee, lock=False):
     products = {}
     for item in items:
         stmt = select(ProductVariantRecord).where(ProductVariantRecord.id == item.variant_id)
-        variant = db.scalar(stmt.with_for_update() if lock else stmt)
+        variant = db.scalar(stmt.with_for_update().execution_options(populate_existing=True) if lock else stmt)
         if variant:
             variants[item.variant_id] = variant
     for product_id in sorted({variant.product_id for variant in variants.values()}):
         stmt = select(ProductRecord).where(ProductRecord.id == product_id)
-        products[product_id] = db.scalar(stmt.with_for_update() if lock else stmt)
+        products[product_id] = db.scalar(stmt.with_for_update().execution_options(populate_existing=True) if lock else stmt)
     for item in items:
         variant = variants.get(item.variant_id)
         product = products.get(variant.product_id) if variant else None
@@ -78,11 +100,15 @@ def preview(sessions, uid, payload, fee):
         return {"items": [{"product_name": p.name, "sku": v.sku, "size": v.size, "color": v.color,
             "quantity": i.quantity, "unit_price": money_string(unit), "subtotal": money_string(i.quantity * unit)} for i, v, p, unit in rows],
             "shipping_address": address, "subtotal": money_string(subtotal), "shipping_fee": money_string(fee), "discount_amount": "0",
-            "total_amount": money_string(subtotal + fee), "warnings": warnings, "checkout_valid": True}
+            "total_amount": money_string(subtotal + fee), "warnings": warnings, "checkout_valid": True,
+            "cart_snapshot": cart_snapshot(db, uid, payload.address_id, fee)}
 
 
 def create_order(sessions, uid, payload, key, fee):
-    digest = hashlib.sha256(json.dumps(payload.model_dump(), sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+    data = payload.model_dump()
+    if data.get('cart_snapshot') is None:
+        data.pop('cart_snapshot', None)  # Preserve idempotency of orders created before this contract.
+    digest = hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
     with sessions.begin() as db:
         lock_user(db, uid)
         existing = db.scalar(select(OrderRecord).where(OrderRecord.user_id == uid, OrderRecord.idempotency_key == key))
@@ -90,7 +116,13 @@ def create_order(sessions, uid, payload, key, fee):
             if existing.request_hash != digest:
                 fail("IDEMPOTENCY_CONFLICT", "Idempotency key used with a different request")
             return order_view(db, existing)
+        if not payload.cart_snapshot:
+            fail('CART_SNAPSHOT_REQUIRED', 'Review checkout before placing an order', 422)
+        if cart_snapshot(db, uid, payload.address_id, fee) != payload.cart_snapshot:
+            fail('CART_CHANGED', 'Cart or delivery details changed; review checkout again')
         cart, rows, address, subtotal, warnings = build_checkout(db, uid, payload, fee, lock=True)
+        if cart_snapshot(db, uid, payload.address_id, fee) != payload.cart_snapshot:
+            fail('CART_CHANGED', 'Cart or product details changed; review checkout again')
         if any(w["code"] == "PRICE_CHANGED" for w in warnings):
             fail("PRICE_CHANGED", "Cart price changed; review and update the cart before ordering")
         identifier = str(uuid4())

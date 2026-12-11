@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="25" failures="0" errors="0" time="0.9034656">
+    <testsuite name="src/api/authClient.test.ts" timestamp="2026-12-11T02:25:41.181Z" hostname="DESKTOP-4GTI2RJ" tests="2" failures="0" errors="0" skipped="0" time="0.00983">
+        <testcase classname="src/api/authClient.test.ts" name="TC-AUTH-32C: frontend auth client &gt; retrieves Google configuration and refreshes with credentialed cookies" time="0.006412">
+        </testcase>
+        <testcase classname="src/api/authClient.test.ts" name="TC-AUTH-32C: frontend auth client &gt; clears local session after logout even on network error" time="0.0021798">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/api/commerceClients.test.ts" timestamp="2026-12-11T02:25:41.190Z" hostname="DESKTOP-4GTI2RJ" tests="12" failures="0" errors="0" skipped="0" time="0.0164124">
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; sends authenticated cart item without client price" time="0.0058779">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; forwards idempotency key and exposes backend conflict" time="0.0018655">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; looks up orders by header without exposing the key in the URL" time="0.0007859">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; rejects unsafe money and propagates a network failure" time="0.0012597">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; preserves exact decimal string above Number safe integer" time="0.0005113">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; rejects malformed decimal money" time="0.0004874">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; preserves error status 401" time="0.0004727">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; preserves error status 403" time="0.0003907">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; preserves error status 404" time="0.0004957">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; preserves error status 409" time="0.0006337">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; preserves error status 422" time="0.0010031">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; propagates an aborted request" time="0.0010233">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/api/money.test.ts" timestamp="2026-12-11T02:25:41.194Z" hostname="DESKTOP-4GTI2RJ" tests="3" failures="0" errors="0" skipped="0" time="0.0262805">
+        <testcase classname="src/api/money.test.ts" name="TC-MONEY-32: exact integer VND &gt; computes beyond Number precision" time="0.021306">
+        </testcase>
+        <testcase classname="src/api/money.test.ts" name="TC-MONEY-32: exact integer VND &gt; rejects invalid, negative and overflowing values" time="0.001596">
+        </testcase>
+        <testcase classname="src/api/money.test.ts" name="TC-MONEY-32: exact integer VND &gt; reads exact legacy browser values without accepting imprecise numbers" time="0.000961">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/components/catalog/ProductDetailModal.test.tsx" timestamp="2026-12-11T02:25:41.196Z" hostname="DESKTOP-4GTI2RJ" tests="2" failures="0" errors="0" skipped="0" time="0.2250972">
+        <testcase classname="src/components/catalog/ProductDetailModal.test.tsx" name="TC-WEB-44-CART: adds the matching available variant through the real cart client" time="0.1635037">
+        </testcase>
+        <testcase classname="src/components/catalog/ProductDetailModal.test.tsx" name="TC-WEB-44-CART-ERROR: does not claim an API failure is out of stock" time="0.0605592">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/pages/admin/AdminPayments.test.tsx" timestamp="2026-12-11T02:25:41.197Z" hostname="DESKTOP-4GTI2RJ" tests="1" failures="0" errors="0" skipped="0" time="0.15443">
+        <testcase classname="src/pages/admin/AdminPayments.test.tsx" name="TC-WEB-44-ADMIN: requires reason before confirming delivered COD and refreshes state" time="0.1533661">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/pages/commerce/CommercePage.test.tsx" timestamp="2026-12-11T02:25:41.197Z" hostname="DESKTOP-4GTI2RJ" tests="5" failures="0" errors="0" skipped="0" time="0.4714155">
+        <testcase classname="src/pages/commerce/CommercePage.test.tsx" name="TC-WEB-44 commerce UI &gt; shows price warning and requires explicit acknowledgement before checkout" time="0.1437339">
+        </testcase>
+        <testcase classname="src/pages/commerce/CommercePage.test.tsx" name="TC-WEB-44 commerce UI &gt; reuses the same checkout key after a network failure and only shows success after response" time="0.0967687">
+        </testcase>
+        <testcase classname="src/pages/commerce/CommercePage.test.tsx" name="TC-WEB-44 commerce UI &gt; blocks retry if the cart changed after an uncertain request" time="0.0902711">
+        </testcase>
+        <testcase classname="src/pages/commerce/CommercePage.test.tsx" name="TC-WEB-44 commerce UI &gt; restores an uncertain checkout after the component remounts" time="0.0778069">
+        </testcase>
+        <testcase classname="src/pages/commerce/CommercePage.test.tsx" name="TC-WEB-44 commerce UI &gt; recovers a committed order by key before attempting a new checkout" time="0.0614041">
+        </testcase>
+    </testsuite>
+</testsuites>

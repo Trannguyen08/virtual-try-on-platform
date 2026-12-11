@@ -88,7 +88,8 @@ def cart_operation(sessions, user_id, action="get", item_id=None, payload=None):
                         item.added_unit_price = price(variant, product)
                         item.observed_stock_quantity = variant.stock_quantity
                     item.updated_at = utc_now()
-        cart.updated_at = utc_now()
+        if action != 'get':
+            cart.updated_at = utc_now()
         db.flush()
         return snapshot(db, cart)
 

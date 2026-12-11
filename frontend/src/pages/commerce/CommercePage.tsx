@@ -1,6 +1,6 @@
 ﻿import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Address, AddressInput, addressesApi, Cart, cartApi } from '../../api/shoppingApi';
-import { CheckoutPreviewResponse, OrderDetail, OrderStatus, ordersApi } from '../../api/ordersApi';
+import { CheckoutPreviewResponse, OrderApiError, OrderDetail, OrderStatus, ordersApi } from '../../api/ordersApi';
 import { PaymentAttempt, paymentsApi } from '../../api/paymentsApi';
 import { formatMoney } from '../../api/money';
 import { useAuth } from '../../hooks/useAuth';
@@ -8,7 +8,7 @@ import '../../styles/commerce.css';
 
 type Mode = 'cart' | 'checkout' | 'orders';
 type Props = { mode: Mode; navigate: (mode: Mode | 'catalog' | 'auth') => void };
-type Pending = { userId: string; addressId: string; key: string; cartDigest: string };
+type Pending = { userId: string; addressId: string; key: string; cartSnapshot?: string };
 const pendingKey = 'vfit-checkout-pending-v1';
 const emptyAddress: AddressInput = { recipient_name: '', phone: '', province: '', district: '', ward: '', address_detail: '', is_default: false };
 const statuses: { value: OrderStatus | ''; label: string }[] = [
@@ -24,12 +24,6 @@ function readPending(userId: string): Pending | null {
   } catch { return null; }
 }
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Không thể tải dữ liệu. Vui lòng thử lại.';
-async function cartDigest(cart: Cart): Promise<string> {
-  const items = cart.items.map(i => [i.id, i.variant_id, i.quantity, i.unit_price, i.added_unit_price])
-    .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(items)));
-  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-}
 
 export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
@@ -105,22 +99,28 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
     try {
       let request = pending;
       if (!request) {
-        if (!cart) throw new Error('Không thể xác nhận giỏ hàng.');
-        const fresh = await cartApi.get();
-        const expected = await cartDigest(cart);
-        if (await cartDigest(fresh) !== expected) { setCart(fresh); setPreview(null); throw new Error('Giỏ hàng đã thay đổi. Vui lòng xem lại đơn hàng.'); }
-        request = { userId: user.id, addressId, key: crypto.randomUUID(), cartDigest: expected };
+        if (!preview?.cart_snapshot) throw new Error('Vui lòng xem lại đơn hàng.');
+        request = { userId: user.id, addressId, key: crypto.randomUUID(), cartSnapshot: preview.cart_snapshot };
         // Persist before the network request: a lost response must retry with the same key.
         sessionStorage.setItem(`${pendingKey}:${user.id}`, JSON.stringify(request)); setPending(request);
       } else {
-        const fresh = await cartApi.get();
-        if (fresh.items.length && (!request.cartDigest || await cartDigest(fresh) !== request.cartDigest)) {
-          throw new Error('Giỏ hàng đã thay đổi trong khi đơn chưa rõ kết quả. Vui lòng kiểm tra đơn hàng hoặc liên hệ hỗ trợ trước khi thử lại.');
+        try {
+          const existing = await ordersApi.byIdempotencyKey(request.key);
+          sessionStorage.removeItem(`${pendingKey}:${user.id}`); setPending(null); setOrder(existing); setPayments([]);
+          setNotice('Đơn hàng đã được ghi nhận.'); return;
+        } catch (lookupError) {
+          if (!(lookupError instanceof OrderApiError) || lookupError.status !== 404) throw lookupError;
         }
       }
-      const result = await ordersApi.create({ address_id: request.addressId }, request.key);
+      const result = await ordersApi.create({ address_id: request.addressId, ...(request.cartSnapshot ? { cart_snapshot: request.cartSnapshot } : {}) }, request.key);
       sessionStorage.removeItem(`${pendingKey}:${user.id}`); setPending(null); setOrder(result); setPayments([]); setNotice('Đặt hàng thành công. Thanh toán khi nhận hàng.');
-    } catch (e) { setError(`${errorText(e)} Nếu chưa rõ kết quả, hãy thử lại bằng nút bên dưới; hệ thống giữ cùng mã yêu cầu.`); }
+    } catch (e) {
+      if (e instanceof OrderApiError && (e.code === 'CART_CHANGED' || e.code === 'CART_SNAPSHOT_REQUIRED')) {
+        sessionStorage.removeItem(`${pendingKey}:${user.id}`); setPending(null); setPreview(null);
+        try { await loadCart(); } catch { /* Keep the original checkout error visible. */ }
+        setError('Giỏ hàng đã thay đổi. Vui lòng xem lại trước khi đặt hàng.');
+      } else setError(`${errorText(e)} Nếu chưa rõ kết quả, hãy thử lại bằng nút bên dưới; hệ thống giữ cùng mã yêu cầu.`);
+    }
     finally { submitLock.current = false; setBusy(false); }
   };
   if (authLoading) return <section className="commerce-page" role="status">Đang kiểm tra đăng nhập…</section>;

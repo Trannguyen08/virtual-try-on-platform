@@ -25,6 +25,15 @@ describe('TC-CLIENT-32: commerce API requests', () => {
     expect(new Headers(init.headers).get('Idempotency-Key')).toBe('request-key');
     expect(JSON.parse(init.body)).toEqual({ address_id: 'address' });
   });
+  it('looks up orders by header without exposing the key in the URL', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: { id: 'order-1' }, error: null }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    expect((await ordersApi.byIdempotencyKey('private-key')).id).toBe('order-1');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain('/orders/by-idempotency-key');
+    expect(url).not.toContain('private-key');
+    expect(new Headers(init.headers).get('Idempotency-Key')).toBe('private-key');
+  });
   it('rejects unsafe money and propagates a network failure', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ data: { subtotal: 9007199254740992 }, error: null }), { status: 200 })).mockRejectedValueOnce(new TypeError('network'));
     vi.stubGlobal('fetch', fetchMock);
