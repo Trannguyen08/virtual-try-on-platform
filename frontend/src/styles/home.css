@@ -118,6 +118,7 @@
   .vfit-navbar .vfit-nav-actions { gap: 0.4rem; }
   .vfit-nav-actions .vfit-icon-btn,
   .vfit-nav-actions .vfit-nav-tryon-button { display: none; }
+  .vfit-nav-user-meta { display: none; }
 }
 
 .vfit-nav-item {
