@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="5" time="3.467" timestamp="2026-12-11T09:52:10.897753+07:00" hostname="DESKTOP-4GTI2RJ"><testcase classname="tests.redis.test_oauth_32b_redis" name="test_shared_redis_ttl_and_atomic_tc_oauth32b_05" time="1.113" /><testcase classname="tests.redis.test_oauth_32b_redis" name="test_redis_unavailable_fail_closed_tc_oauth32b_06" time="0.408" /><testcase classname="tests.redis.test_oauth_32b_redis" name="test_shared_redis_two_apps_callback_tc_oauth32b_08" time="0.548" /><testcase classname="tests.redis.test_oauth_redis" name="test_cross_worker_atomic_consume_tc_oauth32_04" time="0.008" /><testcase classname="tests.performance.test_auth_performance" name="test_auth_me_and_login_latency_tc_perf_01" time="0.597"><failure message="RuntimeError: Database migrations required: run alembic upgrade head before startup">tmp_path = WindowsPath('C:/Users/DELL G/AppData/Local/Temp/pytest-of-DELL G/pytest-131/test_auth_me_and_login_latency0')
+
+    def test_auth_me_and_login_latency_tc_perf_01(tmp_path: Path):
+        """
+        Test Case ID: TC-PERF-01
+        Target: Measure /api/auth/me p95 latency, /api/auth/login latency, and RateLimiter throughput.
+        Expected: /me p95 &lt; 100ms, login &lt; 800ms (bcrypt cost 12), 10,000 rate checks &lt; 150ms.
+        """
+        limiter = RateLimiter()
+        start_rl = time.perf_counter()
+        for i in range(10_000):
+            limiter.check("perf", f"10.0.0.{i % 250}", max_requests=100, window_seconds=60, now=1000.0)
+        rl_elapsed_ms = (time.perf_counter() - start_rl) * 1000.0
+        assert rl_elapsed_ms &lt; 250.0
+    
+        settings = Settings(
+            database_url=f"sqlite:///{(tmp_path / 'perf.db').as_posix()}",
+            jwt_secret_key="performance-test-secret-key-2026-secure",
+            auth_rate_limit_max_requests=200,
+        )
+        app = create_app(settings=settings)
+        client = TestClient(app)
+    
+&gt;       with client:
+
+tests\performance\test_auth_performance.py:38: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+.venv\Lib\site-packages\starlette\testclient.py:511: in __enter__
+    portal.call(self.wait_startup)
+.venv\Lib\site-packages\anyio\from_thread.py:340: in call
+    return cast(T_Retval, self.start_task_soon(func, *args).result())
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\concurrent\futures\_base.py:456: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+.venv\Lib\site-packages\anyio\from_thread.py:265: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\starlette\testclient.py:546: in wait_startup
+    await receive()
+.venv\Lib\site-packages\starlette\testclient.py:537: in receive
+    self.task.result()
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\concurrent\futures\_base.py:449: in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\concurrent\futures\_base.py:401: in __get_result
+    raise self._exception
+.venv\Lib\site-packages\anyio\from_thread.py:265: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\starlette\testclient.py:527: in lifespan
+    await self.app(scope, self.stream_receive.receive, self.stream_send.send)
+.venv\Lib\site-packages\fastapi\applications.py:1169: in __call__
+    await lifespan(
+.venv\Lib\site-packages\fastapi\telemetry\_runtime.py:238: in lifespan
+    await app(scope, wrapped_receive, wrapped_send)
+.venv\Lib\site-packages\starlette\applications.py:96: in __call__
+    await self.middleware_stack(scope, receive, send)
+.venv\Lib\site-packages\starlette\middleware\errors.py:151: in __call__
+    await self.app(scope, receive, send)
+.venv\Lib\site-packages\fastapi\telemetry\_asgi.py:151: in __call__
+    await self.app(scope, receive, send)
+.venv\Lib\site-packages\starlette\middleware\cors.py:79: in __call__
+    await self.app(scope, receive, send)
+.venv\Lib\site-packages\starlette\middleware\base.py:103: in __call__
+    await self.app(scope, receive, send)
+.venv\Lib\site-packages\starlette\middleware\exceptions.py:49: in __call__
+    await self.app(scope, receive, send)
+.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py:18: in __call__
+    await self.app(scope, receive, send)
+.venv\Lib\site-packages\starlette\routing.py:676: in __call__
+    await self.middleware_stack(scope, receive, send)
+.venv\Lib\site-packages\fastapi\routing.py:2796: in app
+    await self.lifespan(scope, receive, send)
+.venv\Lib\site-packages\starlette\routing.py:654: in lifespan
+    async with self.lifespan_context(app) as maybe_state:
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\fastapi\routing.py:248: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\fastapi\routing.py:248: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\fastapi\routing.py:248: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\fastapi\routing.py:248: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\fastapi\routing.py:248: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\fastapi\routing.py:248: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\fastapi\routing.py:248: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\fastapi\routing.py:248: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\fastapi\routing.py:248: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\fastapi\routing.py:248: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\fastapi\routing.py:248: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\fastapi\routing.py:248: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\fastapi\routing.py:248: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\fastapi\routing.py:248: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\fastapi\routing.py:248: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\fastapi\routing.py:248: in merged_lifespan
+    async with original_context(app) as maybe_original_state:
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+backend\main.py:69: in lifespan
+    require_current_schema(engine)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+engine = Engine(sqlite:///C%3A/Users/DELL G/AppData/Local/Temp/pytest-of-DELL G/pytest-131/test_auth_me_and_login_latency0/perf.db)
+
+    def require_current_schema(engine) -&gt; None:
+        config = Config(str(PROJECT_ROOT / "alembic.ini"))
+        config.set_main_option("script_location", str(PROJECT_ROOT / "backend/db/migrations"))
+        heads = set(ScriptDirectory.from_config(config).get_heads())
+        with engine.connect() as connection:
+            current = set(MigrationContext.configure(connection).get_current_heads())
+        if current != heads:
+&gt;           raise RuntimeError("Database migrations required: run alembic upgrade head before startup")
+E           RuntimeError: Database migrations required: run alembic upgrade head before startup
+
+backend\db\schema.py:15: RuntimeError</failure></testcase></testsuite></testsuites>

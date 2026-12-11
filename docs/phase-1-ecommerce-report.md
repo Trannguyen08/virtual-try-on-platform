@@ -16,6 +16,16 @@
 - Đã kiểm tra không tràn ngang trang cart/checkout ở 1366/768/375 px và chụp ảnh; đây chưa phải nghiệm thu toàn bộ browser matrix, accessibility hoặc mọi đường đi ở mỗi độ rộng. [Responsive](../report/phase1-evidence/full-acceptance/browser-responsive.md), [network đã bỏ query/header](../report/phase1-evidence/full-acceptance/browser-network-sanitized.log).
 - VNPay sandbox, staging HTTPS và các ca hardware/service thật vẫn **BLOCKED hoặc NOT TESTED**; browser COD không chứng minh các phần này.
 
+
+### VNPay sandbox ? chu?n b?, ch?a t?ch h?p
+
+- ?? b? sung adapter ??c l?p t?o URL sandbox v? x?c minh checksum, merchant, tham s? callback; unit test d?ng d? li?u t?ng h?p. Adapter ch?a ???c n?i checkout, return hay IPN v? kh?ng c?p nh?t tr?ng th?i thanh to?n. [??i chi?u t?i li?u](../report/phase1-evidence/full-acceptance/vnpay-documentation.md), [unit test](../report/phase1-evidence/full-acceptance/vnpay-adapter-unit.xml).
+- Ki?m th? sau thay ??i: [PostgreSQL checkout/payment](../report/phase1-evidence/full-acceptance/vnpay-postgres.xml) 66 pass, [frontend](../report/phase1-evidence/full-acceptance/vnpay-frontend.xml) 25 pass, build PASS. ??y l? c?c l??t ch?y ri?ng.
+- L??t regression m? r?ng ??u: 479 pass, 4 fail v? Redis test ch?a ch?y v? fixture hi?u n?ng ch?a migrate SQLite t?m; [log](../report/phase1-evidence/full-acceptance/vnpay-regression.log). ?? ch?y Redis container ri?ng v? s?a fixture hi?u n?ng ?? migrate database t?m; [retry](../report/phase1-evidence/full-acceptance/vnpay-redis-performance-final.xml) 5 pass; [regression ??y ?? sau s?a](../report/phase1-evidence/full-acceptance/vnpay-regression-final.xml) 483 pass, 0 fail/skip.
+- **BLOCKED:** v? d? IPN trong t?i li?u kh?ng c? `vnp_CurrCode`; ng??i d?ng ch?a x?c ??nh ???c contract merchant v? y?u c?u ghi BLOCKED. Kh?ng suy di?n currency, kh?ng t? ??ng ghi nh?n th?nh c?ng. Merchant sandbox v? HTTPS ?? c? theo ng??i d?ng nh?ng ch?a ???c c?u h?nh/ki?m ch?ng trong l??t n?y; kh?ng c? giao d?ch sandbox th?t.
+- IPN, checkout online, QUERYDR, provider refund, ??i so?t th?c t? v? staging HTTPS ch?a ???c nghi?m thu. C?n c?u h?nh an to?n t?i m?y, x?c nh?n contract currency v?i VNPay, sau ?? ch?y giao d?ch sandbox v? ki?m tra callback, replay, ??i so?t/refund; kh?ng ghi secret ho?c d? li?u th? v?o evidence.
+- Tr?ng th?i to?n b? y?u c?u: **PARTIALLY COMPLETED**. Browser COD ch? ch?ng minh c?c k?ch b?n ?? li?t k?; ch?a ho?n th?nh to?n b? ma tr?n browser v? c?c t?ch h?p ph? thu?c d?ch v? th?t.
+
 ---
 
 ## Checkpoint 4.4 — Frontend Payment & COD (2026-12-10)
