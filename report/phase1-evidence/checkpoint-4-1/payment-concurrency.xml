@@ -1,0 +1,283 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="18" time="12.379" timestamp="2026-12-10T22:20:51.763417+07:00" hostname="DESKTOP-4GTI2RJ"><testcase classname="tests.integration.test_orders" name="test_checkout_order_idempotency_tc_order_01" time="1.627" /><testcase classname="tests.integration.test_orders" name="test_cancel_restores_exactly_once_tc_order_02" time="0.463" /><testcase classname="tests.integration.test_orders" name="test_order_access_and_state_tc_order_03" time="0.753" /><testcase classname="tests.integration.test_orders" name="test_rollback_stock_and_changed_price_tc_order_04" time="0.539" /><testcase classname="tests.integration.test_orders" name="test_concurrent_checkout_tc_order_05" time="0.175" /><testcase classname="tests.integration.test_orders" name="test_concurrent_retry_and_cancel_tc_order_06" time="0.460" /><testcase classname="tests.integration.test_orders" name="test_multi_item_atomic_failure_tc_order_07" time="0.497" /><testcase classname="tests.integration.test_orders" name="test_auth_and_untrusted_amount_tc_order_08" time="0.369" /><testcase classname="tests.integration.test_orders" name="test_transaction_failure_rolls_back_tc_order_09" time="0.426" /><testcase classname="tests.integration.test_orders" name="test_cod_collection_tc_payment_01" time="0.692" /><testcase classname="tests.integration.test_orders" name="test_cod_cancel_tc_payment_02" time="0.464" /><testcase classname="tests.integration.test_orders" name="test_cod_concurrent_confirmation_tc_payment_03" time="0.516" /><testcase classname="tests.integration.test_orders" name="test_cod_audit_failure_rolls_back_tc_payment_04" time="0.549" /><testcase classname="tests.integration.test_orders" name="test_cod_downgrade_guard_tc_payment_05" time="0.605" /><testcase classname="tests.integration.test_payment_attempts" name="test_attempt_retry_idempotency_tc_p41_01" time="1.518"><failure message="sqlalchemy.exc.DataError: (psycopg.errors.StringDataRightTruncation) value too long for type character varying(36)&#10;[SQL: INSERT INTO users (id, email, full_name, password_hash, role, provider, google_sub, avatar_url, is_verified, is_active, failed_login_attempts, lockout_count, locked_until, last_login_at, created_at, updated_at) VALUES (%(id)s::VARCHAR, %(email)s::VARCHAR, %(full_name)s::VARCHAR, %(password_hash)s::VARCHAR, %(role)s::VARCHAR, %(provider)s::VARCHAR, %(google_sub)s::VARCHAR, %(avatar_url)s::VARCHAR, %(is_verified)s, %(is_active)s, %(failed_login_attempts)s::INTEGER, %(lockout_count)s::INTEGER, %(locked_until)s::TIMESTAMP WITH TIME ZONE, %(last_login_at)s::TIMESTAMP WITH TIME ZONE, %(created_at)s::TIMESTAMP WITH TIME ZONE, %(updated_at)s::TIMESTAMP WITH TIME ZONE)]&#10;[parameters: {'id': 'other916a09c1bf9b452294cac11c350686b0', 'email': 'other916a09c1bf9b452294cac11c350686b0@example.com', 'full_name': 'Test User', 'password_hash': None, 'role': 'user', 'provider': 'local', 'google_sub': None, 'avatar_url': None, 'is_verified': True, 'is_active': True, 'failed_login_attempts': 0, 'lockout_count': 0, 'locked_until': None, 'last_login_at': None, 'created_at': datetime.datetime(2026, 12, 10, 15, 21, 1, 720878, tzinfo=datetime.timezone.utc), 'updated_at': datetime.datetime(2026, 12, 10, 15, 21, 1, 720878, tzinfo=datetime.timezone.utc)}]&#10;(Background on this error at: https://sqlalche.me/e/21/9h9h)">self = &lt;sqlalchemy.engine.base.Connection object at 0x0000019BE7850050&gt;
+dialect = &lt;sqlalchemy.dialects.postgresql.psycopg.PGDialect_psycopg object at 0x0000019BE6A8E250&gt;
+context = &lt;sqlalchemy.dialects.postgresql.psycopg.PGExecutionContext_psycopg object at 0x0000019BE77C3E10&gt;
+statement = &lt;sqlalchemy.dialects.postgresql.psycopg.PGCompiler_psycopg object at 0x0000019BE7339F50&gt;
+parameters = [{'id': 'other916a09c1bf9b452294cac11c350686b0', 'email': 'other916a09c1bf9b452294cac11c350686b0@example.com', 'full_name': 'Test User', 'password_hash': None, ...}]
+
+    def _exec_single_context(
+        self,
+        dialect: Dialect,
+        context: ExecutionContext,
+        statement: Union[str, Compiled],
+        parameters: Optional[_AnyMultiExecuteParams],
+    ) -&gt; CursorResult[Unpack[TupleAny]]:
+        """continue the _execute_context() method for a single DBAPI
+        cursor.execute() or cursor.executemany() call.
+    
+        """
+        if dialect.bind_typing is BindTyping.SETINPUTSIZES:
+            generic_setinputsizes = context._prepare_set_input_sizes()
+    
+            if generic_setinputsizes:
+                try:
+                    dialect.do_set_input_sizes(
+                        context.cursor, generic_setinputsizes, context
+                    )
+                except BaseException as e:
+                    self._handle_dbapi_exception(
+                        e, str(statement), parameters, None, context
+                    )
+    
+        cursor, str_statement, parameters = (
+            context.cursor,
+            context.statement,
+            context.parameters,
+        )
+    
+        effective_parameters: Optional[_AnyExecuteParams]
+    
+        if not context.executemany:
+            effective_parameters = parameters[0]
+        else:
+            effective_parameters = parameters
+    
+        evt_handled: bool = False
+        try:
+            if self._has_events or self.engine._has_events:
+                for fn in self.dispatch.before_cursor_execute:
+                    str_statement, effective_parameters = fn(
+                        self,
+                        cursor,
+                        str_statement,
+                        effective_parameters,
+                        context,
+                        context.executemany,
+                    )
+    
+            if self._echo:
+                self._log_info(str_statement)
+    
+                stats = context._get_cache_stats()
+    
+                if not self.engine.hide_parameters:
+                    self._log_info(
+                        "[%s] %r",
+                        stats,
+                        sql_util._repr_params(
+                            effective_parameters,
+                            batches=10,
+                            ismulti=context.executemany,
+                        ),
+                    )
+                else:
+                    self._log_info(
+                        "[%s] [SQL parameters hidden due to "
+                        "hide_parameters=True]",
+                        stats,
+                    )
+            if context.execute_style is ExecuteStyle.EXECUTEMANY:
+                effective_parameters = cast(
+                    "_CoreMultiExecuteParams", effective_parameters
+                )
+                if self.dialect._has_events:
+                    for fn in self.dialect.dispatch.do_executemany:
+                        if fn(
+                            cursor,
+                            str_statement,
+                            effective_parameters,
+                            context,
+                        ):
+                            evt_handled = True
+                            break
+                if not evt_handled:
+                    self.dialect.do_executemany(
+                        cursor,
+                        str_statement,
+                        effective_parameters,
+                        context,
+                    )
+            elif not effective_parameters and context.no_parameters:
+                if self.dialect._has_events:
+                    for fn in self.dialect.dispatch.do_execute_no_params:
+                        if fn(cursor, str_statement, context):
+                            evt_handled = True
+                            break
+                if not evt_handled:
+                    self.dialect.do_execute_no_params(
+                        cursor, str_statement, context
+                    )
+            else:
+                effective_parameters = cast(
+                    "_CoreSingleExecuteParams", effective_parameters
+                )
+                if self.dialect._has_events:
+                    for fn in self.dialect.dispatch.do_execute:
+                        if fn(
+                            cursor,
+                            str_statement,
+                            effective_parameters,
+                            context,
+                        ):
+                            evt_handled = True
+                            break
+                if not evt_handled:
+&gt;                   self.dialect.do_execute(
+                        cursor, str_statement, effective_parameters, context
+                    )
+
+.venv\Lib\site-packages\sqlalchemy\engine\base.py:1953: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+.venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;psycopg.Cursor [closed] [IDLE] (host=127.0.0.1 user=tryon database=phase3_checkpoint4_cod) at 0x19be76c6500&gt;
+query = 'INSERT INTO users (id, email, full_name, password_hash, role, provider, google_sub, avatar_url, is_verified, is_activ...in_at)s::TIMESTAMP WITH TIME ZONE, %(created_at)s::TIMESTAMP WITH TIME ZONE, %(updated_at)s::TIMESTAMP WITH TIME ZONE)'
+params = {'id': 'other916a09c1bf9b452294cac11c350686b0', 'email': 'other916a09c1bf9b452294cac11c350686b0@example.com', 'full_name': 'Test User', 'password_hash': None, ...}
+prepare = None, binary = None
+
+    def execute(
+        self,
+        query: Query,
+        params: Params | None = None,
+        *,
+        prepare: bool | None = None,
+        binary: bool | None = None,
+    ) -&gt; Self:
+        """
+        Execute a query or command to the database.
+        """
+        try:
+            with self._conn.lock:
+                self._conn.wait(
+                    self._execute_gen(query, params, prepare=prepare, binary=binary)
+                )
+        except e._NO_TRACEBACK as ex:
+&gt;           raise ex.with_traceback(None)
+E           psycopg.errors.StringDataRightTruncation: value too long for type character varying(36)
+
+.venv\Lib\site-packages\psycopg\cursor.py:117: StringDataRightTruncation
+
+The above exception was the direct cause of the following exception:
+
+shop = (&lt;starlette.testclient.TestClient object at 0x0000019BE7284B10&gt;, 'ucac4c792c3d84d0a85a005096c90e69c')
+
+    def test_attempt_retry_idempotency_tc_p41_01(shop):
+        """TC-P41-01: attempt retry retains history, ownership, amount and idempotency."""
+        client, uid = shop
+        order, variant = online_order(client)
+        first = attempt(client, order, 'one')
+        assert first.status_code == 201, first.text
+        item = first.json()['data']
+        assert attempt(client, order, 'one').json()['data']['id'] == item['id']
+        assert attempt(client, order, 'one', 'different').status_code == 409
+        assert attempt(client, order, 'two').status_code == 409
+        assert client.post(f'/api/v1/orders/{order}/payments', headers={'Idempotency-Key':'x'}, json={'provider':'candidate','amount':'1'}).status_code == 422
+        apply_verified_result(client.app.state.sessions, item['id'], 'pending', 'event-1', uid, 'synthetic')
+        apply_verified_result(client.app.state.sessions, item['id'], 'failed', 'event-2', uid, 'synthetic')
+        assert client.get(f'/api/v1/orders/{order}').json()['data']['payment_status'] == 'unpaid'
+        second = attempt(client, order, 'two').json()['data']
+        assert second['id'] != item['id'] and second['transaction_reference'] != item['transaction_reference']
+        assert len(client.get(f'/api/v1/orders/{order}/payments').json()['data']) == 2
+        with client.app.state.sessions() as db: assert db.get(ProductVariantRecord, variant).stock_quantity == 2
+&gt;       authenticate(client, 'other'+uuid4().hex)
+
+tests\integration\test_payment_attempts.py:44: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\phase0_helpers.py:25: in authenticate
+    with app.state.sessions.begin() as session:
+C:\Users\DELL G\AppData\Local\Programs\Python\Python311\Lib\contextlib.py:144: in __exit__
+    next(self.gen)
+.venv\Lib\site-packages\sqlalchemy\orm\session.py:1879: in _maker_context_manager
+    with self.begin():
+.venv\Lib\site-packages\sqlalchemy\engine\util.py:144: in __exit__
+    with util.safe_reraise():
+.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:166: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+.venv\Lib\site-packages\sqlalchemy\engine\util.py:142: in __exit__
+    self.commit()
+&lt;sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction.commit&gt;:2: in commit
+    return target(fn, self, _to_root=_to_root)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\session.py:1330: in commit
+    self._prepare_impl()
+&lt;sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction._prepare_impl&gt;:2: in _prepare_impl
+    return target(fn, self)
+           ^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\state_changes.py:137: in _go
+    ret_value = fn(self, *arg, **kw)
+                ^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\session.py:1304: in _prepare_impl
+    self.session.flush()
+.venv\Lib\site-packages\sqlalchemy\orm\session.py:4536: in flush
+    self._flush(objects)
+&lt;sqlalchemy generated warned() wrapper for sqlalchemy.orm.session.Session._flush&gt;:2: in _flush
+    return target(fn, self, objects=objects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\util\deprecations.py:281: in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\session.py:4679: in _flush
+    with util.safe_reraise():
+.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:166: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+.venv\Lib\site-packages\sqlalchemy\orm\session.py:4640: in _flush
+    flush_context.execute()
+.venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:467: in execute
+    rec.execute(self)
+.venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:643: in execute
+    util.preloaded.orm_persistence._save_obj(
+.venv\Lib\site-packages\sqlalchemy\orm\persistence.py:92: in _save_obj
+    _emit_insert_statements(
+.venv\Lib\site-packages\sqlalchemy\orm\persistence.py:1052: in _emit_insert_statements
+    result = connection.execute(
+.venv\Lib\site-packages\sqlalchemy\engine\base.py:1458: in execute
+    return meth(
+.venv\Lib\site-packages\sqlalchemy\sql\elements.py:533: in _execute_on_connection
+    return connection._execute_clauseelement(
+.venv\Lib\site-packages\sqlalchemy\engine\base.py:1678: in _execute_clauseelement
+    ret = self._execute_context(
+.venv\Lib\site-packages\sqlalchemy\engine\base.py:1832: in _execute_context
+    return self._exec_single_context(
+.venv\Lib\site-packages\sqlalchemy\engine\base.py:1972: in _exec_single_context
+    self._handle_dbapi_exception(
+.venv\Lib\site-packages\sqlalchemy\engine\base.py:2342: in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+.venv\Lib\site-packages\sqlalchemy\engine\base.py:1953: in _exec_single_context
+    self.dialect.do_execute(
+.venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;psycopg.Cursor [closed] [IDLE] (host=127.0.0.1 user=tryon database=phase3_checkpoint4_cod) at 0x19be76c6500&gt;
+query = 'INSERT INTO users (id, email, full_name, password_hash, role, provider, google_sub, avatar_url, is_verified, is_activ...in_at)s::TIMESTAMP WITH TIME ZONE, %(created_at)s::TIMESTAMP WITH TIME ZONE, %(updated_at)s::TIMESTAMP WITH TIME ZONE)'
+params = {'id': 'other916a09c1bf9b452294cac11c350686b0', 'email': 'other916a09c1bf9b452294cac11c350686b0@example.com', 'full_name': 'Test User', 'password_hash': None, ...}
+prepare = None, binary = None
+
+    def execute(
+        self,
+        query: Query,
+        params: Params | None = None,
+        *,
+        prepare: bool | None = None,
+        binary: bool | None = None,
+    ) -&gt; Self:
+        """
+        Execute a query or command to the database.
+        """
+        try:
+            with self._conn.lock:
+                self._conn.wait(
+                    self._execute_gen(query, params, prepare=prepare, binary=binary)
+                )
+        except e._NO_TRACEBACK as ex:
+&gt;           raise ex.with_traceback(None)
+E           sqlalchemy.exc.DataError: (psycopg.errors.StringDataRightTruncation) value too long for type character varying(36)
+E           [SQL: INSERT INTO users (id, email, full_name, password_hash, role, provider, google_sub, avatar_url, is_verified, is_active, failed_login_attempts, lockout_count, locked_until, last_login_at, created_at, updated_at) VALUES (%(id)s::VARCHAR, %(email)s::VARCHAR, %(full_name)s::VARCHAR, %(password_hash)s::VARCHAR, %(role)s::VARCHAR, %(provider)s::VARCHAR, %(google_sub)s::VARCHAR, %(avatar_url)s::VARCHAR, %(is_verified)s, %(is_active)s, %(failed_login_attempts)s::INTEGER, %(lockout_count)s::INTEGER, %(locked_until)s::TIMESTAMP WITH TIME ZONE, %(last_login_at)s::TIMESTAMP WITH TIME ZONE, %(created_at)s::TIMESTAMP WITH TIME ZONE, %(updated_at)s::TIMESTAMP WITH TIME ZONE)]
+E           [parameters: {'id': 'other916a09c1bf9b452294cac11c350686b0', 'email': 'other916a09c1bf9b452294cac11c350686b0@example.com', 'full_name': 'Test User', 'password_hash': None, 'role': 'user', 'provider': 'local', 'google_sub': None, 'avatar_url': None, 'is_verified': True, 'is_active': True, 'failed_login_attempts': 0, 'lockout_count': 0, 'locked_until': None, 'last_login_at': None, 'created_at': datetime.datetime(2026, 12, 10, 15, 21, 1, 720878, tzinfo=datetime.timezone.utc), 'updated_at': datetime.datetime(2026, 12, 10, 15, 21, 1, 720878, tzinfo=datetime.timezone.utc)}]
+E           (Background on this error at: https://sqlalche.me/e/21/9h9h)
+
+.venv\Lib\site-packages\psycopg\cursor.py:117: DataError</failure></testcase><testcase classname="tests.integration.test_payment_attempts" name="test_payment_exception_and_dedup_tc_p41_02" time="0.475" /><testcase classname="tests.integration.test_payment_attempts" name="test_attempt_concurrency_tc_p41_03" time="0.447" /><testcase classname="tests.integration.test_payment_attempts" name="test_verified_success_and_event_rollback_tc_p41_04" time="0.654" /></testsuite></testsuites>

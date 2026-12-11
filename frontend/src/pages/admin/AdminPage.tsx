@@ -29,8 +29,9 @@ import {
 } from '../../api/authTypes';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
+import { AdminPayments } from './AdminPayments';
 
-type AdminSection = 'overview' | 'users' | 'logs' | 'security';
+type AdminSection = 'overview' | 'users' | 'logs' | 'security' | 'payments';
 
 const PAGE_SIZE = 10;
 
@@ -39,6 +40,7 @@ const ADMIN_SECTION_PATHS: Record<AdminSection, string> = {
   users: '/admin/users',
   logs: '/admin/logs',
   security: '/admin/security',
+  payments: '/admin/payments',
 };
 
 function parsePositiveInt(raw: string | null, fallback = 1): number {
@@ -67,6 +69,7 @@ function readAdminRouteState(): {
   if (path === '/admin/users') section = 'users';
   else if (path === '/admin/logs') section = 'logs';
   else if (path === '/admin/security') section = 'security';
+  else if (path === '/admin/payments') section = 'payments';
   else section = 'overview';
 
   const roleParam = params.get('role');
@@ -158,6 +161,7 @@ const EMPTY_LOGS_PAGE: PaginatedResponse<AuditLogItem> = {
 };
 
 const SECTION_META: Record<AdminSection, { title: string; subtitle: string }> = {
+  payments: { title: 'Đơn hàng & thanh toán', subtitle: 'Theo dõi đơn hàng và xác nhận thu COD' },
   overview: {
     title: 'Tổng quan Hệ thống',
     subtitle: 'Phân bố người dùng, tỷ lệ xác thực và nhật ký hoạt động gần nhất',
@@ -758,6 +762,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           <nav className="adm-nav-group">
             <div className="adm-nav-label">Quản trị</div>
 
+            <button type="button" className={`adm-nav-item ${section === 'payments' ? 'active' : ''}`} onClick={() => selectSection('payments')}>
+              <span className="adm-nav-left"><Database className="vfit-svg-visible" size={17} /><span>Đơn hàng & thanh toán</span></span>
+            </button>
+
             <button
               type="button"
               className={`adm-nav-item ${section === 'overview' ? 'active' : ''}`}
@@ -935,6 +943,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             </div>
           </div>
 
+          {section === 'payments' && <AdminPayments />}
           {/* SECTION 1: OVERVIEW */}
           {section === 'overview' && (
             <div className="adm-overview-grid">

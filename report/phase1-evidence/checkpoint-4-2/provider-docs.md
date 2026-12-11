@@ -1,0 +1,9 @@
+﻿# Tài liệu VNPay PAY được đối chiếu 2026-12-10
+
+- [Kết nối PAY](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html): API phiên bản 2.1.0; tạo URL sandbox `https://sandbox.vnpayment.vn/paymentv2/vpcpay.html` bằng GET; `vnp_Amount` là số VND nhân 100, trường numeric tối đa 12 chữ số; `vnp_ExpireDate` và `vnp_CreateDate` dùng giờ GMT+7. Không dùng float.
+- [Chuyển đổi thuật toán](https://sandbox.vnpayment.vn/apis/docs/chuyen-doi-thuat-toan/changeTypeHash.html): PAY 2.1.0 sử dụng HMAC-SHA512; ví dụ request của tài liệu PAY sắp xếp tham số theo tên và URL-encode thành dữ liệu ký. Loại `vnp_SecureHash` và `vnp_SecureHashType` khi xác minh callback.
+- [PAY — IPN](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html): IPN server-to-server qua GET, yêu cầu HTTPS; JSON acknowledgement `RspCode`/`Message`, ví dụ 00 thành công, 01 không tìm thấy, 02 đã xử lý, 04 sai số tiền, 97 checksum sai, 99 lỗi khác. Chỉ xác minh chữ ký không đủ để cập nhật dữ liệu.
+- [QUERYDR / REFUND](https://sandbox.vnpayment.vn/apis/docs/truy-van-hoan-tien/querydr%26refund.html): sandbox transaction API `https://sandbox.vnpayment.vn/merchant_webapi/api/transaction`, contract khác URL redirect PAY; cần xác minh signature response và mã trạng thái trước khi cập nhật. Chưa triển khai query/refund.
+- [VNPay FAQ](https://sandbox.vnpayment.vn/apis/docs/faqs/): phân biệt return URL để hiển thị với IPN để cập nhật server; có QUERYDR/REFUND; công bố mức thanh toán tối thiểu 5.000 VND.
+
+Các trang chính thức trả lỗi khi mở trực tiếp qua công cụ duyệt web trong phiên này; nội dung trên lấy từ bản tìm kiếm lập chỉ mục của chính các trang. Chưa xác nhận test vector ký với merchant sandbox và chưa dùng để tuyên bố integration hoàn tất. Ví dụ callback trong tài liệu PAY không có vnp_CurrCode; cần xác nhận contract merchant trước khi yêu cầu trường này trên IPN.

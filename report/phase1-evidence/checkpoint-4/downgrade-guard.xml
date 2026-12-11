@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="0.694" timestamp="2026-12-10T22:10:57.627444+07:00" hostname="DESKTOP-4GTI2RJ"><testcase classname="tests.integration.test_orders" name="test_cod_downgrade_guard_tc_payment_05" time="0.427" /></testsuite></testsuites>

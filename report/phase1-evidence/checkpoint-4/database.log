@@ -1,0 +1,3 @@
+No new upgrade operations detected.
+Legacy order preserved; payment method remains NULL; no invented payment.
+Legacy order preserved through guarded empty-payment downgrade and re-upgrade.

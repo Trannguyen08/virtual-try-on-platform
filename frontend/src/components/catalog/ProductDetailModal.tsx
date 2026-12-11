@@ -1,4 +1,7 @@
 import { formatMoney } from '../../api/money';
+import { cartApi } from '../../api/shoppingApi';
+import { getVariants, Variant } from '../../api/paymentsApi';
+import { useAuth } from '../../hooks/useAuth';
 import React, { useEffect, useState } from 'react';
 import { Product } from '../../data/mockProducts';
 import { AiSizeAdvisorModal } from '../ai/AiSizeAdvisorModal';
@@ -25,11 +28,41 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const [selectedColor, setSelectedColor] = useState<string>(product.colors[0]?.name || '');
   const [activeThumbIndex, setActiveThumbIndex] = useState<number>(0);
   const [addedToCart, setAddedToCart] = useState<boolean>(false);
+  const [variants, setVariants] = useState<Variant[]>([]);
+  const [variantsLoading, setVariantsLoading] = useState(true);
+  const [variantError, setVariantError] = useState(false);
+  const [cartBusy, setCartBusy] = useState(false);
+  const { isAuthenticated, user } = useAuth();
   const [isAiSizeModalOpen, setIsAiSizeModalOpen] = useState<boolean>(false);
   const [aiRecommendedSize, setAiRecommendedSize] = useState<string | null>(null);
   const [isFavorite, setIsFavorite] = useState<boolean>(() => favoriteStorage.isFavorite(product.id));
   const [inDock, setInDock] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string>('');
+
+  useEffect(() => {
+    let active = true;
+    setVariantsLoading(true);
+    setVariantError(false);
+    getVariants(product.id).then(rows => { if (active) setVariants(rows); })
+      .catch(() => { if (active) { setVariants([]); setVariantError(true); } })
+      .finally(() => { if (active) setVariantsLoading(false); });
+    return () => { active = false; };
+  }, [product.id]);
+
+  const selectedVariant = variants.find(item => item.size === selectedSize && item.color === selectedColor);
+  const handleAddCart = async () => {
+    if (!isAuthenticated) { showToast('Vui lòng đăng nhập để thêm vào giỏ hàng'); return; }
+    if (user && sessionStorage.getItem(`vfit-checkout-pending-v1:${user.id}`)) { showToast('Vui lòng kiểm tra yêu cầu đặt hàng trước khi thay đổi giỏ.'); return; }
+    if (!selectedVariant?.available || cartBusy) { showToast('Lựa chọn này hiện không có hàng'); return; }
+    setCartBusy(true);
+    try {
+      await cartApi.add(selectedVariant.id, 1);
+      setAddedToCart(true);
+      showToast('Đã thêm vào giỏ hàng');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Không thể thêm vào giỏ hàng');
+    } finally { setCartBusy(false); }
+  };
 
   const getSlotDetails = (p: Product) => {
     if (p.category === 'shoes' || p.accessoryType === 'shoes') return { name: 'Giày', icon: '👟' };
@@ -200,10 +233,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
         <button
           type="button"
-          onClick={() => {
-            setAddedToCart(true);
-            showToast('🛒 Đã thêm vào giỏ hàng');
-          }}
+          onClick={handleAddCart}
+          disabled={cartBusy || variantsLoading || !selectedVariant?.available}
           style={{
             padding: '0.6rem 0.5rem',
             borderRadius: '10px',
@@ -219,7 +250,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             gap: '0.35rem',
           }}
         >
-          <span>{addedToCart ? '✓ Đã thêm giỏ' : '🛒 Thêm vào giỏ'}</span>
+          <span>{cartBusy ? 'Đang thêm…' : variantsLoading ? 'Đang kiểm tra hàng…' : variantError ? 'Không thể kiểm tra hàng' : !selectedVariant?.available ? 'Hết hàng' : addedToCart ? '✓ Đã thêm giỏ' : '🛒 Thêm vào giỏ'}</span>
         </button>
       </div>
 

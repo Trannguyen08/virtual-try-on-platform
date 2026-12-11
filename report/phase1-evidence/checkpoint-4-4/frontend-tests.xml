@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="18" failures="0" errors="0" time="0.509064">
+    <testsuite name="src/api/authClient.test.ts" timestamp="2026-12-10T15:52:51.404Z" hostname="DESKTOP-4GTI2RJ" tests="2" failures="0" errors="0" skipped="0" time="0.0196598">
+        <testcase classname="src/api/authClient.test.ts" name="TC-AUTH-32C: frontend auth client &gt; retrieves Google configuration and refreshes with credentialed cookies" time="0.0116319">
+        </testcase>
+        <testcase classname="src/api/authClient.test.ts" name="TC-AUTH-32C: frontend auth client &gt; clears local session after logout even on network error" time="0.0055756">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/api/commerceClients.test.ts" timestamp="2026-12-10T15:52:51.407Z" hostname="DESKTOP-4GTI2RJ" tests="11" failures="0" errors="0" skipped="0" time="0.0238903">
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; sends authenticated cart item without client price" time="0.0096749">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; forwards idempotency key and exposes backend conflict" time="0.0025182">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; rejects unsafe money and propagates a network failure" time="0.0027748">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; preserves exact decimal string above Number safe integer" time="0.0008521">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; rejects malformed decimal money" time="0.0010821">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; preserves error status 401" time="0.0007306">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; preserves error status 403" time="0.0007214">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; preserves error status 404" time="0.0007954">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; preserves error status 409" time="0.0009679">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; preserves error status 422" time="0.0009304">
+        </testcase>
+        <testcase classname="src/api/commerceClients.test.ts" name="TC-CLIENT-32: commerce API requests &gt; propagates an aborted request" time="0.0009076">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/api/money.test.ts" timestamp="2026-12-10T15:52:51.416Z" hostname="DESKTOP-4GTI2RJ" tests="3" failures="0" errors="0" skipped="0" time="0.0169973">
+        <testcase classname="src/api/money.test.ts" name="TC-MONEY-32: exact integer VND &gt; computes beyond Number precision" time="0.0142899">
+        </testcase>
+        <testcase classname="src/api/money.test.ts" name="TC-MONEY-32: exact integer VND &gt; rejects invalid, negative and overflowing values" time="0.0011347">
+        </testcase>
+        <testcase classname="src/api/money.test.ts" name="TC-MONEY-32: exact integer VND &gt; reads exact legacy browser values without accepting imprecise numbers" time="0.0003">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/pages/commerce/CommercePage.test.tsx" timestamp="2026-12-10T15:52:51.418Z" hostname="DESKTOP-4GTI2RJ" tests="2" failures="0" errors="0" skipped="0" time="0.4485166">
+        <testcase classname="src/pages/commerce/CommercePage.test.tsx" name="TC-WEB-44 commerce UI &gt; shows price warning and requires explicit acknowledgement before checkout" time="0.2609783">
+        </testcase>
+        <testcase classname="src/pages/commerce/CommercePage.test.tsx" name="TC-WEB-44 commerce UI &gt; reuses the same checkout key after a network failure and only shows success after response" time="0.1856377">
+        </testcase>
+    </testsuite>
+</testsuites>

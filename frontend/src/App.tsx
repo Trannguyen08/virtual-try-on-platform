@@ -8,6 +8,7 @@ import { ProductDetailModal } from './components/catalog/ProductDetailModal';
 import { AiStylistChatWidget } from './components/chat/AiStylistChatWidget';
 import { ShimejiCompanion } from './components/chat/ShimejiCompanion';
 import { AuthProvider } from './context/AuthContext';
+import { useAuth } from './hooks/useAuth';
 import { ToastProvider } from './context/ToastContext';
 import { MOCK_PRODUCTS, Product } from './data/mockProducts';
 import { TryOnHistoryItem } from './data/mockHistory';
@@ -20,6 +21,7 @@ import { AdminPage } from './pages/admin/AdminPage';
 import { CatalogPage } from './pages/catalog/CatalogPage';
 import { HomePage } from './pages/home/HomePage';
 import { HistoryPage } from './pages/history/HistoryPage';
+import { CommercePage } from './pages/commerce/CommercePage';
 import { OutfitTryOnPage } from './pages/tryon/OutfitTryOnPage';
 import { ModelBuilderPage } from './pages/model/ModelBuilderPage';
 import { ArLiveTryOnPage } from './pages/ar/ArLiveTryOnPage';
@@ -47,6 +49,9 @@ const TAB_PATHS: Record<AppTab, string> = {
   auth: '/auth',
   profile: '/profile',
   admin: '/admin',
+  cart: '/cart',
+  checkout: '/checkout',
+  orders: '/orders',
 };
 
 type AuthView = 'login' | 'register' | 'verify-otp' | 'forgot-password';
@@ -76,6 +81,7 @@ const tabFromPath = (): AppTab => {
 };
 
 const MainContent: React.FC = () => {
+  const { user: activeUser } = useAuth();
   const [currentTab, setCurrentTab] = useState<AppTab>(tabFromPath);
   const [authView, setAuthView] = useState<AuthView>(authViewFromPath);
   const [pendingOtpEmail, setPendingOtpEmail] = useState<string>('');
@@ -308,6 +314,10 @@ const MainContent: React.FC = () => {
             onView3DItem={handleView3DFromHistory}
             onReTryItem={handleView3DFromHistory}
           />
+        )}
+
+        {(currentTab === 'cart' || currentTab === 'checkout' || currentTab === 'orders') && (
+          <CommercePage key={activeUser?.id ?? 'guest'} mode={currentTab} navigate={navigate} />
         )}
 
         {currentTab === 'profile' && (

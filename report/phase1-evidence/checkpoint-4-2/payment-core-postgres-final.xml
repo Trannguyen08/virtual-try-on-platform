@@ -1,0 +1,313 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="10" time="6.647" timestamp="2026-12-10T22:27:07.206078+07:00" hostname="DESKTOP-4GTI2RJ"><testcase classname="tests.integration.test_payment_attempts" name="test_attempt_retry_idempotency_tc_p41_01" time="1.453" /><testcase classname="tests.integration.test_payment_attempts" name="test_payment_exception_and_dedup_tc_p41_02" time="0.485" /><testcase classname="tests.integration.test_payment_attempts" name="test_attempt_concurrency_tc_p41_03" time="0.528" /><testcase classname="tests.integration.test_payment_attempts" name="test_verified_success_and_event_rollback_tc_p41_04" time="0.493" /><testcase classname="tests.integration.test_payment_attempts" name="test_expired_attempt_and_duplicate_success_tc_p41_05" time="0.490" /><testcase classname="tests.integration.test_payment_attempts" name="test_same_key_concurrent_tc_p41_06" time="0.427" /><testcase classname="tests.integration.test_payment_attempts" name="test_concurrent_success_exception_tc_p41_07" time="0.473" /><testcase classname="tests.integration.test_payment_attempts" name="test_attempt_downgrade_guard_tc_p41_08" time="0.546" /><testcase classname="tests.integration.test_payment_attempts" name="test_event_key_cross_order_race_tc_p42_01" time="0.443"><failure message="TypeError: 'NoneType' object is not subscriptable">postgres_app = &lt;starlette.testclient.TestClient object at 0x00000231DB6F8BD0&gt;
+shop = (&lt;starlette.testclient.TestClient object at 0x00000231DB6F8BD0&gt;, 'uf677b56001b2405b9a9b50f2f31588db')
+
+    def test_event_key_cross_order_race_tc_p42_01(postgres_app, shop):
+        """TC-P42-01: a reused global provider event key cannot settle two orders."""
+        from backend.core.errors import AppException
+        client, uid = shop
+        first_order, _ = online_order(client)
+&gt;       second_order, _ = online_order(client)
+                          ^^^^^^^^^^^^^^^^^^^^
+
+tests\integration\test_payment_attempts.py:177: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+client = &lt;starlette.testclient.TestClient object at 0x00000231DB6F8BD0&gt;
+
+    def online_order(client):
+        variant, address = prepare(client)
+        order = submit(client, address).json()['data']
+        # Synthetic test fixture: production checkout does not yet expose online mode.
+        with client.app.state.sessions.begin() as db:
+&gt;           db.execute(delete(PaymentRecord).where(PaymentRecord.order_id == order['id']))
+                                                                             ^^^^^^^^^^^
+E           TypeError: 'NoneType' object is not subscriptable
+
+tests\integration\test_payment_attempts.py:17: TypeError</failure></testcase><testcase classname="tests.integration.test_payment_attempts" name="test_provider_evidence_binding_tc_p42_02" time="0.552"><failure message="backend.core.errors.AppException: Payment event conflicts with an existing transaction">self = &lt;sqlalchemy.engine.base.Connection object at 0x00000231DBFF9410&gt;
+dialect = &lt;sqlalchemy.dialects.postgresql.psycopg.PGDialect_psycopg object at 0x00000231DB274490&gt;
+context = &lt;sqlalchemy.dialects.postgresql.psycopg.PGExecutionContext_psycopg object at 0x00000231DBFFBC10&gt;
+statement = &lt;sqlalchemy.dialects.postgresql.psycopg.PGCompiler_psycopg object at 0x00000231DBCA24D0&gt;
+parameters = [{'id': 'a1b60632-a096-45cd-9004-f8dc90b85cf7', 'payment_id': '93f2aba0-b999-47fd-87bd-0550009a55da', 'actor_id': None, 'old_status': 'pending', ...}]
+
+    def _exec_single_context(
+        self,
+        dialect: Dialect,
+        context: ExecutionContext,
+        statement: Union[str, Compiled],
+        parameters: Optional[_AnyMultiExecuteParams],
+    ) -&gt; CursorResult[Unpack[TupleAny]]:
+        """continue the _execute_context() method for a single DBAPI
+        cursor.execute() or cursor.executemany() call.
+    
+        """
+        if dialect.bind_typing is BindTyping.SETINPUTSIZES:
+            generic_setinputsizes = context._prepare_set_input_sizes()
+    
+            if generic_setinputsizes:
+                try:
+                    dialect.do_set_input_sizes(
+                        context.cursor, generic_setinputsizes, context
+                    )
+                except BaseException as e:
+                    self._handle_dbapi_exception(
+                        e, str(statement), parameters, None, context
+                    )
+    
+        cursor, str_statement, parameters = (
+            context.cursor,
+            context.statement,
+            context.parameters,
+        )
+    
+        effective_parameters: Optional[_AnyExecuteParams]
+    
+        if not context.executemany:
+            effective_parameters = parameters[0]
+        else:
+            effective_parameters = parameters
+    
+        evt_handled: bool = False
+        try:
+            if self._has_events or self.engine._has_events:
+                for fn in self.dispatch.before_cursor_execute:
+                    str_statement, effective_parameters = fn(
+                        self,
+                        cursor,
+                        str_statement,
+                        effective_parameters,
+                        context,
+                        context.executemany,
+                    )
+    
+            if self._echo:
+                self._log_info(str_statement)
+    
+                stats = context._get_cache_stats()
+    
+                if not self.engine.hide_parameters:
+                    self._log_info(
+                        "[%s] %r",
+                        stats,
+                        sql_util._repr_params(
+                            effective_parameters,
+                            batches=10,
+                            ismulti=context.executemany,
+                        ),
+                    )
+                else:
+                    self._log_info(
+                        "[%s] [SQL parameters hidden due to "
+                        "hide_parameters=True]",
+                        stats,
+                    )
+            if context.execute_style is ExecuteStyle.EXECUTEMANY:
+                effective_parameters = cast(
+                    "_CoreMultiExecuteParams", effective_parameters
+                )
+                if self.dialect._has_events:
+                    for fn in self.dialect.dispatch.do_executemany:
+                        if fn(
+                            cursor,
+                            str_statement,
+                            effective_parameters,
+                            context,
+                        ):
+                            evt_handled = True
+                            break
+                if not evt_handled:
+                    self.dialect.do_executemany(
+                        cursor,
+                        str_statement,
+                        effective_parameters,
+                        context,
+                    )
+            elif not effective_parameters and context.no_parameters:
+                if self.dialect._has_events:
+                    for fn in self.dialect.dispatch.do_execute_no_params:
+                        if fn(cursor, str_statement, context):
+                            evt_handled = True
+                            break
+                if not evt_handled:
+                    self.dialect.do_execute_no_params(
+                        cursor, str_statement, context
+                    )
+            else:
+                effective_parameters = cast(
+                    "_CoreSingleExecuteParams", effective_parameters
+                )
+                if self.dialect._has_events:
+                    for fn in self.dialect.dispatch.do_execute:
+                        if fn(
+                            cursor,
+                            str_statement,
+                            effective_parameters,
+                            context,
+                        ):
+                            evt_handled = True
+                            break
+                if not evt_handled:
+&gt;                   self.dialect.do_execute(
+                        cursor, str_statement, effective_parameters, context
+                    )
+
+.venv\Lib\site-packages\sqlalchemy\engine\base.py:1953: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+.venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;psycopg.Cursor [closed] [IDLE] (host=127.0.0.1 user=tryon database=phase3_checkpoint4_cod) at 0x231dc563940&gt;
+query = 'INSERT INTO payment_events (id, payment_id, actor_id, old_status, new_status, event_key, reason, created_at) VALUES (...RCHAR, %(new_status)s::VARCHAR, %(event_key)s::VARCHAR, %(reason)s::VARCHAR, %(created_at)s::TIMESTAMP WITH TIME ZONE)'
+params = {'id': 'a1b60632-a096-45cd-9004-f8dc90b85cf7', 'payment_id': '93f2aba0-b999-47fd-87bd-0550009a55da', 'actor_id': None, 'old_status': 'pending', ...}
+prepare = None, binary = None
+
+    def execute(
+        self,
+        query: Query,
+        params: Params | None = None,
+        *,
+        prepare: bool | None = None,
+        binary: bool | None = None,
+    ) -&gt; Self:
+        """
+        Execute a query or command to the database.
+        """
+        try:
+            with self._conn.lock:
+                self._conn.wait(
+                    self._execute_gen(query, params, prepare=prepare, binary=binary)
+                )
+        except e._NO_TRACEBACK as ex:
+&gt;           raise ex.with_traceback(None)
+E           psycopg.errors.NotNullViolation: null value in column "actor_id" of relation "payment_events" violates not-null constraint
+E           DETAIL:  Failing row contains (a1b60632-a096-45cd-9004-f8dc90b85cf7, 93f2aba0-b999-47fd-87bd-0550009a55da, null, pending, succeeded, Authenticated provider result, 2026-12-10 15:27:13.461761+00, valid-provider-event).
+
+.venv\Lib\site-packages\psycopg\cursor.py:117: NotNullViolation
+
+The above exception was the direct cause of the following exception:
+
+sessions = sessionmaker(class_='Session', bind=Engine(postgresql+psycopg://tryon:***@127.0.0.1:5432/phase3_checkpoint4_cod?options=-csearch_path%3Dorders_1d7f373438994d02aa78b77bcc566694), autoflush=True, expire_on_commit=False)
+payment_id = '93f2aba0-b999-47fd-87bd-0550009a55da', target = 'succeeded'
+event_key = 'valid-provider-event'
+evidence = ProviderEvidence(provider='sandbox_candidate', reference='467125c4aaca43f9ae26b13dd8392289', transaction_id='provider-transaction-synthetic', amount=224000, currency='VND')
+
+    def apply_provider_result(sessions, payment_id, target, event_key, evidence):
+        if not event_key or not evidence.transaction_id:
+            fail('INVALID_PROVIDER_EVENT', 'Provider event identity is required', 400)
+        try:
+&gt;           return _apply_verified_result(sessions, payment_id, target, event_key, None,
+                                          'Authenticated provider result', evidence)
+
+backend\services\payments.py:81: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+backend\services\payments.py:133: in _apply_verified_result
+    db.flush()
+.venv\Lib\site-packages\sqlalchemy\orm\session.py:4536: in flush
+    self._flush(objects)
+.venv\Lib\site-packages\sqlalchemy\util\deprecations.py:281: in warned
+    return fn(*args, **kwargs)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\sqlalchemy\orm\session.py:4679: in _flush
+    with util.safe_reraise():
+.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py:166: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+.venv\Lib\site-packages\sqlalchemy\orm\session.py:4640: in _flush
+    flush_context.execute()
+.venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:467: in execute
+    rec.execute(self)
+.venv\Lib\site-packages\sqlalchemy\orm\unitofwork.py:643: in execute
+    util.preloaded.orm_persistence._save_obj(
+.venv\Lib\site-packages\sqlalchemy\orm\persistence.py:92: in _save_obj
+    _emit_insert_statements(
+.venv\Lib\site-packages\sqlalchemy\orm\persistence.py:1052: in _emit_insert_statements
+    result = connection.execute(
+.venv\Lib\site-packages\sqlalchemy\engine\base.py:1458: in execute
+    return meth(
+.venv\Lib\site-packages\sqlalchemy\sql\elements.py:533: in _execute_on_connection
+    return connection._execute_clauseelement(
+.venv\Lib\site-packages\sqlalchemy\engine\base.py:1678: in _execute_clauseelement
+    ret = self._execute_context(
+.venv\Lib\site-packages\sqlalchemy\engine\base.py:1832: in _execute_context
+    return self._exec_single_context(
+.venv\Lib\site-packages\sqlalchemy\engine\base.py:1972: in _exec_single_context
+    self._handle_dbapi_exception(
+.venv\Lib\site-packages\sqlalchemy\engine\base.py:2342: in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+.venv\Lib\site-packages\sqlalchemy\engine\base.py:1953: in _exec_single_context
+    self.dialect.do_execute(
+.venv\Lib\site-packages\sqlalchemy\engine\default.py:1192: in do_execute
+    cursor.execute(statement, parameters)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = &lt;psycopg.Cursor [closed] [IDLE] (host=127.0.0.1 user=tryon database=phase3_checkpoint4_cod) at 0x231dc563940&gt;
+query = 'INSERT INTO payment_events (id, payment_id, actor_id, old_status, new_status, event_key, reason, created_at) VALUES (...RCHAR, %(new_status)s::VARCHAR, %(event_key)s::VARCHAR, %(reason)s::VARCHAR, %(created_at)s::TIMESTAMP WITH TIME ZONE)'
+params = {'id': 'a1b60632-a096-45cd-9004-f8dc90b85cf7', 'payment_id': '93f2aba0-b999-47fd-87bd-0550009a55da', 'actor_id': None, 'old_status': 'pending', ...}
+prepare = None, binary = None
+
+    def execute(
+        self,
+        query: Query,
+        params: Params | None = None,
+        *,
+        prepare: bool | None = None,
+        binary: bool | None = None,
+    ) -&gt; Self:
+        """
+        Execute a query or command to the database.
+        """
+        try:
+            with self._conn.lock:
+                self._conn.wait(
+                    self._execute_gen(query, params, prepare=prepare, binary=binary)
+                )
+        except e._NO_TRACEBACK as ex:
+&gt;           raise ex.with_traceback(None)
+E           sqlalchemy.exc.IntegrityError: (psycopg.errors.NotNullViolation) null value in column "actor_id" of relation "payment_events" violates not-null constraint
+E           DETAIL:  Failing row contains (a1b60632-a096-45cd-9004-f8dc90b85cf7, 93f2aba0-b999-47fd-87bd-0550009a55da, null, pending, succeeded, Authenticated provider result, 2026-12-10 15:27:13.461761+00, valid-provider-event).
+E           [SQL: INSERT INTO payment_events (id, payment_id, actor_id, old_status, new_status, event_key, reason, created_at) VALUES (%(id)s::VARCHAR, %(payment_id)s::VARCHAR, %(actor_id)s::VARCHAR, %(old_status)s::VARCHAR, %(new_status)s::VARCHAR, %(event_key)s::VARCHAR, %(reason)s::VARCHAR, %(created_at)s::TIMESTAMP WITH TIME ZONE)]
+E           [parameters: {'id': 'a1b60632-a096-45cd-9004-f8dc90b85cf7', 'payment_id': '93f2aba0-b999-47fd-87bd-0550009a55da', 'actor_id': None, 'old_status': 'pending', 'new_status': 'succeeded', 'event_key': 'valid-provider-event', 'reason': 'Authenticated provider result', 'created_at': datetime.datetime(2026, 12, 10, 15, 27, 13, 461761, tzinfo=datetime.timezone.utc)}]
+E           (Background on this error at: https://sqlalche.me/e/21/gkpj)
+
+.venv\Lib\site-packages\psycopg\cursor.py:117: IntegrityError
+
+The above exception was the direct cause of the following exception:
+
+shop = (&lt;starlette.testclient.TestClient object at 0x00000231DB6F8BD0&gt;, 'u460da6d36fb84a7b980ed0dfcab1be59')
+
+    def test_provider_evidence_binding_tc_p42_02(shop):
+        """TC-P42-02: trusted-result boundary rejects amount, reference, provider and currency mismatch."""
+        from dataclasses import replace
+        from backend.core.errors import AppException
+        from backend.services.payments import ProviderEvidence, apply_provider_result
+        client, uid = shop
+        order, _ = online_order(client)
+        payment = attempt(client, order, 'provider').json()['data']
+        apply_verified_result(client.app.state.sessions, payment['id'], 'pending', 'setup-provider', uid, 'synthetic')
+        evidence = ProviderEvidence(provider=payment['provider'], reference=payment['transaction_reference'],
+                                    transaction_id='provider-transaction-synthetic', amount=int(payment['amount']), currency='VND')
+        for i, invalid in enumerate([replace(evidence, amount=evidence.amount + 1), replace(evidence, provider='other'),
+                                     replace(evidence, reference='other'), replace(evidence, currency='USD')]):
+            with pytest.raises(AppException, match='Provider result does not match'):
+                apply_provider_result(client.app.state.sessions, payment['id'], 'succeeded', f'invalid-{i}', invalid)
+&gt;       result = apply_provider_result(client.app.state.sessions, payment['id'], 'succeeded', 'valid-provider-event', evidence)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\integration\test_payment_attempts.py:213: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+sessions = sessionmaker(class_='Session', bind=Engine(postgresql+psycopg://tryon:***@127.0.0.1:5432/phase3_checkpoint4_cod?options=-csearch_path%3Dorders_1d7f373438994d02aa78b77bcc566694), autoflush=True, expire_on_commit=False)
+payment_id = '93f2aba0-b999-47fd-87bd-0550009a55da', target = 'succeeded'
+event_key = 'valid-provider-event'
+evidence = ProviderEvidence(provider='sandbox_candidate', reference='467125c4aaca43f9ae26b13dd8392289', transaction_id='provider-transaction-synthetic', amount=224000, currency='VND')
+
+    def apply_provider_result(sessions, payment_id, target, event_key, evidence):
+        if not event_key or not evidence.transaction_id:
+            fail('INVALID_PROVIDER_EVENT', 'Provider event identity is required', 400)
+        try:
+            return _apply_verified_result(sessions, payment_id, target, event_key, None,
+                                          'Authenticated provider result', evidence)
+        except IntegrityError as exc:
+&gt;           raise AppException(409, 'PAYMENT_CONFLICT', 'Payment event conflicts with an existing transaction') from exc
+E           backend.core.errors.AppException: Payment event conflicts with an existing transaction
+
+backend\services\payments.py:84: AppException</failure></testcase></testsuite></testsuites>

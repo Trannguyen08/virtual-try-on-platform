@@ -27,6 +27,7 @@ def _env_bool(name: str, default: bool) -> bool:
 
 @dataclass(frozen=True)
 class Settings:
+    payment_attempt_expiration_minutes: int = field(default_factory=lambda: _env_int("PAYMENT_ATTEMPT_EXPIRATION_MINUTES", 15))
     # Vite dev and the existing Docker frontend mapping, explicitly allowlisted.
     cors_origins: tuple[str, ...] = field(default_factory=lambda: tuple(
         origin.strip() for origin in os.getenv(

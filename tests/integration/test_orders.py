@@ -224,3 +224,105 @@ def test_transaction_failure_rolls_back_tc_order_09(shop, monkeypatch):
         assert not list(db.scalars(select(OrderRecord).where(OrderRecord.user_id == uid)))
         assert not list(db.scalars(select(InventoryMovementRecord).where(InventoryMovementRecord.variant_id == variant)))
     assert submit(client, address).status_code == 201
+
+
+def test_cod_collection_tc_payment_01(shop):
+    """TC-PAYMENT-01: customer cannot collect; admin collection is audited and never decrements stock again."""
+    from backend.db.models import PaymentRecord, PaymentEventRecord, AuthAuditLogRecord
+    client, uid = shop
+    variant, address = prepare(client)
+    order = submit(client, address).json()["data"]
+    assert order["payment_method"] == "cod" and order["payment_status"] == "unpaid"
+    endpoint = f"/api/v1/admin/payments/{order['payment_id']}/confirm-cod"
+    assert client.post(endpoint, json={"reason": "collected"}).status_code == 403
+    with client.app.state.sessions.begin() as db:
+        db.get(UserRecord, uid).role = "admin"
+    authenticate(client, uid)
+    assert client.post(endpoint, json={"reason": "collected"}).status_code == 409
+    assert client.post(endpoint, json={"reason": "collected", "amount": 1}).status_code == 422
+    for status in ["confirmed", "packing", "shipping", "delivered"]:
+        assert client.patch(f"/api/v1/admin/orders/{order['id']}/status", json={"status": status}).status_code == 200
+    result = client.post(endpoint, json={"reason": "collected"})
+    assert result.status_code == 200 and result.json()["data"]["payment_status"] == "paid"
+    assert client.post(endpoint, json={"reason": "collected"}).status_code == 409
+    with client.app.state.sessions() as db:
+        payment = db.get(PaymentRecord, order["payment_id"])
+        assert payment.amount == int(order["total_amount"]) and payment.currency == "VND" and payment.status == "paid"
+        assert db.get(ProductVariantRecord, variant).stock_quantity == 2
+        assert len(list(db.scalars(select(PaymentEventRecord).where(PaymentEventRecord.payment_id == payment.id)))) == 1
+        assert len(list(db.scalars(select(AuthAuditLogRecord).where(AuthAuditLogRecord.event_type == "commerce.payment.cod_confirm", AuthAuditLogRecord.user_id == uid)))) == 1
+
+
+def test_cod_cancel_tc_payment_02(shop):
+    """TC-PAYMENT-02: cancelling an unpaid COD order cancels the payment and restores stock once."""
+    from backend.db.models import PaymentRecord
+    client, uid = shop
+    variant, address = prepare(client)
+    order = submit(client, address).json()["data"]
+    assert client.post(f"/api/v1/orders/{order['id']}/cancel", json={}).status_code == 200
+    assert client.post(f"/api/v1/orders/{order['id']}/cancel", json={}).status_code == 409
+    with client.app.state.sessions.begin() as db:
+        assert db.get(PaymentRecord, order['payment_id']).status == "cancelled"
+        assert db.get(ProductVariantRecord, variant).stock_quantity == 3
+        db.get(UserRecord, uid).role = "admin"
+    authenticate(client, uid)
+    assert client.post(f"/api/v1/admin/payments/{order['payment_id']}/confirm-cod", json={"reason": "test"}).status_code == 409
+
+
+def test_cod_concurrent_confirmation_tc_payment_03(postgres_app, shop):
+    """TC-PAYMENT-03: PostgreSQL serializes two collection requests; only one succeeds."""
+    client, uid = shop
+    _, address = prepare(client)
+    order = submit(client, address).json()["data"]
+    with client.app.state.sessions.begin() as db: db.get(UserRecord, uid).role = "admin"
+    authenticate(client, uid)
+    for status in ["confirmed", "packing", "shipping", "delivered"]:
+        assert client.patch(f"/api/v1/admin/orders/{order['id']}/status", json={"status": status}).status_code == 200
+    def collect(_): return client.post(f"/api/v1/admin/payments/{order['payment_id']}/confirm-cod", json={"reason": "collected"})
+    if postgres_app:
+        with ThreadPoolExecutor(2) as pool: responses = list(pool.map(collect, range(2)))
+    else:
+        responses = [collect(0), collect(1)]
+    assert sorted(r.status_code for r in responses) == [200, 409]
+
+
+def test_cod_audit_failure_rolls_back_tc_payment_04(shop, monkeypatch):
+    """TC-PAYMENT-04: failed audit insertion rolls back both payment and order."""
+    from backend.db.models import PaymentRecord, PaymentEventRecord
+    import backend.services.orders as service
+    client, uid = shop
+    _, address = prepare(client)
+    order = submit(client, address).json()["data"]
+    with client.app.state.sessions.begin() as db: db.get(UserRecord, uid).role = "admin"
+    authenticate(client, uid)
+    for status in ["confirmed", "packing", "shipping", "delivered"]:
+        assert client.patch(f"/api/v1/admin/orders/{order['id']}/status", json={"status": status}).status_code == 200
+    def fail_audit(**kwargs): raise RuntimeError("injected audit failure")
+    monkeypatch.setattr(service, "AuthAuditLogRecord", fail_audit)
+    with pytest.raises(RuntimeError, match="injected audit failure"):
+        client.post(f"/api/v1/admin/payments/{order['payment_id']}/confirm-cod", json={"reason": "collected"})
+    with client.app.state.sessions() as db:
+        assert db.get(OrderRecord, order['id']).payment_status == "unpaid"
+        assert db.get(PaymentRecord, order['payment_id']).status == "unpaid"
+        assert not list(db.scalars(select(PaymentEventRecord).where(PaymentEventRecord.payment_id == order['payment_id'])))
+
+
+def test_cod_downgrade_guard_tc_payment_05(shop):
+    """TC-PAYMENT-05: populated COD payment data prevents a destructive downgrade."""
+    from alembic import command
+    from alembic.config import Config
+    from backend.db.models import PaymentRecord
+    client, _ = shop
+    _, address = prepare(client)
+    order = submit(client, address).json()["data"]
+    with client.app.state.sessions() as db:
+        engine = db.get_bind()
+    with engine.begin() as connection:
+        config = Config("alembic.ini")
+        config.attributes["connection"] = connection
+        with pytest.raises(RuntimeError, match="payment data exists"):
+            command.downgrade(config, "20261210_0009")
+    # SQLite DDL is not transactional: revision 0011 may already have been
+    # downgraded before revision 0010 rejects deleting this COD payment.
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT id FROM payments WHERE id = :id"), {"id": order["payment_id"]}).scalar_one() == order["payment_id"]

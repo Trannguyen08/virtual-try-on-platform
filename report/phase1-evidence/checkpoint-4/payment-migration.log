@@ -1,0 +1,7 @@
+alembic upgrade head
+alembic check
+No new upgrade operations detected.
+alembic downgrade 20261210_0009
+alembic upgrade head
+alembic check
+No new upgrade operations detected.

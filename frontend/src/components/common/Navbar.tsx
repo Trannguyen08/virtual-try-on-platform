@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 
-export type AppTab = 'home' | 'catalog' | 'try-on' | 'ar-tryon' | 'model' | 'garment-3d' | 'history' | 'auth' | 'profile' | 'admin';
+export type AppTab = 'home' | 'catalog' | 'try-on' | 'ar-tryon' | 'model' | 'garment-3d' | 'history' | 'auth' | 'profile' | 'admin' | 'cart' | 'checkout' | 'orders';
 
 interface NavbarProps {
   currentTab: AppTab;
@@ -42,6 +42,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onOpenTr
         >
           Sản phẩm
         </button>
+        <button type="button" className={`vfit-nav-item ${currentTab === 'cart' ? 'active' : ''}`} onClick={() => navigate('cart')}>Giỏ hàng</button>
+        <button type="button" className={`vfit-nav-item ${currentTab === 'orders' ? 'active' : ''}`} onClick={() => navigate('orders')}>Đơn hàng</button>
         <button
           type="button"
           className={`vfit-nav-item ${currentTab === 'try-on' ? 'active' : ''}`}

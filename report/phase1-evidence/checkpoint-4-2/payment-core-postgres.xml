@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="9" time="5.623" timestamp="2026-12-10T22:26:08.125907+07:00" hostname="DESKTOP-4GTI2RJ"><testcase classname="tests.integration.test_payment_attempts" name="test_attempt_retry_idempotency_tc_p41_01" time="1.397" /><testcase classname="tests.integration.test_payment_attempts" name="test_payment_exception_and_dedup_tc_p41_02" time="0.484" /><testcase classname="tests.integration.test_payment_attempts" name="test_attempt_concurrency_tc_p41_03" time="0.408" /><testcase classname="tests.integration.test_payment_attempts" name="test_verified_success_and_event_rollback_tc_p41_04" time="0.523" /><testcase classname="tests.integration.test_payment_attempts" name="test_expired_attempt_and_duplicate_success_tc_p41_05" time="0.464" /><testcase classname="tests.integration.test_payment_attempts" name="test_same_key_concurrent_tc_p41_06" time="0.409" /><testcase classname="tests.integration.test_payment_attempts" name="test_concurrent_success_exception_tc_p41_07" time="0.466" /><testcase classname="tests.integration.test_payment_attempts" name="test_attempt_downgrade_guard_tc_p41_08" time="0.419" /><testcase classname="tests.integration.test_payment_attempts" name="test_event_key_cross_order_race_tc_p42_01" time="0.599"><failure message="TypeError: 'NoneType' object is not subscriptable">postgres_app = &lt;starlette.testclient.TestClient object at 0x00000225E1D58A10&gt;
+shop = (&lt;starlette.testclient.TestClient object at 0x00000225E1D58A10&gt;, 'u37614e45245047cf8c3e8af52b92b5e0')
+
+    def test_event_key_cross_order_race_tc_p42_01(postgres_app, shop):
+        """TC-P42-01: a reused global provider event key cannot settle two orders."""
+        from backend.core.errors import AppException
+        client, uid = shop
+        first_order, _ = online_order(client)
+&gt;       second_order, _ = online_order(client)
+                          ^^^^^^^^^^^^^^^^^^^^
+
+tests\integration\test_payment_attempts.py:177: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+client = &lt;starlette.testclient.TestClient object at 0x00000225E1D58A10&gt;
+
+    def online_order(client):
+        variant, address = prepare(client)
+        order = submit(client, address).json()['data']
+        # Synthetic test fixture: production checkout does not yet expose online mode.
+        with client.app.state.sessions.begin() as db:
+&gt;           db.execute(delete(PaymentRecord).where(PaymentRecord.order_id == order['id']))
+                                                                             ^^^^^^^^^^^
+E           TypeError: 'NoneType' object is not subscriptable
+
+tests\integration\test_payment_attempts.py:17: TypeError</failure></testcase></testsuite></testsuites>

@@ -1,0 +1,59 @@
+﻿Branch and HEAD:
+feature/phase-1-ecommerce-core
+9014c67 feat(commerce): standardize money and harden OAuth
+Status:
+ M .env.example
+ M backend/api/orders.py
+ M backend/core/config.py
+ M backend/db/models.py
+ M backend/services/orders.py
+ M docs/phase-1-ecommerce-report.md
+ M frontend/src/App.tsx
+ M frontend/src/api/ordersApi.ts
+ M frontend/src/components/catalog/ProductDetailModal.tsx
+ M frontend/src/components/common/Navbar.tsx
+ M frontend/src/pages/admin/AdminPage.tsx
+ M tests/integration/test_orders.py
+ M tests/security/test_phase0_migrations.py
+?? backend/db/migrations/versions/20261210_0010_cod.py
+?? backend/db/migrations/versions/20261210_0011_payment_attempts.py
+?? backend/db/migrations/versions/20261210_0012_payment_provider_actor.py
+?? backend/db/migrations/versions/20261210_0013_refund_requests.py
+?? backend/db/migrations/versions/20261210_0014_payment_deadlines.py
+?? backend/services/payment_deadlines.py
+?? backend/services/payments.py
+?? backend/services/refunds.py
+?? backend/services/vnpay_signature.py
+?? frontend/src/api/paymentsApi.ts
+?? frontend/src/components/catalog/ProductDetailModal.test.tsx
+?? frontend/src/pages/admin/AdminPayments.test.tsx
+?? frontend/src/pages/admin/AdminPayments.tsx
+?? frontend/src/pages/commerce/
+?? frontend/src/styles/commerce.css
+?? report/phase1-evidence/checkpoint-4-1/
+?? report/phase1-evidence/checkpoint-4-2/
+?? report/phase1-evidence/checkpoint-4-3/
+?? report/phase1-evidence/checkpoint-4-4/
+?? report/phase1-evidence/checkpoint-4/
+?? report/phase1-evidence/full-acceptance/
+?? tests/integration/test_payment_attempts.py
+?? tests/integration/test_payment_deadlines.py
+?? tests/integration/test_refund_requests.py
+?? tests/unit/backend/test_vnpay_signature.py
+Tracked diff:
+ .env.example                                       |   3 +
+ backend/api/orders.py                              |  92 ++++++++++++++++++-
+ backend/core/config.py                             |   1 +
+ backend/db/models.py                               |  65 ++++++++++++-
+ backend/services/orders.py                         | 102 +++++++++++++++------
+ docs/phase-1-ecommerce-report.md                   |  65 +++++++++++++
+ frontend/src/App.tsx                               |  10 ++
+ frontend/src/api/ordersApi.ts                      |   7 +-
+ .../src/components/catalog/ProductDetailModal.tsx  |  41 ++++++++-
+ frontend/src/components/common/Navbar.tsx          |   4 +-
+ frontend/src/pages/admin/AdminPage.tsx             |  11 ++-
+ tests/integration/test_orders.py                   | 102 +++++++++++++++++++++
+ tests/security/test_phase0_migrations.py           |   2 +-
+ 13 files changed, 461 insertions(+), 44 deletions(-)
+Staged diff:
+Tracked deleted:

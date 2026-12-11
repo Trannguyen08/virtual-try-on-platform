@@ -1,5 +1,63 @@
 # Phase 1 — E-Commerce MVP
 
+## Checkpoint 4.4 — Frontend Payment & COD (2026-12-10)
+
+**PARTIALLY COMPLETED.** Nhánh `feature/phase-1-ecommerce-core`, HEAD `9014c67`; giữ các thay đổi Checkpoint 4–4.3 và thay đổi frontend 4.4 chưa commit, không push/merge, không migrate database chính.
+
+- **Giỏ hàng:** nút trong Product Detail tải variant thật và gọi Cart API, không còn báo thêm thành công giả. Trang `/cart` đọc giỏ backend, hiển thị SKU/size/màu/giá/tồn và cảnh báo; thay đổi số lượng, xóa, xóa giỏ. Giá thay đổi cần xác nhận riêng trước khi sửa số lượng hoặc checkout. Lỗi tải variant hiển thị lỗi thay vì kết luận hết hàng.
+- **Checkout COD:** `/checkout` chọn/thêm/sửa địa chỉ, đặt mặc định, xem preview backend, xác nhận tổng tiền và tạo đơn COD qua contract mặc định hiện có. UI không gửi giá hay trạng thái thanh toán. Trước request, lưu key và dấu vân tay giỏ trong sessionStorage theo user; retry cùng key, kiểm tra giỏ không rỗng có thay đổi hay không, và tạm chặn thao tác giỏ trong tab khi kết quả chưa rõ. Backend chưa có precondition khóa snapshot giỏ trong request, vì vậy thay đổi đồng thời từ thiết bị/tab khác giữa lần kiểm tra và tạo đơn vẫn là rủi ro cần xử lý phía server. Khi giỏ thay đổi sau timeout, UI chặn retry và hướng dẫn kiểm tra đơn/liên hệ hỗ trợ; chưa có API tra đơn theo idempotency key.
+- **Đơn hàng:** `/orders` có lọc trạng thái, phân trang, chi tiết snapshot, lịch sử order/payment và hủy khi backend cho phép. Màn admin hiện có thêm mục đơn hàng/thanh toán, xem event/refund request và xác nhận COD khi đơn delivered/unpaid, có reason và xác nhận thao tác; backend vẫn kiểm tra quyền và nghiệp vụ. Chưa có thống kê/search/filter payment đầy đủ.
+- **Money và responsive:** hiển thị tiền bằng decimal string/BigInt và utility hiện có; CSS có layout desktop/mobile và focus state. Chưa nghiệm thu trực quan bằng trình duyệt hoặc thiết bị thật.
+- **Kiểm thử:** [Vitest](../report/phase1-evidence/checkpoint-4-4/frontend-tests-verified.xml) 23 pass gồm variant/cart API, cảnh báo giá, timeout/retry cùng key, khôi phục sau remount, giỏ thay đổi và COD admin; [TypeScript/Vite build](../report/phase1-evidence/checkpoint-4-4/frontend-build-verified.log) PASS; [backend regression](../report/phase1-evidence/checkpoint-4-4/regression.xml) 467 pass, 0 fail/skip. Vitest dùng mock cho thành phần liên quan, không chứng minh E2E.
+- **Chưa hoàn thành:** VNPay adapter/IPN/capabilities API, redirect/payment result, online checkout, admin payment management đầy đủ và transaction E2E. VNPay không được hiển thị khi backend chưa hỗ trợ. Browser E2E và sandbox E2E **BLOCKED/chưa chạy**: [evidence](../report/phase1-evidence/checkpoint-4-4/sandbox-e2e.md). Không đánh dấu Phase 1 hoàn tất.
+
+---
+
+## Checkpoint 4.3 — Payment Expiration, Reconciliation & Refund (2026-12-10)
+
+**PARTIALLY COMPLETED.** Nhánh `feature/phase-1-ecommerce-core`, HEAD `9014c67`; giữ toàn bộ thay đổi Checkpoint 4–4.2 và các thay đổi 4.3 chưa commit, không push/merge. Không migrate database chính.
+
+- **Hiện trạng provider:** Checkpoint 4.2 chưa có VNPay adapter, IPN, QUERYDR hoặc xác minh giao dịch thật. Tài liệu VNPay mô tả [QUERYDR và refund toàn phần/một phần](https://sandbox.vnpayment.vn/apis/docs/truy-van-hoan-tien/querydr%26refund.html); chưa kết nối hoặc kiểm thử sandbox. Không tự chuyển payment/refund thành công.
+- **Migration:** `20261210_0013` thêm `payment_refunds`; `20261210_0014` thêm deadline riêng cho order/attempt và cho phép lịch sử do hệ thống tạo có actor NULL. Downgrade có guard dữ liệu. [PostgreSQL migration/check và bảo toàn COD cũ](../report/phase1-evidence/checkpoint-4-3/migration.log). Đơn COD/đơn cũ không tự nhận deadline.
+- **Worker:** `python -m backend.services.payment_deadlines --once` hoặc chạy theo chu kỳ với `--interval-seconds`, `--batch-size`, `--max-failures`. Cần cấu hình `DATABASE_URL` cho đúng môi trường và vận hành worker riêng; chưa tự bật trên database chính. Worker yêu cầu PostgreSQL, `FOR UPDATE SKIP LOCKED`, timeout truy vấn/khóa, batch, log correlation ID và số liệu. Attempt `created`/`pending` quá hạn chuyển `requires_reconciliation` do chưa có bằng chứng giao dịch không được gửi; **chưa tự đánh dấu expired**. Order quá hạn chỉ được hủy và hoàn kho qua transaction cancellation khi không có attempt hoặc các attempt đều có kết quả failed đã ghi nhận provider transaction. Các trường hợp khác giữ hàng chờ đối soát. Cancellation online thủ công cũng từ chối khi còn attempt chưa được xác minh.
+- **Refund:** admin có `POST /api/v1/admin/payments/{id}/refunds` (Idempotency-Key, amount decimal string, reason) và `GET` cùng đường dẫn. Khóa order rồi payment, chỉ nhận payment đã thu/xác nhận, tổng request không vượt số tiền; retry cùng key/payload trả cùng request. Ghi audit và `pending_external`, chưa gọi VNPay, chưa có đường đánh dấu hoàn tiền thành công. Refund không thay đổi trạng thái paid hoặc tồn kho. Admin có `GET /api/v1/admin/payments/reconciliation` để xem attempt `requires_reconciliation`/`late_success_exception`.
+- **Kiểm thử:** [regression](../report/phase1-evidence/checkpoint-4-3/regression-final.xml) 466 pass, 0 fail/skip; chạy trước test race cuối. [PostgreSQL order/payment/refund/worker](../report/phase1-evidence/checkpoint-4-3/postgres-last.xml) 30 pass; [worker/refund sau thay đổi timeout](../report/phase1-evidence/checkpoint-4-3/worker-refund-last.xml) 5 pass; [race worker/payment cuối](../report/phase1-evidence/checkpoint-4-3/worker-race.xml) 2 pass. [CLI worker](../report/phase1-evidence/checkpoint-4-3/worker-cli.log) chạy một lần thành công trên schema test; [frontend build](../report/phase1-evidence/checkpoint-4-3/frontend-build-final.log) PASS. Các suite riêng không cộng vào regression.
+- **Chưa hoàn tất:** checkout vẫn chỉ COD và chưa thiết lập deadline cho đơn online thật; chưa có đối soát QUERYDR, provider refund, refund webhook, xác nhận hoàn tiền, retry provider hay manual resolution. Attempt hết hạn chưa thể kết luận thất bại khi chưa đối soát; do vậy hàng có thể tiếp tục được giữ và cần vận hành xử lý thủ công. Chưa có sandbox E2E, không tuyên bố hoàn tất Checkpoint 4.3.
+
+---
+
+## Checkpoint 4.2 — VNPay Sandbox (2026-12-10)
+
+**PARTIALLY COMPLETED.** Nhánh `feature/phase-1-ecommerce-core`, HEAD `9014c67`; các thay đổi Checkpoint 4, 4.1 và 4.2 chưa commit, không push hoặc merge. Không migrate database chính.
+
+- Đối chiếu [tài liệu PAY chính thức](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html): API 2.1.0, IPN GET, HMAC-SHA512 và amount VND nhân 100; chi tiết và giới hạn nguồn tài liệu được ghi trong [provider-docs.md](../report/phase1-evidence/checkpoint-4-2/provider-docs.md).
+- Đã thêm hàm canonicalization, ký và kiểm tra HMAC độc lập; test vector dùng dữ liệu tổng hợp, được đối chiếu với Node.js, chưa kiểm chứng bằng merchant VNPay. Chưa có adapter hoàn chỉnh, payment URL hay route IPN/return; không có giao dịch provider nào được tạo.
+- Payment core nay đối chiếu provider, reference, amount, currency và provider transaction ID trong transaction trước khi cập nhật kết quả; event provider không mạo danh user. Migration `20261210_0012` cho phép actor NULL và guard downgrade; đã kiểm tra upgrade/check/downgrade trên PostgreSQL test riêng. Tranh chấp event key giữa hai order trả lỗi có cấu trúc và rollback.
+- [PostgreSQL payment core](../report/phase1-evidence/checkpoint-4-2/payment-core-final.xml) 11 pass; [signature unit](../report/phase1-evidence/checkpoint-4-2/signature-tests-final.xml) 2 pass; [regression](../report/phase1-evidence/checkpoint-4-2/regression.xml) 458 pass, 0 fail/skip; regression chạy trước các thay đổi cuối về signature, guard test và phân loại lỗi, các ca liên quan được chạy riêng. [Frontend build](../report/phase1-evidence/checkpoint-4-2/frontend-build.log) PASS. Không cộng các suite riêng vào regression.
+- **Chưa hoàn thành:** tạo attempt và URL VNPay thực, cấu hình sandbox, IPN, return, verification tích hợp, QUERYDR, expiration worker, refund/reconciliation và checkout online. Tài liệu PAY hiển thị callback mẫu không có currency; cần xác minh contract merchant trước khi quyết định kiểm tra trường này. Sandbox E2E **BLOCKED**, không tuyên bố thanh toán thật thành công. [Trạng thái](../report/phase1-evidence/checkpoint-4-2/sandbox-e2e.md).
+
+---
+
+## Checkpoint 4.1 — Payment Attempts & State Machine (2026-12-10)
+
+**PARTIALLY COMPLETED.** Nội dung dưới đây được khôi phục từ source, các lượt kiểm thử và báo cáo Checkpoint 4.2–4.4 còn đọc được; không phải bản sao nguyên văn của đoạn đã bị mất chữ. Trạng thái mô tả tại thời điểm checkpoint này, trước các thay đổi 4.2–4.4.
+
+- Migration `20261210_0011` mở rộng payment cho nhiều attempt, giữ COD cũ. Database có ràng buộc idempotency, một attempt đang xử lý và một khoản thanh toán được chấp nhận trên mỗi order; có trạng thái ngoại lệ cho thanh toán đến muộn.
+- API tạo/xem attempt và xem event được bổ sung, cùng luồng xác nhận COD của admin. Checkout lúc này vẫn chỉ tạo đơn COD; các trường hợp online trong test dùng dữ liệu kiểm thử.
+- Tồn kho giảm khi tạo đơn; payment success không giảm thêm, attempt thất bại không tự hoàn kho. Đối soát provider và xử lý refund thực chưa được triển khai ở checkpoint này.
+- [PostgreSQL COD/attempt](../report/phase1-evidence/checkpoint-4-1/payment-concurrency-final.xml): 20 pass; [attempt cuối](../report/phase1-evidence/checkpoint-4-1/payment-attempt-tests.xml): 8 pass; [regression](../report/phase1-evidence/checkpoint-4-1/regression.xml): 452 pass, 0 fail/skip; [build](../report/phase1-evidence/checkpoint-4-1/frontend-build-final.log) PASS. Suite riêng không cộng vào regression.
+
+## Checkpoint 4 — Payment & COD (2026-12-10)
+
+**PARTIALLY COMPLETED.** Nội dung dưới đây được khôi phục từ source, evidence và các báo cáo sau; không phải bản sao nguyên văn của đoạn đã bị mất chữ. Trạng thái mô tả tại thời điểm checkpoint này.
+
+- Migration `20261210_0010` bổ sung payment COD, event và payment method; đơn cũ không tự gán phương thức. Số tiền lấy từ order, ban đầu `unpaid`. Admin xác nhận đã thu sau khi đơn `delivered`; thao tác ghi audit và không trừ kho lần hai.
+- Lúc này chưa có gateway, IPN, checkout/payment UI hoặc refund thực. Database chính không được nâng cấp trong đợt kiểm thử.
+- [PostgreSQL order/COD](../report/phase1-evidence/checkpoint-4/postgres-concurrency.xml): 13 pass; [guard downgrade](../report/phase1-evidence/checkpoint-4/postgres-downgrade-guard.xml): 1 pass; [regression](../report/phase1-evidence/checkpoint-4/regression-final.xml): 447 pass, 0 fail/skip; [frontend tests](../report/phase1-evidence/checkpoint-4/frontend-tests.xml): 16 pass; [build](../report/phase1-evidence/checkpoint-4/frontend-build.log) PASS. Các suite riêng không cộng vào regression.
+- Sandbox E2E chưa được thực hiện. [Lựa chọn provider](../report/phase1-evidence/checkpoint-4/provider-selection.md), [sandbox status](../report/phase1-evidence/checkpoint-4/sandbox-e2e.md).
+
+---
+
 ## Checkpoint 3.2C — Final Regression & Acceptance (2026-12-10)
 
 Trạng thái **PARTIALLY COMPLETED**. Nhánh `feature/phase-1-ecommerce-core`, HEAD `14b070c`; thay đổi 3.2/3.2A/3.2B và test nghiệm thu chưa commit, không push/merge. Không có file tracked bị xóa hoặc file staged khi bắt đầu. [Git state](../report/phase1-evidence/checkpoint-3-2c/git-state.log).

@@ -6,7 +6,7 @@ from sqlalchemy import delete, func, select
 from backend.core.errors import AppException
 from backend.core.money import MAX_MONEY, money_string
 from backend.db.models import (OrderRecord, OrderItemRecord, OrderHistoryRecord, CartRecord, CartItemRecord,
-    ProductVariantRecord, ProductRecord, UserAddressRecord, InventoryMovementRecord, AuthAuditLogRecord, utc_now)
+    ProductVariantRecord, ProductRecord, UserAddressRecord, InventoryMovementRecord, AuthAuditLogRecord, PaymentRecord, PaymentEventRecord, utc_now)
 from backend.services.shopping import lock_user, price
 
 TRANSITIONS = {"pending": {"confirmed", "cancelled"}, "confirmed": {"packing", "cancelled"},
@@ -23,7 +23,9 @@ def order_view(db, order):
     monetary = {"subtotal", "shipping_fee", "discount_amount", "total_amount", "unit_price"}
     def fields(row, keys):
         return {key: money_string(getattr(row, key)) if key in monetary else getattr(row, key) for key in keys}
-    return fields(order, ("id", "order_number", "order_status", "payment_status", "subtotal", "shipping_fee", "discount_amount", "total_amount", "shipping_address_snapshot", "customer_note", "created_at", "updated_at")) | {
+    payment = db.scalar(select(PaymentRecord).where(PaymentRecord.order_id == order.id).order_by(PaymentRecord.created_at.desc(), PaymentRecord.id.desc()).limit(1))
+    return fields(order, ("id", "order_number", "order_status", "payment_status", "payment_method", "subtotal", "shipping_fee", "discount_amount", "total_amount", "shipping_address_snapshot", "customer_note", "created_at", "updated_at")) | {
+        "payment_id": payment.id if payment else None,
         "items": [fields(item, ("id", "variant_id", "product_name_snapshot", "sku_snapshot", "size_snapshot", "color_snapshot", "unit_price", "quantity", "subtotal")) for item in items],
         "history": [{key: getattr(item, key) for key in ("old_status", "new_status", "changed_by", "note", "created_at")} for item in histories]}
 
@@ -94,10 +96,11 @@ def create_order(sessions, uid, payload, key, fee):
         identifier = str(uuid4())
         order = OrderRecord(id=identifier, order_number="ORD-" + uuid4().hex.upper(), user_id=uid,
             idempotency_key=key, request_hash=digest, subtotal=subtotal, shipping_fee=fee, discount_amount=0,
-            total_amount=subtotal + fee, order_status="pending", payment_status="unpaid",
+            total_amount=subtotal + fee, order_status="pending", payment_status="unpaid", payment_method="cod",
             shipping_address_snapshot=address, customer_note=payload.customer_note)
         db.add(order)
         db.flush()
+        db.add(PaymentRecord(id=str(uuid4()), order_id=identifier, payment_method="cod", amount=order.total_amount, currency="VND", status="unpaid"))
         for item, variant, product, unit in rows:
             variant.stock_quantity -= item.quantity
             variant.updated_at = utc_now()
@@ -114,30 +117,75 @@ def create_order(sessions, uid, payload, key, fee):
 
 def transition(sessions, uid, identifier, target, note, admin=False):
     with sessions.begin() as db:
-        statement = select(OrderRecord).where(OrderRecord.id == identifier)
-        if not admin:
-            statement = statement.where(OrderRecord.user_id == uid)
-        order = db.scalar(statement.with_for_update())
-        if not order:
-            fail("ORDER_NOT_FOUND", "Order not found", 404)
-        old = order.order_status
-        if target not in TRANSITIONS.get(old, set()) or (not admin and (target != "cancelled" or old != "pending")):
-            fail("INVALID_ORDER_TRANSITION", "Order transition is not permitted")
-        if target == "cancelled":
-            items = list(db.scalars(select(OrderItemRecord).where(OrderItemRecord.order_id == order.id).order_by(OrderItemRecord.variant_id)))
-            for item in items:
-                variant = db.scalar(select(ProductVariantRecord).where(ProductVariantRecord.id == item.variant_id).with_for_update())
-                if variant.stock_quantity + item.quantity > 2_000_000_000:
-                    fail("INVENTORY_CONFLICT", "Cannot restore inventory")
-                variant.stock_quantity += item.quantity
-                variant.updated_at = utc_now()
-                db.add(InventoryMovementRecord(id=str(uuid4()), variant_id=variant.id, quantity=item.quantity,
-                    balance_after=variant.stock_quantity, reason=f"order:{identifier}:restore", created_by=uid))
-        order.order_status = target
+        return transition_in_transaction(db, uid, identifier, target, note, admin)
+
+
+def transition_in_transaction(db, uid, identifier, target, note, admin=False):
+    statement = select(OrderRecord).where(OrderRecord.id == identifier)
+    if not admin:
+        statement = statement.where(OrderRecord.user_id == uid)
+    order = db.scalar(statement.with_for_update())
+    if not order:
+        fail("ORDER_NOT_FOUND", "Order not found", 404)
+    old = order.order_status
+    if target not in TRANSITIONS.get(old, set()) or (not admin and (target != "cancelled" or old != "pending")):
+        fail("INVALID_ORDER_TRANSITION", "Order transition is not permitted")
+    if target == "cancelled":
+        if order.payment_status == "paid":
+            fail("PAYMENT_ALREADY_PAID", "Paid orders cannot be cancelled without an adjustment workflow")
+        if order.payment_method == "online":
+            history = list(db.scalars(select(PaymentRecord).where(PaymentRecord.order_id == order.id).with_for_update()))
+            if any(p.status != "failed" or not p.provider_transaction_id for p in history):
+                fail("PAYMENT_RECONCILIATION_REQUIRED", "Online payment must be reconciled before cancellation")
+        payment = db.scalar(select(PaymentRecord).where(PaymentRecord.order_id == order.id, PaymentRecord.status.in_(["unpaid", "created", "pending", "requires_reconciliation"])).with_for_update())
+        if payment:
+            if payment.payment_method == "online" and payment.status in ("created", "pending", "requires_reconciliation"):
+                fail("PAYMENT_RECONCILIATION_REQUIRED", "Online payment must be reconciled before cancellation")
+            previous_payment_status = payment.status
+            payment.status = "cancelled"
+            payment.updated_at = utc_now()
+            db.add(PaymentEventRecord(id=str(uuid4()), payment_id=payment.id, actor_id=uid, old_status=previous_payment_status, new_status="cancelled", reason="Order cancelled"))
+        order.payment_status = "unpaid"
+        items = list(db.scalars(select(OrderItemRecord).where(OrderItemRecord.order_id == order.id).order_by(OrderItemRecord.variant_id)))
+        for item in items:
+            variant = db.scalar(select(ProductVariantRecord).where(ProductVariantRecord.id == item.variant_id).with_for_update())
+            if variant.stock_quantity + item.quantity > 2_000_000_000:
+                fail("INVENTORY_CONFLICT", "Cannot restore inventory")
+            variant.stock_quantity += item.quantity
+            variant.updated_at = utc_now()
+            db.add(InventoryMovementRecord(id=str(uuid4()), variant_id=variant.id, quantity=item.quantity,
+                balance_after=variant.stock_quantity, reason=f"order:{identifier}:restore", created_by=uid))
+    order.order_status = target
+    order.updated_at = utc_now()
+    db.add(OrderHistoryRecord(id=str(uuid4()), order_id=identifier, old_status=old, new_status=target, changed_by=uid, note=note))
+    if admin:
+        db.add(AuthAuditLogRecord(user_id=uid, event_type="commerce.order.transition", success=True,
+            detail=f"order={identifier} {old}->{target}"))
+    db.flush()
+    return order_view(db, order)
+
+
+def confirm_cod(sessions, actor_id, payment_id, reason):
+    with sessions.begin() as db:
+        # All operations lock order before payment, matching cancellation.
+        order_id = db.scalar(select(PaymentRecord.order_id).where(PaymentRecord.id == payment_id))
+        if order_id is None:
+            fail("PAYMENT_NOT_FOUND", "Payment not found", 404)
+        order = db.scalar(select(OrderRecord).where(OrderRecord.id == order_id).with_for_update())
+        payment = db.scalar(select(PaymentRecord).where(PaymentRecord.id == payment_id).with_for_update())
+        if not order or not payment:
+            fail("PAYMENT_NOT_FOUND", "Payment not found", 404)
+        if order.payment_method != "cod" or payment.payment_method != "cod":
+            fail("INVALID_PAYMENT_METHOD", "Payment is not COD")
+        if order.order_status != "delivered" or order.payment_status != "unpaid" or payment.status != "unpaid":
+            fail("INVALID_PAYMENT_STATE", "COD collection requires an unpaid delivered order")
+        if payment.amount != order.total_amount or payment.currency != "VND":
+            fail("PAYMENT_AMOUNT_MISMATCH", "Payment does not match order")
+        payment.status = "paid"
+        payment.updated_at = utc_now()
+        order.payment_status = "paid"
         order.updated_at = utc_now()
-        db.add(OrderHistoryRecord(id=str(uuid4()), order_id=identifier, old_status=old, new_status=target, changed_by=uid, note=note))
-        if admin:
-            db.add(AuthAuditLogRecord(user_id=uid, event_type="commerce.order.transition", success=True,
-                detail=f"order={identifier} {old}->{target}"))
+        db.add(PaymentEventRecord(id=str(uuid4()), payment_id=payment.id, actor_id=actor_id, old_status="unpaid", new_status="paid", reason=reason))
+        db.add(AuthAuditLogRecord(user_id=actor_id, event_type="commerce.payment.cod_confirm", success=True, detail=f"payment={payment.id} unpaid->paid; reason={reason}"[:255]))
         db.flush()
         return order_view(db, order)

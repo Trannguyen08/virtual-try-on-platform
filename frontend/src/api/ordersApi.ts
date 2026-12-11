@@ -17,9 +17,9 @@ export interface OrderItemSnapshot {
   id: string; variant_id: string; product_name_snapshot: string; sku_snapshot: string; size_snapshot: string;
   color_snapshot: string; unit_price: Money; quantity: number; subtotal: Money;
 }
-export interface OrderHistoryItem { old_status: OrderStatus | null; new_status: OrderStatus; changed_by: string; note: string | null; created_at: string }
+export interface OrderHistoryItem { old_status: OrderStatus | null; new_status: OrderStatus; changed_by: string | null; note: string | null; created_at: string }
 export interface OrderSummary {
-  id: string; order_number: string; order_status: OrderStatus; payment_status: 'unpaid'; subtotal: Money;
+  id: string; order_number: string; order_status: OrderStatus; payment_status: 'unpaid' | 'pending' | 'paid'; payment_method: 'cod' | 'online' | null; payment_id: string | null; subtotal: Money;
   shipping_fee: Money; discount_amount: Money; total_amount: Money; created_at: string; updated_at: string;
 }
 export interface OrderDetail extends OrderSummary {
@@ -27,7 +27,7 @@ export interface OrderDetail extends OrderSummary {
 }
 export interface OrderListResponse { items: OrderDetail[]; total: number; page: number; page_size: number }
 export interface AdminOrderFilters {
-  user_id?: string; order_number?: string; status?: OrderStatus; payment_status?: 'unpaid';
+  user_id?: string; order_number?: string; status?: OrderStatus; payment_status?: 'unpaid' | 'pending' | 'paid';
   start?: string; end?: string; page?: number; page_size?: number;
 }
 interface ApiEnvelope<T> { data: T | null; error: { code: string; message: string } | null }
@@ -79,5 +79,6 @@ export const ordersApi = {
   adminList: (filters: AdminOrderFilters = {}) => request<OrderListResponse>(`/admin/orders${query(filters)}`),
   adminGet: (orderId: string) => request<OrderDetail>(`/admin/orders/${id(orderId)}`),
   adminHistory: (orderId: string) => request<OrderHistoryItem[]>(`/admin/orders/${id(orderId)}/history`),
+  adminConfirmCod: (paymentId: string, reason: string) => request<OrderDetail>(`/admin/payments/${id(paymentId)}/confirm-cod`, 'POST', { reason }),
   adminUpdateStatus: (orderId: string, status: OrderStatus, note?: string) => request<OrderDetail>(`/admin/orders/${id(orderId)}/status`, 'PATCH', { status, note: note ?? null }),
 };
