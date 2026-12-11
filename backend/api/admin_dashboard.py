@@ -1,0 +1,884 @@
+"""Admin dashboard APIs: analytics, product CRUD, 3D/AI job ops, and user RBAC."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import Any, Literal
+
+from io import BytesIO
+from pathlib import Path
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
+from PIL import Image, UnidentifiedImageError
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from sqlalchemy import func, or_, select
+
+from backend.api.dependencies import require_admin
+from backend.core.config import PROJECT_ROOT
+from backend.core.errors import AppException
+from backend.core.money import MAX_MONEY, money_string
+from backend.core.security import ensure_utc, hash_password, utc_now, validate_password_strength
+from backend.db.models import (
+    AuthAuditLogRecord,
+    BodyRecord,
+    ImageTryOnRecord,
+    JobRecord,
+    OrderItemRecord,
+    OrderRecord,
+    ProductRecord,
+    ProductVariantRecord,
+    UserAddressRecord,
+    UserRecord,
+)
+from backend.schemas.common import SuccessResponse
+
+router = APIRouter(prefix="/admin", tags=["admin"])
+
+LOW_STOCK_THRESHOLD = 5
+
+
+class ColorOptionInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=80)
+    hex: str = Field(min_length=4, max_length=16, pattern=r"^#[0-9A-Fa-f]{3,8}$")
+
+
+class AdminProductCreateInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    id: str = Field(min_length=2, max_length=100, pattern=r"^[a-z0-9][a-z0-9_-]*$")
+    name: str = Field(min_length=1, max_length=255)
+    brand: str = Field(min_length=1, max_length=100)
+    category: str = Field(min_length=1, max_length=50)
+    gender: Literal["menswear", "womenswear", "unisex"] = "unisex"
+    price: str = Field(pattern=r"^(0|[1-9][0-9]*)$", max_length=19)
+    original_price: str | None = Field(default=None, pattern=r"^(0|[1-9][0-9]*)$", max_length=19)
+    material: str = Field(min_length=1, max_length=255)
+    stretch_factor: float = Field(default=1.0, ge=0.5, le=2.0)
+    size_chart: dict[str, dict[str, float]] = Field(default_factory=dict)
+    available_sizes: list[str] = Field(min_length=1)
+    colors: list[ColorOptionInput] = Field(default_factory=list)
+    image_url: str = Field(min_length=1, max_length=500)
+    asset_3d_id: str | None = Field(default=None, max_length=100)
+    fitting_mode: str = Field(default="body_refit", min_length=1, max_length=50)
+    description: str | None = Field(default=None, max_length=2000)
+    is_active: bool = True
+
+    @field_validator("price", "original_price")
+    @classmethod
+    def check_money_range(cls, value: str | None) -> str | None:
+        if value is not None and int(value) > MAX_MONEY:
+            raise ValueError("Price exceeds BIGINT range")
+        return value
+
+    @field_validator("available_sizes")
+    @classmethod
+    def check_sizes(cls, value: list[str]) -> list[str]:
+        cleaned = [s.strip() for s in value if s.strip()]
+        if not cleaned:
+            raise ValueError("At least one size is required")
+        return cleaned
+
+
+class AdminProductUpdateInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=255)
+    brand: str = Field(min_length=1, max_length=100)
+    category: str = Field(min_length=1, max_length=50)
+    gender: Literal["menswear", "womenswear", "unisex"] = "unisex"
+    price: str = Field(pattern=r"^(0|[1-9][0-9]*)$", max_length=19)
+    original_price: str | None = Field(default=None, pattern=r"^(0|[1-9][0-9]*)$", max_length=19)
+    material: str = Field(min_length=1, max_length=255)
+    stretch_factor: float = Field(default=1.0, ge=0.5, le=2.0)
+    size_chart: dict[str, dict[str, float]] = Field(default_factory=dict)
+    available_sizes: list[str] = Field(min_length=1)
+    colors: list[ColorOptionInput] = Field(default_factory=list)
+    image_url: str = Field(min_length=1, max_length=500)
+    asset_3d_id: str | None = Field(default=None, max_length=100)
+    fitting_mode: str = Field(default="body_refit", min_length=1, max_length=50)
+    description: str | None = Field(default=None, max_length=2000)
+    is_active: bool = True
+
+    @field_validator("price", "original_price")
+    @classmethod
+    def check_money_range(cls, value: str | None) -> str | None:
+        if value is not None and int(value) > MAX_MONEY:
+            raise ValueError("Price exceeds BIGINT range")
+        return value
+
+    @field_validator("available_sizes")
+    @classmethod
+    def check_sizes(cls, value: list[str]) -> list[str]:
+        cleaned = [s.strip() for s in value if s.strip()]
+        if not cleaned:
+            raise ValueError("At least one size is required")
+        return cleaned
+
+
+class AdminProductStatusInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    is_active: bool
+
+
+class AdminUserRoleInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: Literal["user", "admin"]
+
+
+class AdminCreateUserInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    full_name: str = Field(min_length=2, max_length=120)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    role: Literal["user", "admin"] = "user"
+    is_verified: bool = True
+
+
+ALLOWED_IMAGE_FORMATS = {"PNG": ".png", "JPEG": ".jpg", "WEBP": ".webp"}
+MAX_UPLOAD_IMAGE_BYTES = 5 * 1024 * 1024
+
+
+def _product_view(
+    record: ProductRecord,
+    variant_count: int = 0,
+    total_stock: int = 0,
+) -> dict[str, Any]:
+    return {
+        "id": record.id,
+        "name": record.name,
+        "brand": record.brand,
+        "category": record.category,
+        "gender": record.gender,
+        "price": money_string(record.price),
+        "original_price": money_string(record.original_price) if record.original_price is not None else None,
+        "material": record.material,
+        "stretch_factor": record.stretch_factor,
+        "size_chart": record.size_chart,
+        "available_sizes": record.available_sizes,
+        "colors": record.colors,
+        "image_url": record.image_url,
+        "asset_3d_id": record.asset_3d_id,
+        "fitting_mode": record.fitting_mode,
+        "description": record.description,
+        "is_active": record.is_active,
+        "variant_count": variant_count,
+        "total_stock": total_stock,
+        "created_at": ensure_utc(record.created_at).isoformat(),
+        "updated_at": ensure_utc(record.updated_at).isoformat(),
+    }
+
+
+@router.get("/analytics")
+def admin_analytics(
+    request: Request,
+    days: int = Query(default=14, ge=7, le=90),
+    _: UserRecord = Depends(require_admin),
+):
+    now = utc_now()
+    start_day = (now - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
+
+    with request.app.state.sessions() as db:
+        orders = db.scalars(select(OrderRecord)).all()
+        total_orders = len(orders)
+        orders_by_status: dict[str, int] = {
+            "pending": 0,
+            "confirmed": 0,
+            "packing": 0,
+            "shipping": 0,
+            "delivered": 0,
+            "cancelled": 0,
+        }
+        paid_revenue = 0
+        gmv_non_cancelled = 0
+        daily_buckets: dict[str, dict[str, int]] = {}
+        for offset in range(days):
+            day_key = (start_day + timedelta(days=offset)).strftime("%Y-%m-%d")
+            daily_buckets[day_key] = {"revenue": 0, "orders": 0}
+
+        for order in orders:
+            orders_by_status[order.order_status] = orders_by_status.get(order.order_status, 0) + 1
+            if order.order_status != "cancelled":
+                gmv_non_cancelled += int(order.total_amount)
+            if order.payment_status == "paid":
+                paid_revenue += int(order.total_amount)
+            created = ensure_utc(order.created_at)
+            if created >= start_day:
+                key = created.strftime("%Y-%m-%d")
+                if key in daily_buckets:
+                    daily_buckets[key]["orders"] += 1
+                    if order.order_status != "cancelled":
+                        daily_buckets[key]["revenue"] += int(order.total_amount)
+
+        daily_series = [
+            {
+                "date": day_key,
+                "revenue": money_string(bucket["revenue"]),
+                "orders": bucket["orders"],
+            }
+            for day_key, bucket in daily_buckets.items()
+        ]
+
+        top_rows = db.execute(
+            select(
+                OrderItemRecord.product_name_snapshot,
+                func.sum(OrderItemRecord.quantity).label("units"),
+                func.sum(OrderItemRecord.subtotal).label("revenue"),
+            )
+            .join(OrderRecord, OrderItemRecord.order_id == OrderRecord.id)
+            .where(OrderRecord.order_status != "cancelled")
+            .group_by(OrderItemRecord.product_name_snapshot)
+            .order_by(func.sum(OrderItemRecord.quantity).desc())
+            .limit(5)
+        ).all()
+        top_products = [
+            {
+                "product_name": row[0],
+                "units_sold": int(row[1] or 0),
+                "revenue": money_string(int(row[2] or 0)),
+            }
+            for row in top_rows
+        ]
+
+        total_products = int(db.scalar(select(func.count(ProductRecord.id))) or 0)
+        active_products = int(
+            db.scalar(select(func.count(ProductRecord.id)).where(ProductRecord.is_active.is_(True))) or 0
+        )
+        total_variants = int(db.scalar(select(func.count(ProductVariantRecord.id))) or 0)
+        low_stock_variants = int(
+            db.scalar(
+                select(func.count(ProductVariantRecord.id)).where(
+                    ProductVariantRecord.is_active.is_(True),
+                    ProductVariantRecord.stock_quantity > 0,
+                    ProductVariantRecord.stock_quantity <= LOW_STOCK_THRESHOLD,
+                )
+            )
+            or 0
+        )
+        out_of_stock_variants = int(
+            db.scalar(
+                select(func.count(ProductVariantRecord.id)).where(
+                    ProductVariantRecord.is_active.is_(True),
+                    ProductVariantRecord.stock_quantity == 0,
+                )
+            )
+            or 0
+        )
+
+        def _count_by_status(model: Any) -> dict[str, int]:
+            rows = db.execute(select(model.status, func.count()).group_by(model.status)).all()
+            return {str(st): int(cnt) for st, cnt in rows}
+
+        body_stats = _count_by_status(BodyRecord)
+        tryon_stats = _count_by_status(JobRecord)
+        image_tryon_stats = _count_by_status(ImageTryOnRecord)
+
+        return SuccessResponse(
+            data={
+                "days": days,
+                "commerce": {
+                    "total_orders": total_orders,
+                    "paid_revenue": money_string(paid_revenue),
+                    "gmv_non_cancelled": money_string(gmv_non_cancelled),
+                    "orders_by_status": orders_by_status,
+                    "daily_series": daily_series,
+                    "top_products": top_products,
+                },
+                "catalog": {
+                    "total_products": total_products,
+                    "active_products": active_products,
+                    "total_variants": total_variants,
+                    "low_stock_variants": low_stock_variants,
+                    "out_of_stock_variants": out_of_stock_variants,
+                    "low_stock_threshold": LOW_STOCK_THRESHOLD,
+                },
+                "tryon": {
+                    "bodies_total": sum(body_stats.values()),
+                    "bodies_by_status": body_stats,
+                    "tryon_jobs_total": sum(tryon_stats.values()),
+                    "tryon_jobs_by_status": tryon_stats,
+                    "image_tryon_jobs_total": sum(image_tryon_stats.values()),
+                    "image_tryon_jobs_by_status": image_tryon_stats,
+                },
+            }
+        )
+
+
+@router.get("/products")
+def admin_list_products(
+    request: Request,
+    search: str | None = Query(default=None, max_length=120),
+    category: str | None = Query(default=None, max_length=50),
+    brand: str | None = Query(default=None, max_length=100),
+    is_active: bool | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    _: UserRecord = Depends(require_admin),
+):
+    with request.app.state.sessions() as db:
+        stmt = select(ProductRecord)
+        if search and search.strip():
+            term = f"%{search.strip()}%"
+            stmt = stmt.where(
+                or_(
+                    ProductRecord.id.ilike(term),
+                    ProductRecord.name.ilike(term),
+                    ProductRecord.brand.ilike(term),
+                )
+            )
+        if category:
+            stmt = stmt.where(ProductRecord.category == category)
+        if brand:
+            stmt = stmt.where(ProductRecord.brand == brand)
+        if is_active is not None:
+            stmt = stmt.where(ProductRecord.is_active.is_(is_active))
+
+        total = int(db.scalar(select(func.count()).select_from(stmt.subquery())) or 0)
+        rows = db.scalars(
+            stmt.order_by(ProductRecord.created_at.desc(), ProductRecord.id.asc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        ).all()
+
+        product_ids = [r.id for r in rows]
+        variant_agg: dict[str, tuple[int, int]] = {}
+        if product_ids:
+            agg_rows = db.execute(
+                select(
+                    ProductVariantRecord.product_id,
+                    func.count(ProductVariantRecord.id),
+                    func.coalesce(func.sum(ProductVariantRecord.stock_quantity), 0),
+                )
+                .where(ProductVariantRecord.product_id.in_(product_ids))
+                .group_by(ProductVariantRecord.product_id)
+            ).all()
+            variant_agg = {str(pid): (int(cnt), int(stk)) for pid, cnt, stk in agg_rows}
+
+        items = [
+            _product_view(r, *variant_agg.get(r.id, (0, 0)))
+            for r in rows
+        ]
+        return SuccessResponse(
+            data={
+                "items": items,
+                "total": total,
+                "page": page,
+                "page_size": page_size,
+            }
+        )
+
+
+@router.post("/products", status_code=201)
+def admin_create_product(
+    payload: AdminProductCreateInput,
+    request: Request,
+    admin: UserRecord = Depends(require_admin),
+):
+    with request.app.state.sessions.begin() as db:
+        if db.get(ProductRecord, payload.id) is not None:
+            raise AppException(409, "PRODUCT_EXISTS", f"Sản phẩm với mã '{payload.id}' đã tồn tại.")
+
+        row = ProductRecord(
+            id=payload.id,
+            name=payload.name,
+            brand=payload.brand,
+            category=payload.category,
+            gender=payload.gender,
+            price=int(payload.price),
+            original_price=int(payload.original_price) if payload.original_price is not None else None,
+            material=payload.material,
+            stretch_factor=payload.stretch_factor,
+            size_chart=payload.size_chart,
+            available_sizes=payload.available_sizes,
+            colors=[c.model_dump() for c in payload.colors],
+            image_url=payload.image_url,
+            asset_3d_id=payload.asset_3d_id or None,
+            fitting_mode=payload.fitting_mode,
+            description=payload.description,
+            is_active=payload.is_active,
+        )
+        db.add(row)
+        db.flush()
+        db.add(
+            AuthAuditLogRecord(
+                user_id=admin.id,
+                email=admin.email,
+                event_type="admin_product_created",
+                success=True,
+                detail=f"product_id={row.id}",
+            )
+        )
+        return SuccessResponse(data=_product_view(row))
+
+
+@router.put("/products/{product_id}")
+def admin_update_product(
+    product_id: str,
+    payload: AdminProductUpdateInput,
+    request: Request,
+    admin: UserRecord = Depends(require_admin),
+):
+    with request.app.state.sessions.begin() as db:
+        row = db.get(ProductRecord, product_id)
+        if row is None:
+            raise AppException(404, "PRODUCT_NOT_FOUND", "Không tìm thấy sản phẩm.")
+
+        row.name = payload.name
+        row.brand = payload.brand
+        row.category = payload.category
+        row.gender = payload.gender
+        row.price = int(payload.price)
+        row.original_price = int(payload.original_price) if payload.original_price is not None else None
+        row.material = payload.material
+        row.stretch_factor = payload.stretch_factor
+        row.size_chart = payload.size_chart
+        row.available_sizes = payload.available_sizes
+        row.colors = [c.model_dump() for c in payload.colors]
+        row.image_url = payload.image_url
+        row.asset_3d_id = payload.asset_3d_id or None
+        row.fitting_mode = payload.fitting_mode
+        row.description = payload.description
+        row.is_active = payload.is_active
+        row.updated_at = utc_now()
+        db.flush()
+        db.add(
+            AuthAuditLogRecord(
+                user_id=admin.id,
+                email=admin.email,
+                event_type="admin_product_updated",
+                success=True,
+                detail=f"product_id={row.id}",
+            )
+        )
+        return SuccessResponse(data=_product_view(row))
+
+
+@router.patch("/products/{product_id}/status")
+def admin_toggle_product_status(
+    product_id: str,
+    payload: AdminProductStatusInput,
+    request: Request,
+    admin: UserRecord = Depends(require_admin),
+):
+    with request.app.state.sessions.begin() as db:
+        row = db.get(ProductRecord, product_id)
+        if row is None:
+            raise AppException(404, "PRODUCT_NOT_FOUND", "Không tìm thấy sản phẩm.")
+        row.is_active = payload.is_active
+        row.updated_at = utc_now()
+        db.flush()
+        db.add(
+            AuthAuditLogRecord(
+                user_id=admin.id,
+                email=admin.email,
+                event_type="admin_product_status_changed",
+                success=True,
+                detail=f"product_id={row.id},is_active={row.is_active}",
+            )
+        )
+        return SuccessResponse(data=_product_view(row))
+
+
+@router.get("/jobs")
+def admin_list_jobs(
+    request: Request,
+    kind: Literal["image_tryon", "tryon", "body"] = Query(default="image_tryon"),
+    status: str | None = Query(default=None, max_length=32),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    _: UserRecord = Depends(require_admin),
+):
+    with request.app.state.sessions() as db:
+        if kind == "image_tryon":
+            stmt = select(ImageTryOnRecord)
+            if status:
+                stmt = stmt.where(ImageTryOnRecord.status == status)
+            total = int(db.scalar(select(func.count()).select_from(stmt.subquery())) or 0)
+            rows = db.scalars(
+                stmt.order_by(ImageTryOnRecord.created_at.desc())
+                .offset((page - 1) * page_size)
+                .limit(page_size)
+            ).all()
+            items = [
+                {
+                    "id": r.job_id,
+                    "kind": "image_tryon",
+                    "body_id": r.body_id,
+                    "status": r.status,
+                    "source": "image_tryon",
+                    "method": (r.request_json or {}).get("garment_type", "auto"),
+                    "attempt_count": r.attempt_count,
+                    "duration_ms": None,
+                    "error": r.error_json,
+                    "created_at": ensure_utc(r.created_at).isoformat(),
+                    "updated_at": ensure_utc(r.updated_at).isoformat(),
+                }
+                for r in rows
+            ]
+        elif kind == "tryon":
+            stmt = select(JobRecord)
+            if status:
+                stmt = stmt.where(JobRecord.status == status)
+            total = int(db.scalar(select(func.count()).select_from(stmt.subquery())) or 0)
+            rows = db.scalars(
+                stmt.order_by(JobRecord.created_at.desc())
+                .offset((page - 1) * page_size)
+                .limit(page_size)
+            ).all()
+            items = [
+                {
+                    "id": r.job_id,
+                    "kind": "tryon",
+                    "body_id": r.body_id,
+                    "status": r.status,
+                    "source": r.source,
+                    "method": f"{r.garment_id} ({r.method})",
+                    "attempt_count": 1,
+                    "duration_ms": r.duration_ms,
+                    "error": r.error_json,
+                    "created_at": ensure_utc(r.created_at).isoformat(),
+                    "updated_at": ensure_utc(r.updated_at).isoformat(),
+                }
+                for r in rows
+            ]
+        else:
+            stmt = select(BodyRecord)
+            if status:
+                stmt = stmt.where(BodyRecord.status == status)
+            total = int(db.scalar(select(func.count()).select_from(stmt.subquery())) or 0)
+            rows = db.scalars(
+                stmt.order_by(BodyRecord.created_at.desc())
+                .offset((page - 1) * page_size)
+                .limit(page_size)
+            ).all()
+            items = [
+                {
+                    "id": r.body_id,
+                    "kind": "body",
+                    "body_id": r.body_id,
+                    "status": r.status,
+                    "source": r.source,
+                    "method": f"{r.kind} / {r.method}",
+                    "attempt_count": 1,
+                    "duration_ms": None,
+                    "error": {"code": r.error_code} if r.error_code else None,
+                    "created_at": ensure_utc(r.created_at).isoformat(),
+                    "updated_at": ensure_utc(r.updated_at).isoformat(),
+                }
+                for r in rows
+            ]
+
+        return SuccessResponse(
+            data={
+                "items": items,
+                "total": total,
+                "page": page,
+                "page_size": page_size,
+                "kind": kind,
+            }
+        )
+
+
+@router.get("/users/{user_id}/summary")
+def admin_user_summary(
+    user_id: str,
+    request: Request,
+    _: UserRecord = Depends(require_admin),
+):
+    with request.app.state.sessions() as db:
+        target = db.get(UserRecord, user_id)
+        if target is None:
+            raise AppException(404, "USER_NOT_FOUND", "Không tìm thấy người dùng.")
+
+        orders = db.scalars(
+            select(OrderRecord)
+            .where(OrderRecord.user_id == user_id)
+            .order_by(OrderRecord.created_at.desc())
+        ).all()
+        addresses = db.scalars(
+            select(UserAddressRecord)
+            .where(UserAddressRecord.user_id == user_id)
+            .order_by(UserAddressRecord.is_default.desc(), UserAddressRecord.created_at.desc())
+        ).all()
+
+        total_spent = sum(int(o.total_amount) for o in orders if o.order_status != "cancelled")
+        return SuccessResponse(
+            data={
+                "id": target.id,
+                "email": target.email,
+                "name": target.full_name,
+                "role": target.role,
+                "provider": target.provider,
+                "is_verified": target.is_verified,
+                "is_active": target.is_active,
+                "body_profile": target.body_profile_json,
+                "created_at": ensure_utc(target.created_at).isoformat(),
+                "last_login_at": ensure_utc(target.last_login_at).isoformat() if target.last_login_at else None,
+                "orders_count": len(orders),
+                "total_spent": money_string(total_spent),
+                "recent_orders": [
+                    {
+                        "id": o.id,
+                        "order_number": o.order_number,
+                        "order_status": o.order_status,
+                        "payment_status": o.payment_status,
+                        "total_amount": money_string(o.total_amount),
+                        "created_at": ensure_utc(o.created_at).isoformat(),
+                    }
+                    for o in orders[:5]
+                ],
+                "addresses": [
+                    {
+                        "id": a.id,
+                        "recipient_name": a.recipient_name,
+                        "phone": a.phone,
+                        "full_address": f"{a.address_detail}, {a.ward}, {a.district}, {a.province}",
+                        "is_default": a.is_default,
+                    }
+                    for a in addresses
+                ],
+            }
+        )
+
+
+@router.post("/products/upload-image", status_code=201)
+async def admin_upload_product_image(
+    request: Request,
+    file: UploadFile = File(...),
+    admin: UserRecord = Depends(require_admin),
+):
+    content = await file.read(MAX_UPLOAD_IMAGE_BYTES + 1)
+    if not content:
+        raise AppException(400, "EMPTY_IMAGE", "File ảnh trống.")
+    if len(content) > MAX_UPLOAD_IMAGE_BYTES:
+        raise AppException(413, "IMAGE_TOO_LARGE", "Ảnh sản phẩm vượt quá giới hạn 5 MB.")
+
+    try:
+        with Image.open(BytesIO(content)) as img:
+            img.verify()
+            fmt = (img.format or "").upper()
+    except (UnidentifiedImageError, OSError) as exc:
+        raise AppException(400, "INVALID_IMAGE", "File tải lên không phải ảnh hợp lệ (PNG/JPG/WEBP).") from exc
+
+    ext = ALLOWED_IMAGE_FORMATS.get(fmt)
+    if not ext:
+        raise AppException(415, "UNSUPPORTED_IMAGE_FORMAT", "Chỉ hỗ trợ định dạng PNG, JPEG hoặc WEBP.")
+
+    upload_dir: Path = request.app.state.settings.managed_asset_dir / "product_images"
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    filename = f"{uuid4().hex}{ext}"
+    (upload_dir / filename).write_bytes(content)
+
+    with request.app.state.sessions.begin() as db:
+        db.add(
+            AuthAuditLogRecord(
+                user_id=admin.id,
+                email=admin.email,
+                event_type="admin_product_image_uploaded",
+                success=True,
+                detail=f"filename={filename},bytes={len(content)}",
+            )
+        )
+
+    return SuccessResponse(
+        data={
+            "filename": filename,
+            "image_url": f"/api/v1/products/images/{filename}",
+            "byte_size": len(content),
+        }
+    )
+
+
+@router.get("/storage")
+def admin_storage_summary(
+    request: Request,
+    _: UserRecord = Depends(require_admin),
+):
+    def _dir_stats(target: Path) -> dict[str, Any]:
+        if not target.exists():
+            return {"path": str(target), "file_count": 0, "total_bytes": 0, "total_mb": 0.0}
+        file_count = 0
+        total_bytes = 0
+        for item in target.rglob("*"):
+            if item.is_file():
+                try:
+                    total_bytes += item.stat().st_size
+                    file_count += 1
+                except OSError:
+                    continue
+        return {
+            "path": str(target.relative_to(PROJECT_ROOT)) if target.is_relative_to(PROJECT_ROOT) else str(target),
+            "file_count": file_count,
+            "total_bytes": total_bytes,
+            "total_mb": round(total_bytes / (1024 * 1024), 2),
+        }
+
+    outputs_dir = PROJECT_ROOT / "data" / "outputs"
+    assets_dir = request.app.state.settings.managed_asset_dir
+    outputs_stat = _dir_stats(outputs_dir)
+    assets_stat = _dir_stats(assets_dir)
+    return SuccessResponse(
+        data={
+            "outputs": outputs_stat,
+            "assets": assets_stat,
+            "total_mb": round(outputs_stat["total_mb"] + assets_stat["total_mb"], 2),
+        }
+    )
+
+
+@router.post("/jobs/image_tryon/{job_id}/retry")
+def admin_retry_image_tryon_job(
+    job_id: str,
+    request: Request,
+    admin: UserRecord = Depends(require_admin),
+):
+    with request.app.state.sessions.begin() as db:
+        job = db.get(ImageTryOnRecord, job_id)
+        if job is None:
+            raise AppException(404, "JOB_NOT_FOUND", "Không tìm thấy job.")
+        if job.status != "failed":
+            raise AppException(409, "JOB_NOT_FAILED", "Chỉ có thể thử lại job đang ở trạng thái failed.")
+        job.status = "pending"
+        job.error_json = None
+        job.leased_until = None
+        job.updated_at = utc_now()
+        db.flush()
+        db.add(
+            AuthAuditLogRecord(
+                user_id=admin.id,
+                email=admin.email,
+                event_type="admin_job_retried",
+                success=True,
+                detail=f"image_tryon_job={job.job_id}",
+            )
+        )
+        return SuccessResponse(data={"job_id": job.job_id, "status": job.status})
+
+
+@router.post("/jobs/image_tryon/{job_id}/cancel")
+def admin_cancel_image_tryon_job(
+    job_id: str,
+    request: Request,
+    admin: UserRecord = Depends(require_admin),
+):
+    with request.app.state.sessions.begin() as db:
+        job = db.get(ImageTryOnRecord, job_id)
+        if job is None:
+            raise AppException(404, "JOB_NOT_FOUND", "Không tìm thấy job.")
+        if job.status not in ("pending", "running"):
+            raise AppException(409, "JOB_NOT_CANCELLABLE", "Chỉ có thể hủy job đang pending hoặc running.")
+        job.status = "failed"
+        job.leased_until = None
+        job.error_json = {"code": "ADMIN_CANCELLED", "message": f"Hủy bởi quản trị viên ({admin.email})."}
+        job.updated_at = utc_now()
+        db.flush()
+        db.add(
+            AuthAuditLogRecord(
+                user_id=admin.id,
+                email=admin.email,
+                event_type="admin_job_cancelled",
+                success=True,
+                detail=f"image_tryon_job={job.job_id}",
+            )
+        )
+        return SuccessResponse(data={"job_id": job.job_id, "status": job.status})
+
+
+@router.post("/users", status_code=201)
+def admin_create_user(
+    payload: AdminCreateUserInput,
+    request: Request,
+    admin: UserRecord = Depends(require_admin),
+):
+    pw_error = validate_password_strength(payload.password)
+    if pw_error:
+        raise AppException(422, "WEAK_PASSWORD", pw_error)
+
+    normalized_email = str(payload.email).strip().lower()
+    with request.app.state.sessions.begin() as db:
+        existing = db.scalar(select(UserRecord).where(UserRecord.email == normalized_email))
+        if existing is not None:
+            raise AppException(409, "EMAIL_EXISTS", "Email này đã tồn tại trong hệ thống.")
+
+        user = UserRecord(
+            id=str(uuid4()),
+            email=normalized_email,
+            full_name=payload.full_name,
+            password_hash=hash_password(payload.password),
+            role=payload.role,
+            provider="local",
+            is_verified=payload.is_verified,
+            is_active=True,
+        )
+        db.add(user)
+        db.flush()
+        db.add(
+            AuthAuditLogRecord(
+                user_id=user.id,
+                email=user.email,
+                event_type="admin_user_created",
+                success=True,
+                detail=f"role={user.role} by {admin.id}",
+            )
+        )
+        return SuccessResponse(
+            data={
+                "id": user.id,
+                "email": user.email,
+                "name": user.full_name,
+                "role": user.role,
+                "is_verified": user.is_verified,
+                "is_active": user.is_active,
+            }
+        )
+
+
+@router.patch("/users/{user_id}/role")
+def admin_update_user_role(
+    user_id: str,
+    payload: AdminUserRoleInput,
+    request: Request,
+    admin: UserRecord = Depends(require_admin),
+):
+    if user_id == admin.id and payload.role != "admin":
+        raise AppException(400, "SELF_DEMOTION_FORBIDDEN", "Không thể tự hạ quyền quản trị của chính mình.")
+
+    with request.app.state.sessions.begin() as db:
+        target = db.get(UserRecord, user_id)
+        if target is None:
+            raise AppException(404, "USER_NOT_FOUND", "Không tìm thấy người dùng.")
+
+        if target.role == "admin" and payload.role != "admin":
+            other_admins = int(
+                db.scalar(
+                    select(func.count(UserRecord.id)).where(
+                        UserRecord.role == "admin",
+                        UserRecord.is_active.is_(True),
+                        UserRecord.id != target.id,
+                    )
+                )
+                or 0
+            )
+            if other_admins == 0:
+                raise AppException(400, "LAST_ADMIN_FORBIDDEN", "Hệ thống phải giữ lại ít nhất một quản trị viên đang hoạt động.")
+
+        old_role = target.role
+        target.role = payload.role
+        target.updated_at = utc_now()
+        db.flush()
+        db.add(
+            AuthAuditLogRecord(
+                user_id=target.id,
+                email=target.email,
+                event_type="admin_user_role_changed",
+                success=True,
+                detail=f"role={old_role}->{payload.role} by {admin.id}",
+            )
+        )
+        return SuccessResponse(
+            data={
+                "id": target.id,
+                "email": target.email,
+                "name": target.full_name,
+                "role": target.role,
+            }
+        )

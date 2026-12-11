@@ -5,8 +5,11 @@ Cung cấp các endpoint:
 - GET /api/v1/products/{id}: Lấy chi tiết thông số sản phẩm, bảng size và độ co giãn vải.
 """
 
+import re
+from pathlib import Path
 from typing import Annotated, Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -81,6 +84,21 @@ def list_products(
     ]
 
     return SuccessResponse(data=results)
+
+
+_SAFE_IMAGE_NAME_RE = re.compile(r"^[a-f0-9]{32}\.(png|jpg|webp)$")
+
+
+@router.get("/images/{filename}")
+def get_uploaded_product_image(filename: str, request: Request):
+    """Phục vụ ảnh sản phẩm do Admin tải lên từ thư mục managed_asset_dir/product_images."""
+    if not _SAFE_IMAGE_NAME_RE.match(filename):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy ảnh sản phẩm.")
+    upload_dir: Path = (request.app.state.settings.managed_asset_dir / "product_images").resolve()
+    target = (upload_dir / filename).resolve()
+    if not target.is_relative_to(upload_dir) or not target.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy ảnh sản phẩm.")
+    return FileResponse(target)
 
 
 @router.get("/{product_id}", response_model=SuccessResponse[ProductResponseSchema])

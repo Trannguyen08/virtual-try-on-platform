@@ -2,7 +2,7 @@
 from uuid import uuid4
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from backend.api.dependencies import require_admin
 from backend.core.errors import AppException
@@ -42,7 +42,7 @@ class Adjustment(BaseModel):
 
 
 def view(variant, product):
-    return {"id": variant.id, "product_id": variant.product_id, "sku": variant.sku,
+    return {"id": variant.id, "product_id": variant.product_id, "product_name": product.name, "product_brand": product.brand, "sku": variant.sku,
             "size": variant.size, "color": variant.color, "price": money_string(product.price if variant.price_override is None else variant.price_override),
             "price_override": money_string(variant.price_override) if variant.price_override is not None else None, "currency": "VND", "is_active": variant.is_active,
             "stock_quantity": variant.stock_quantity,
@@ -122,10 +122,42 @@ def adjust_inventory(variant_id: str, payload: Adjustment, request: Request, adm
 
 
 @router.get("/admin/inventory")
-def inventory(request: Request, page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100), admin: UserRecord = Depends(require_admin)):
+def inventory(
+    request: Request,
+    search: str | None = Query(default=None, max_length=120),
+    product_id: str | None = Query(default=None, max_length=100),
+    low_stock: bool = Query(default=False),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    admin: UserRecord = Depends(require_admin),
+):
     with request.app.state.sessions() as db:
-        rows = db.execute(select(ProductVariantRecord, ProductRecord).join(ProductRecord).order_by(ProductVariantRecord.sku).offset((page-1)*page_size).limit(page_size))
-        return SuccessResponse(data={"items": [view(row, product) for row, product in rows], "page": page, "page_size": page_size})
+        stmt = select(ProductVariantRecord, ProductRecord).join(ProductRecord)
+        if search and search.strip():
+            term = f"%{search.strip()}%"
+            stmt = stmt.where(
+                or_(
+                    ProductVariantRecord.sku.ilike(term),
+                    ProductRecord.name.ilike(term),
+                    ProductRecord.brand.ilike(term),
+                    ProductVariantRecord.color.ilike(term),
+                )
+            )
+        if product_id:
+            stmt = stmt.where(ProductVariantRecord.product_id == product_id)
+        if low_stock:
+            stmt = stmt.where(ProductVariantRecord.stock_quantity <= 5)
+
+        total = int(db.scalar(select(func.count()).select_from(stmt.subquery())) or 0)
+        rows = db.execute(stmt.order_by(ProductVariantRecord.sku).offset((page - 1) * page_size).limit(page_size))
+        return SuccessResponse(
+            data={
+                "items": [view(row, product) for row, product in rows],
+                "total": total,
+                "page": page,
+                "page_size": page_size,
+            }
+        )
 
 
 @router.get("/admin/variants/{variant_id}/inventory-history")

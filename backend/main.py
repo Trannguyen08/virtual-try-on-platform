@@ -18,7 +18,7 @@ from backend.api import (
     products,
     tryon,
 )
-from backend.api import commerce, shopping, orders
+from backend.api import admin_dashboard, commerce, shopping, orders
 from backend.core.config import Settings
 from backend.core.errors import register_error_handlers
 from backend.core.oauth_logging import configure_oauth_access_log_redaction
@@ -131,7 +131,7 @@ def create_app(
         if request.url.path.startswith("/api/auth"):
             response.headers.setdefault("Cache-Control", "no-store")
             response.headers.setdefault("Pragma", "no-cache")
-        if any(part in request.url.path for part in ("/body-builder/", "/image-jobs", "/garment3d/", "/api/v1/cart", "/api/v1/addresses", "/api/v1/orders", "/api/v1/checkout", "/api/v1/admin/orders")):
+        if any(part in request.url.path for part in ("/body-builder/", "/image-jobs", "/garment3d/", "/api/v1/cart", "/api/v1/addresses", "/api/v1/orders", "/api/v1/checkout", "/api/v1/admin/")):
             response.headers["Cache-Control"] = "private, no-store"
         return response
 
@@ -141,6 +141,7 @@ def create_app(
         allow_headers=["Content-Type", "Authorization", "Idempotency-Key"],
     )
     register_error_handlers(app)
+    app.include_router(admin_dashboard.router, prefix="/api/v1")
     app.include_router(orders.router, prefix="/api/v1")
     app.include_router(commerce.router, prefix="/api/v1")
     app.include_router(shopping.router, prefix="/api/v1")
