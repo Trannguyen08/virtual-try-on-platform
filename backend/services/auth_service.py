@@ -56,6 +56,7 @@ logger = logging.getLogger(__name__)
 
 GoogleTokenVerifier = Callable[[str, Settings], dict[str, Any]]
 GOOGLE_JWKS = jwt.PyJWKClient("https://www.googleapis.com/oauth2/v3/certs", timeout=10)
+GOOGLE_IAT_CLOCK_SKEW_SECONDS = 10
 
 ADMIN_CACHE_PREFIX = "vfit:auth:admin:"
 HIGH_RISK_AUDIT_EVENTS: tuple[str, ...] = (
@@ -84,11 +85,16 @@ def default_google_id_token_verifier(id_token: str, settings: Settings) -> dict[
         claims = jwt.decode(
             id_token, key, algorithms=["RS256"], audience=settings.google_client_id,
             issuer=["accounts.google.com", "https://accounts.google.com"],
-            options={"require": ["iss", "aud", "exp", "iat", "sub"]},
+            options={"require": ["iss", "aud", "exp", "iat", "sub"], "verify_iat": False},
         )
+        # Google and the local clock may differ slightly; expiration and nbf
+        # remain subject to PyJWT's strict checks without a general leeway.
+        issued_at = int(claims["iat"])
+        if issued_at > utc_now().timestamp() + GOOGLE_IAT_CLOCK_SKEW_SECONDS:
+            raise jwt.ImmatureSignatureError("Token issued too far in the future")
     except jwt.PyJWKClientConnectionError as exc:
         raise AppException(502, "GOOGLE_VERIFY_FAILED", "Không thể kết nối máy chủ xác thực Google.") from exc
-    except (jwt.PyJWTError, ValueError) as exc:
+    except (jwt.PyJWTError, ValueError, TypeError, OverflowError) as exc:
         raise AppException(401, "INVALID_GOOGLE_TOKEN", "Google token không hợp lệ hoặc đã hết hạn.") from exc
     audience = claims.get("aud")
     authorized_party = claims.get("azp")

@@ -129,3 +129,55 @@ def test_google_algorithm_and_azp_tc_oauth32b_09(keys, monkeypatch, mode):
     with pytest.raises(AppException) as exc:
         auth_service.default_google_id_token_verifier(token, Settings(google_client_id='test-client'))
     assert exc.value.status_code == 401
+
+
+@pytest.mark.parametrize('case', ['small_skew', 'large_skew', 'expired', 'future_nbf', 'invalid_iat'])
+def test_google_iat_clock_skew_tc_oauth32b_10(keys, monkeypatch, case):
+    """TC-OAUTH32B-10: allow small iat skew while rejecting expired and premature tokens."""
+    now = utc_now()
+    claims = {'iss': 'https://accounts.google.com', 'aud': 'test-client', 'sub': 'subject',
+              'iat': now + timedelta(seconds=3), 'exp': now + timedelta(minutes=5),
+              'email_verified': True}
+    if case == 'large_skew':
+        claims['iat'] = now + timedelta(seconds=60)
+    elif case == 'expired':
+        claims['iat'] = now - timedelta(minutes=5)
+        claims['exp'] = now - timedelta(seconds=1)
+    elif case == 'future_nbf':
+        claims['nbf'] = now + timedelta(seconds=60)
+    elif case == 'invalid_iat':
+        claims['iat'] = 'invalid'
+    token = jwt.encode(claims, keys, algorithm='RS256', headers={'kid': 'test'})
+    monkeypatch.setattr(auth_service.GOOGLE_JWKS, 'get_signing_key_from_jwt',
+                        lambda _: SimpleNamespace(key=keys.public_key()))
+    if case == 'small_skew':
+        assert auth_service.default_google_id_token_verifier(token, Settings(google_client_id='test-client'))['sub'] == 'subject'
+    else:
+        with pytest.raises(AppException) as exc:
+            auth_service.default_google_id_token_verifier(token, Settings(google_client_id='test-client'))
+        assert exc.value.error.code == 'INVALID_GOOGLE_TOKEN'
+
+
+def test_google_callback_small_clock_skew_tc_oauth32b_11(tmp_path, keys, monkeypatch):
+    """TC-OAUTH32B-11: a signed Google-like token with a small iat skew completes the callback."""
+    client, _ = _make_test_client(tmp_path, google_client_id='test-client',
+                                  google_verifier=auth_service.default_google_id_token_verifier)
+    monkeypatch.setattr(auth_service.GOOGLE_JWKS, 'get_signing_key_from_jwt',
+                        lambda _: SimpleNamespace(key=keys.public_key()))
+    with client:
+        start = client.get('/api/auth/google/login', follow_redirects=False)
+        params = parse_qs(urlparse(start.headers['location']).query)
+        now = utc_now()
+        claims = {'iss': 'https://accounts.google.com', 'aud': 'test-client',
+                  'sub': 'synthetic-clock-skew-user', 'email': 'clock-skew@example.com',
+                  'email_verified': True, 'nonce': params['nonce'][0],
+                  'iat': now + timedelta(seconds=3), 'exp': now + timedelta(minutes=5)}
+        token = jwt.encode(claims, keys, algorithm='RS256', headers={'kid': 'test'})
+        monkeypatch.setattr(auth_service.httpx, 'post',
+                            lambda *a, **k: SimpleNamespace(status_code=200, json=lambda: {'id_token': token}))
+        callback = client.get('/api/auth/google/callback',
+                              params={'code': 'synthetic-code', 'state': params['state'][0]},
+                              follow_redirects=False)
+        assert callback.status_code == 302
+        assert 'google_success' in callback.headers['location']
+        assert client.post('/api/auth/refresh').status_code == 200
