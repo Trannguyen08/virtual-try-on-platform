@@ -1,0 +1,522 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { ArrowDownUp, Download, Edit3, History, Plus, RefreshCw, Search, X } from 'lucide-react';
+import {
+  adminApi,
+  AdminInventoryItem,
+  AdminProduct,
+  downloadCsv,
+  InventoryMovementItem,
+} from '../../api/adminApi';
+import { formatMoney } from '../../api/money';
+import { useToast } from '../../context/ToastContext';
+
+export const AdminInventory: React.FC = () => {
+  const { showToast } = useToast();
+  const [items, setItems] = useState<AdminInventoryItem[]>([]);
+  const [products, setProducts] = useState<AdminProduct[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  // Variant create/edit modal
+  const [variantModalOpen, setVariantModalOpen] = useState(false);
+  const [editingVariant, setEditingVariant] = useState<AdminInventoryItem | null>(null);
+  const [vProductId, setVProductId] = useState('');
+  const [vSku, setVSku] = useState('');
+  const [vSize, setVSize] = useState('M');
+  const [vColor, setVColor] = useState('Đen');
+  const [vPriceOverride, setVPriceOverride] = useState('');
+  const [vActive, setVActive] = useState(true);
+  const [savingVariant, setSavingVariant] = useState(false);
+
+  // Stock adjustment modal
+  const [adjustTarget, setAdjustTarget] = useState<AdminInventoryItem | null>(null);
+  const [adjustQty, setAdjustQty] = useState('10');
+  const [adjustReason, setAdjustReason] = useState('Nhập kho bổ sung');
+  const [adjusting, setAdjusting] = useState(false);
+
+  // Movement history modal
+  const [historyTarget, setHistoryTarget] = useState<AdminInventoryItem | null>(null);
+  const [historyRows, setHistoryRows] = useState<InventoryMovementItem[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await adminApi.listInventory({
+        page,
+        page_size: 15,
+        search: search.trim() || undefined,
+        low_stock: lowStockOnly || undefined,
+      });
+      setItems(data.items);
+      setTotal(data.total ?? data.items.length);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Không thể tải danh sách tồn kho');
+    } finally {
+      setLoading(false);
+    }
+  }, [page, search, lowStockOnly]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    adminApi
+      .listProducts({ page: 1, page_size: 100 })
+      .then((res) => {
+        setProducts(res.items);
+        if (res.items.length > 0 && !vProductId) {
+          setVProductId(res.items[0].id);
+        }
+      })
+      .catch(() => {
+        /* ignore */
+      });
+  }, [vProductId]);
+
+  const openCreateVariant = () => {
+    setEditingVariant(null);
+    setVSku('');
+    setVSize('M');
+    setVColor('Đen');
+    setVPriceOverride('');
+    setVActive(true);
+    setVariantModalOpen(true);
+  };
+
+  const openEditVariant = (item: AdminInventoryItem) => {
+    setEditingVariant(item);
+    setVProductId(item.product_id);
+    setVSku(item.sku);
+    setVSize(item.size);
+    setVColor(item.color);
+    setVPriceOverride(item.price_override ? String(item.price_override) : '');
+    setVActive(item.is_active);
+    setVariantModalOpen(true);
+  };
+
+  const handleSaveVariant = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingVariant(true);
+    try {
+      const payload = {
+        sku: vSku.trim().toUpperCase(),
+        size: vSize.trim(),
+        color: vColor.trim(),
+        price_override: vPriceOverride.trim() ? vPriceOverride.trim() : null,
+        is_active: vActive,
+      };
+      if (editingVariant) {
+        await adminApi.updateVariant(editingVariant.id, payload);
+        showToast(`Đã cập nhật SKU ${payload.sku}.`, 'success', 3000);
+      } else {
+        if (!vProductId) throw new Error('Vui lòng chọn sản phẩm.');
+        await adminApi.createVariant(vProductId, payload);
+        showToast(`Đã tạo SKU mới ${payload.sku}.`, 'success', 3000);
+      }
+      setVariantModalOpen(false);
+      await load();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Lưu biến thể thất bại.', 'error', 4000);
+    } finally {
+      setSavingVariant(false);
+    }
+  };
+
+  const handleAdjustStock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adjustTarget) return;
+    const qty = Number.parseInt(adjustQty, 10);
+    if (!Number.isFinite(qty) || qty === 0) {
+      showToast('Số lượng điều chỉnh phải là số nguyên khác 0.', 'error', 3500);
+      return;
+    }
+    setAdjusting(true);
+    try {
+      const res = await adminApi.adjustInventory(adjustTarget.id, qty, adjustReason.trim());
+      showToast(
+        `Đã cập nhật kho ${adjustTarget.sku}: tồn mới ${res.stock_quantity}.`,
+        'success',
+        3500,
+      );
+      setAdjustTarget(null);
+      await load();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Điều chỉnh kho thất bại.', 'error', 4000);
+    } finally {
+      setAdjusting(false);
+    }
+  };
+
+  const openHistory = async (item: AdminInventoryItem) => {
+    setHistoryTarget(item);
+    setHistoryRows([]);
+    setLoadingHistory(true);
+    try {
+      const rows = await adminApi.inventoryHistory(item.id, 1);
+      setHistoryRows(rows);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể tải lịch sử kho.', 'error', 3500);
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
+  const handleExportCsv = () => {
+    downloadCsv(
+      `inventory-page-${page}.csv`,
+      ['SKU', 'Sản phẩm', 'Thương hiệu', 'Size', 'Màu', 'Giá bán (VND)', 'Tồn kho', 'Trạng thái'],
+      items.map((it) => [
+        it.sku,
+        it.product_name || it.product_id,
+        it.product_brand || '',
+        it.size,
+        it.color,
+        it.price,
+        it.stock_quantity,
+        it.is_active ? 'Đang bán' : 'Tạm ngưng',
+      ]),
+    );
+  };
+
+  const totalPages = Math.max(1, Math.ceil(total / 15));
+
+  return (
+    <div className="adm-panel">
+      <div className="adm-panel-head">
+        <div>
+          <h2 className="adm-panel-title">Quản lý Kho & Biến thể (SKU)</h2>
+          <p className="adm-panel-sub">
+            Theo dõi tồn kho theo từng size/màu, nhập-xuất kho có ghi nhận lý do và xem lịch sử biến động.
+          </p>
+        </div>
+        <div className="adm-actions">
+          <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={handleExportCsv} disabled={!items.length}>
+            <Download size={14} aria-hidden="true" />
+            <span>Xuất CSV</span>
+          </button>
+          <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={() => void load()} disabled={loading}>
+            <RefreshCw size={14} aria-hidden="true" />
+            <span>Làm mới</span>
+          </button>
+          <button type="button" className="ds-btn ds-btn--primary ds-btn--sm" onClick={openCreateVariant}>
+            <Plus size={14} aria-hidden="true" />
+            <span>Thêm SKU</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="adm-toolbar">
+        <div className="adm-search-wrap">
+          <span className="adm-search-icon">
+            <Search className="vfit-svg-visible" size={15} />
+          </span>
+          <input
+            type="text"
+            className="adm-input"
+            placeholder="Tìm theo SKU, tên sản phẩm hoặc màu sắc..."
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
+
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.84rem', cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={lowStockOnly}
+            onChange={(e) => {
+              setLowStockOnly(e.target.checked);
+              setPage(1);
+            }}
+          />
+          <span>Chỉ hiện SKU sắp hết / hết hàng (≤ 5)</span>
+        </label>
+      </div>
+
+      {error ? <p className="ds-alert ds-alert--error">{error}</p> : null}
+
+      {loading ? (
+        <div className="adm-empty-box">Đang tải dữ liệu kho…</div>
+      ) : items.length === 0 ? (
+        <div className="adm-empty-box">Chưa có biến thể SKU nào phù hợp.</div>
+      ) : (
+        <div className="adm-table-wrap">
+          <table className="adm-table">
+            <thead>
+              <tr>
+                <th>SKU</th>
+                <th>Sản phẩm</th>
+                <th>Size / Màu</th>
+                <th>Giá bán</th>
+                <th>Tồn kho</th>
+                <th>Trạng thái</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((it) => {
+                const stockBadge =
+                  it.stock_quantity === 0 ? 'fail' : it.stock_quantity <= 5 ? 'warn' : 'ok';
+                const stockLabel =
+                  it.stock_quantity === 0
+                    ? 'Hết hàng (0)'
+                    : it.stock_quantity <= 5
+                      ? `Sắp hết (${it.stock_quantity})`
+                      : `${it.stock_quantity}`;
+                return (
+                  <tr key={it.id}>
+                    <td><code>{it.sku}</code></td>
+                    <td>
+                      <div className="adm-user-name">{it.product_name || it.product_id}</div>
+                      {it.product_brand ? <div className="adm-user-email">{it.product_brand}</div> : null}
+                    </td>
+                    <td>
+                      <span className="adm-tag neutral">{it.size}</span>{' '}
+                      <span style={{ fontSize: '0.82rem', color: '#475569' }}>{it.color}</span>
+                    </td>
+                    <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>
+                      {formatMoney(it.price)}
+                      {it.price_override ? <div className="adm-user-email">Giá riêng</div> : null}
+                    </td>
+                    <td>
+                      <span className={`adm-tag ${stockBadge}`}>{stockLabel}</span>
+                    </td>
+                    <td>
+                      <span className={`adm-tag ${it.is_active ? 'ok' : 'neutral'}`}>
+                        {it.is_active ? 'Đang bán' : 'Tạm ngưng'}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="adm-actions">
+                        <button
+                          type="button"
+                          className="adm-icon-btn success"
+                          onClick={() => {
+                            setAdjustTarget(it);
+                            setAdjustQty('10');
+                            setAdjustReason('Nhập kho bổ sung');
+                          }}
+                          title="Nhập / xuất kho"
+                          aria-label={`Điều chỉnh kho ${it.sku}`}
+                        >
+                          <ArrowDownUp className="vfit-svg-visible" size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="adm-icon-btn"
+                          onClick={() => void openHistory(it)}
+                          title="Lịch sử biến động kho"
+                          aria-label={`Lịch sử kho ${it.sku}`}
+                        >
+                          <History className="vfit-svg-visible" size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="adm-icon-btn"
+                          onClick={() => openEditVariant(it)}
+                          title="Chỉnh sửa biến thể"
+                          aria-label={`Sửa ${it.sku}`}
+                        >
+                          <Edit3 className="vfit-svg-visible" size={15} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <div className="adm-pagination">
+        <div className="adm-pagination-info">
+          Tổng <strong>{total}</strong> SKU · Trang <strong>{page}</strong> / {totalPages}
+        </div>
+        <div className="adm-pagination-controls">
+          <button type="button" className="adm-page-btn" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+            Trước
+          </button>
+          <button type="button" className="adm-page-btn" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+            Sau
+          </button>
+        </div>
+      </div>
+
+      {/* Create / Edit Variant Modal */}
+      {variantModalOpen ? (
+        <div className="adm-modal-backdrop" role="dialog" aria-modal="true" aria-label="Biến thể SKU">
+          <div className="adm-modal">
+            <div className="adm-modal-head">
+              <h3>{editingVariant ? `Chỉnh sửa SKU: ${editingVariant.sku}` : 'Thêm biến thể SKU mới'}</h3>
+              <button type="button" className="adm-icon-btn" onClick={() => setVariantModalOpen(false)}>
+                <X size={16} />
+              </button>
+            </div>
+            <form onSubmit={(e) => void handleSaveVariant(e)} className="adm-modal-body">
+              {!editingVariant ? (
+                <div className="ds-field">
+                  <label className="ds-label">Sản phẩm</label>
+                  <select className="ds-select" value={vProductId} onChange={(e) => setVProductId(e.target.value)} required>
+                    {products.map((p) => (
+                      <option key={p.id} value={p.id}>{p.name} ({p.brand})</option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+
+              <div className="adm-form-grid" style={{ marginTop: '0.6rem' }}>
+                <div className="ds-field">
+                  <label className="ds-label">Mã SKU (in hoa, A-Z 0-9 - _)</label>
+                  <input
+                    className="ds-input"
+                    required
+                    placeholder="VD: CM-TEE-BLK-M"
+                    value={vSku}
+                    onChange={(e) => setVSku(e.target.value.toUpperCase())}
+                  />
+                </div>
+                <div className="ds-field">
+                  <label className="ds-label">Size</label>
+                  <input className="ds-input" required value={vSize} onChange={(e) => setVSize(e.target.value)} />
+                </div>
+                <div className="ds-field">
+                  <label className="ds-label">Màu sắc</label>
+                  <input className="ds-input" required value={vColor} onChange={(e) => setVColor(e.target.value)} />
+                </div>
+                <div className="ds-field">
+                  <label className="ds-label">Giá riêng (VND, để trống dùng giá SP)</label>
+                  <input
+                    className="ds-input"
+                    pattern="^(0|[1-9][0-9]*)$"
+                    value={vPriceOverride}
+                    onChange={(e) => setVPriceOverride(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.75rem', fontSize: '0.85rem' }}>
+                <input type="checkbox" checked={vActive} onChange={(e) => setVActive(e.target.checked)} />
+                <span>Đang mở bán SKU này</span>
+              </label>
+
+              <div className="adm-modal-foot">
+                <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={() => setVariantModalOpen(false)}>
+                  Hủy
+                </button>
+                <button type="submit" className="ds-btn ds-btn--primary ds-btn--sm" disabled={savingVariant}>
+                  {savingVariant ? 'Đang lưu…' : 'Lưu SKU'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Adjust Stock Modal */}
+      {adjustTarget ? (
+        <div className="adm-modal-backdrop" role="dialog" aria-modal="true" aria-label="Điều chỉnh tồn kho">
+          <div className="adm-modal">
+            <div className="adm-modal-head">
+              <h3>Nhập / Xuất kho: {adjustTarget.sku}</h3>
+              <button type="button" className="adm-icon-btn" onClick={() => setAdjustTarget(null)}>
+                <X size={16} />
+              </button>
+            </div>
+            <form onSubmit={(e) => void handleAdjustStock(e)} className="adm-modal-body">
+              <p className="adm-panel-sub" style={{ marginBottom: '0.75rem' }}>
+                Tồn kho hiện tại: <strong>{adjustTarget.stock_quantity}</strong>. Nhập số dương (+10) để nhập kho hoặc số âm (-3) để xuất/kiểm kê.
+              </p>
+              <div className="ds-field">
+                <label className="ds-label">Số lượng thay đổi (+/-)</label>
+                <input
+                  type="number"
+                  className="ds-input"
+                  required
+                  value={adjustQty}
+                  onChange={(e) => setAdjustQty(e.target.value)}
+                />
+              </div>
+              <div className="ds-field" style={{ marginTop: '0.65rem' }}>
+                <label className="ds-label">Lý do điều chỉnh</label>
+                <input
+                  className="ds-input"
+                  required
+                  value={adjustReason}
+                  onChange={(e) => setAdjustReason(e.target.value)}
+                />
+              </div>
+              <div className="adm-modal-foot">
+                <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={() => setAdjustTarget(null)}>
+                  Hủy
+                </button>
+                <button type="submit" className="ds-btn ds-btn--primary ds-btn--sm" disabled={adjusting}>
+                  {adjusting ? 'Đang cập nhật…' : 'Xác nhận kho'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+
+      {/* History Modal */}
+      {historyTarget ? (
+        <div className="adm-modal-backdrop" role="dialog" aria-modal="true" aria-label="Lịch sử kho">
+          <div className="adm-modal adm-modal--wide">
+            <div className="adm-modal-head">
+              <h3>Lịch sử kho: {historyTarget.sku}</h3>
+              <button type="button" className="adm-icon-btn" onClick={() => setHistoryTarget(null)}>
+                <X size={16} />
+              </button>
+            </div>
+            <div className="adm-modal-body">
+              {loadingHistory ? (
+                <div className="adm-empty-box">Đang tải lịch sử…</div>
+              ) : historyRows.length === 0 ? (
+                <div className="adm-empty-box">Chưa có biến động kho nào.</div>
+              ) : (
+                <div className="adm-table-wrap">
+                  <table className="adm-table">
+                    <thead>
+                      <tr>
+                        <th>Thời gian</th>
+                        <th>Biến động</th>
+                        <th>Tồn sau điều chỉnh</th>
+                        <th>Lý do</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {historyRows.map((row) => (
+                        <tr key={row.id}>
+                          <td style={{ whiteSpace: 'nowrap', fontSize: '0.8rem', color: '#64748b' }}>
+                            {new Date(row.created_at).toLocaleString('vi-VN')}
+                          </td>
+                          <td>
+                            <span className={`adm-tag ${row.quantity > 0 ? 'ok' : 'warn'}`}>
+                              {row.quantity > 0 ? `+${row.quantity}` : row.quantity}
+                            </span>
+                          </td>
+                          <td style={{ fontWeight: 600 }}>{row.balance_after}</td>
+                          <td>{row.reason}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+};

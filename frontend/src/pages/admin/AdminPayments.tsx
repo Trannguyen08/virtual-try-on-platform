@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Eye, RefreshCw, Search } from 'lucide-react';
+import { CheckCircle2, Download, Eye, RefreshCw, RotateCcw, Search, XCircle } from 'lucide-react';
+import { downloadCsv } from '../../api/adminApi';
 import { OrderDetail, OrderStatus, ordersApi } from '../../api/ordersApi';
 import { formatMoney } from '../../api/money';
-import { PaymentEvent, paymentsApi, Refund } from '../../api/paymentsApi';
+import { PaymentAttempt, PaymentEvent, paymentsApi, Refund } from '../../api/paymentsApi';
 
 const ORDER_STATUS_LABELS: Record<string, string> = {
   pending: 'Chờ xác nhận',
@@ -46,15 +47,22 @@ function paymentStatusClass(status: string): string {
 }
 
 export function AdminPayments() {
+  const [subTab, setSubTab] = useState<'orders' | 'reconciliation'>('orders');
   const [orders, setOrders] = useState<OrderDetail[]>([]);
+  const [reconItems, setReconItems] = useState<PaymentAttempt[]>([]);
+  const [reconTotal, setReconTotal] = useState(0);
   const [selected, setSelected] = useState<OrderDetail | null>(null);
   const [events, setEvents] = useState<PaymentEvent[]>([]);
   const [refunds, setRefunds] = useState<Refund[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<OrderStatus | ''>('');
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState<'unpaid' | 'pending' | 'paid' | ''>('');
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [reason, setReason] = useState('');
+  const [cancelNote, setCancelNote] = useState('');
+  const [refundAmount, setRefundAmount] = useState('');
+  const [refundReason, setRefundReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -64,13 +72,32 @@ export function AdminPayments() {
       page,
       page_size: 10,
       ...(search.trim() ? { order_number: search.trim() } : {}),
-      ...(statusFilter ? { order_status: statusFilter } : {}),
+      ...(statusFilter ? { status: statusFilter } : {}),
+      ...(paymentStatusFilter ? { payment_status: paymentStatusFilter } : {}),
     });
     setOrders(result.items);
     setTotal(result.total);
-  }, [page, search, statusFilter]);
+  }, [page, search, statusFilter, paymentStatusFilter]);
+
+  const loadReconciliation = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await paymentsApi.reconciliation(1, 30);
+      setReconItems(res.items);
+      setReconTotal(res.total);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Không thể tải hàng đợi đối soát');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
+    if (subTab === 'reconciliation') {
+      void loadReconciliation();
+      return;
+    }
     let active = true;
     setLoading(true);
     setError('');
@@ -79,7 +106,8 @@ export function AdminPayments() {
         page,
         page_size: 10,
         ...(search.trim() ? { order_number: search.trim() } : {}),
-        ...(statusFilter ? { order_status: statusFilter } : {}),
+        ...(statusFilter ? { status: statusFilter } : {}),
+        ...(paymentStatusFilter ? { payment_status: paymentStatusFilter } : {}),
       })
       .then((result) => {
         if (active) {
@@ -96,7 +124,7 @@ export function AdminPayments() {
     return () => {
       active = false;
     };
-  }, [page, search, statusFilter]);
+  }, [page, search, statusFilter, paymentStatusFilter, subTab, loadReconciliation]);
 
   const detail = async (id: string) => {
     setBusy(true);
@@ -143,19 +171,61 @@ export function AdminPayments() {
     }
   };
 
-  const advanceOrderStatus = async (nextStatus: OrderStatus) => {
+  const advanceOrderStatus = async (nextStatus: OrderStatus, note?: string) => {
     if (!selected || busy || typeof ordersApi.adminUpdateStatus !== 'function') return;
     setBusy(true);
     setError('');
     try {
-      const updated = await ordersApi.adminUpdateStatus(selected.id, nextStatus);
+      const updated = await ordersApi.adminUpdateStatus(selected.id, nextStatus, note);
       setSelected(updated);
+      setCancelNote('');
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Không thể cập nhật trạng thái đơn hàng');
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleCancelOrder = async () => {
+    if (!selected || busy || !cancelNote.trim()) return;
+    if (!window.confirm(`Hủy đơn hàng ${selected.order_number} với lý do "${cancelNote.trim()}"?`)) return;
+    await advanceOrderStatus('cancelled', cancelNote.trim());
+  };
+
+  const handleCreateRefund = async () => {
+    if (!selected?.payment_id || !refundAmount.trim() || !refundReason.trim() || busy) return;
+    if (!window.confirm(`Tạo yêu cầu hoàn tiền ${formatMoney(refundAmount.trim())} cho đơn ${selected.order_number}?`)) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const idempotencyKey = `adm-refund-${selected.payment_id.slice(0, 8)}-${Date.now()}`;
+      await paymentsApi.createRefund(selected.payment_id, refundAmount.trim(), refundReason.trim(), idempotencyKey);
+      setRefunds(await paymentsApi.refunds(selected.payment_id));
+      setRefundAmount('');
+      setRefundReason('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Không thể tạo yêu cầu hoàn tiền');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleExportCsv = () => {
+    downloadCsv(
+      `orders-page-${page}.csv`,
+      ['Mã đơn', 'Trạng thái đơn', 'Phương thức', 'Thanh toán', 'Tổng tiền (VND)', 'Tạo lúc'],
+      orders.map((o) => [
+        o.order_number,
+        ORDER_STATUS_LABELS[o.order_status] || o.order_status,
+        o.payment_method || '',
+        PAYMENT_STATUS_LABELS[o.payment_status] || o.payment_status,
+        o.total_amount,
+        new Date(o.created_at).toLocaleString('vi-VN'),
+      ]),
+    );
   };
 
   const totalPages = Math.max(1, Math.ceil(total / 10));
@@ -169,17 +239,49 @@ export function AdminPayments() {
             <h2 className="adm-panel-title">Đơn hàng và thanh toán</h2>
             <p className="adm-panel-sub">Quản lý vòng đời đơn hàng, đối soát và xác nhận thu tiền COD.</p>
           </div>
-          <button
-            type="button"
-            className="ds-btn ds-btn--secondary ds-btn--sm"
-            disabled={busy || loading}
-            onClick={() => void load()}
-          >
-            <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>Làm mới</span>
-          </button>
+          <div className="adm-actions">
+            <button
+              type="button"
+              className="ds-btn ds-btn--secondary ds-btn--sm"
+              disabled={busy || loading || !orders.length}
+              onClick={handleExportCsv}
+            >
+              <Download size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>Xuất CSV</span>
+            </button>
+            <button
+              type="button"
+              className="ds-btn ds-btn--secondary ds-btn--sm"
+              disabled={busy || loading}
+              onClick={() => void (subTab === 'orders' ? load() : loadReconciliation())}
+            >
+              <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>Làm mới</span>
+            </button>
+          </div>
         </div>
 
+        <div style={{ padding: '0 1.25rem 0.75rem' }}>
+          <div className="adm-subtabs">
+            <button
+              type="button"
+              className={`adm-subtab${subTab === 'orders' ? ' active' : ''}`}
+              onClick={() => setSubTab('orders')}
+            >
+              Danh sách đơn hàng ({total})
+            </button>
+            <button
+              type="button"
+              className={`adm-subtab${subTab === 'reconciliation' ? ' active' : ''}`}
+              onClick={() => setSubTab('reconciliation')}
+            >
+              Hàng đợi đối soát ({reconTotal})
+            </button>
+          </div>
+        </div>
+
+        {subTab === 'orders' ? (
+          <>
         <div className="adm-toolbar" style={{ padding: '0 1.25rem 1rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'end' }}>
           <div className="ds-field" style={{ flex: '1 1 220px', maxWidth: '300px' }}>
             <label htmlFor="adm-order-search" className="ds-label">
@@ -225,6 +327,26 @@ export function AdminPayments() {
                   {label}
                 </option>
               ))}
+            </select>
+          </div>
+
+          <div className="ds-field" style={{ minWidth: '170px' }}>
+            <label htmlFor="adm-payment-status-filter" className="ds-label">
+              Thanh toán
+            </label>
+            <select
+              id="adm-payment-status-filter"
+              className="ds-select"
+              value={paymentStatusFilter}
+              onChange={(e) => {
+                setPaymentStatusFilter(e.target.value as 'unpaid' | 'pending' | 'paid' | '');
+                setPage(1);
+              }}
+            >
+              <option value="">Tất cả thanh toán</option>
+              <option value="unpaid">Chưa thanh toán</option>
+              <option value="pending">Đang xử lý</option>
+              <option value="paid">Đã thanh toán</option>
             </select>
           </div>
         </div>
@@ -321,6 +443,47 @@ export function AdminPayments() {
             Trang sau
           </button>
         </div>
+          </>
+        ) : (
+          <div style={{ padding: '0 1.25rem 1.25rem' }}>
+            {loading ? (
+              <p role="status" style={{ color: 'var(--color-text-secondary)', margin: 0 }}>Đang tải hàng đợi đối soát…</p>
+            ) : reconItems.length === 0 ? (
+              <div className="adm-empty-box">Không có giao dịch nào đang chờ đối soát.</div>
+            ) : (
+              <div className="adm-table-wrap">
+                <table className="adm-table">
+                  <thead>
+                    <tr>
+                      <th>Payment ID</th>
+                      <th>Order ID</th>
+                      <th>Cổng / Phương thức</th>
+                      <th>Trạng thái</th>
+                      <th>Số tiền</th>
+                      <th>Thời gian</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {reconItems.map((p) => (
+                      <tr key={p.id}>
+                        <td><code>{p.id.slice(0, 12)}…</code></td>
+                        <td><code>{p.order_id.slice(0, 12)}…</code></td>
+                        <td>{p.provider || p.payment_method}</td>
+                        <td>
+                          <span className="adm-tag warn">{PAYMENT_STATUS_LABELS[p.status] || p.status}</span>
+                        </td>
+                        <td style={{ fontWeight: 600 }}>{formatMoney(p.amount)}</td>
+                        <td style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                          {new Date(p.created_at).toLocaleString('vi-VN')}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {selected ? (
@@ -415,6 +578,69 @@ export function AdminPayments() {
                   <span>{busy ? 'Đang xử lý…' : 'Xác nhận đã thu COD'}</span>
                 </button>
               </div>
+            </div>
+          ) : null}
+
+          {selected.order_status !== 'delivered' && selected.order_status !== 'cancelled' ? (
+            <div style={{ padding: '0.85rem', borderRadius: 'var(--radius-md)', backgroundColor: '#fff1f2', border: '1px solid #fecdd3', marginBottom: '1rem', display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'end' }}>
+              <div className="ds-field" style={{ flex: '1 1 220px' }}>
+                <label htmlFor="adm-cancel-note" className="ds-label">
+                  Hủy đơn hàng (nhập lý do bắt buộc)
+                </label>
+                <input
+                  id="adm-cancel-note"
+                  className="ds-input"
+                  value={cancelNote}
+                  maxLength={255}
+                  placeholder="Ví dụ: Khách yêu cầu hủy / Hết hàng đột xuất…"
+                  onChange={(e) => setCancelNote(e.target.value)}
+                />
+              </div>
+              <button
+                type="button"
+                className="ds-btn ds-btn--secondary ds-btn--sm"
+                style={{ color: '#be123c', borderColor: '#fda4af' }}
+                disabled={busy || !cancelNote.trim()}
+                onClick={() => void handleCancelOrder()}
+              >
+                <XCircle size={15} aria-hidden="true" />
+                <span>Hủy đơn</span>
+              </button>
+            </div>
+          ) : null}
+
+          {selected.payment_status === 'paid' && selected.payment_id ? (
+            <div style={{ padding: '0.85rem', borderRadius: 'var(--radius-md)', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', marginBottom: '1rem', display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'end' }}>
+              <div className="ds-field" style={{ width: '160px' }}>
+                <label htmlFor="adm-refund-amount" className="ds-label">Số tiền hoàn (VND)</label>
+                <input
+                  id="adm-refund-amount"
+                  className="ds-input"
+                  placeholder={String(selected.total_amount)}
+                  value={refundAmount}
+                  onChange={(e) => setRefundAmount(e.target.value.replace(/[^0-9]/g, ''))}
+                />
+              </div>
+              <div className="ds-field" style={{ flex: '1 1 220px' }}>
+                <label htmlFor="adm-refund-reason" className="ds-label">Lý do hoàn tiền</label>
+                <input
+                  id="adm-refund-reason"
+                  className="ds-input"
+                  maxLength={180}
+                  placeholder="Ví dụ: Hoàn tiền sản phẩm lỗi size…"
+                  value={refundReason}
+                  onChange={(e) => setRefundReason(e.target.value)}
+                />
+              </div>
+              <button
+                type="button"
+                className="ds-btn ds-btn--secondary ds-btn--sm"
+                disabled={busy || !refundAmount.trim() || !refundReason.trim()}
+                onClick={() => void handleCreateRefund()}
+              >
+                <RotateCcw size={14} aria-hidden="true" />
+                <span>Tạo hoàn tiền</span>
+              </button>
             </div>
           ) : null}
 
