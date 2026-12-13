@@ -26,6 +26,22 @@ export interface Garment3DPageProps {
   onSelectProductForTryOn?: (product: Product, size?: string) => void;
 }
 
+async function persistentPreview(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, 768 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Cannot prepare garment preview');
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/webp', 0.82);
+  } finally {
+    bitmap.close();
+  }
+}
+
 export const Garment3DPage: React.FC<Garment3DPageProps> = ({
   onNavigateTryOn,
   onSelectProductForTryOn,
@@ -67,7 +83,7 @@ export const Garment3DPage: React.FC<Garment3DPageProps> = ({
     setActionNotice('');
   };
 
-  const createProductPayload = (): Product | null => {
+  const createProductPayload = async (): Promise<Product | null> => {
     if (!generation?.assets?.glb_url) return null;
     const templateConfig: Record<string, { garmentId: string; category: Product['category'] }> = {
       tshirt: { garmentId: 'mpfb-tshirt', category: 't_shirt' },
@@ -84,7 +100,10 @@ export const Garment3DPage: React.FC<Garment3DPageProps> = ({
     const label = GARMENT_TYPE_LABELS[resolvedGarmentType] || 'Trang phục';
     const name = customName.trim() || `${label} 3D tự tạo`;
 
-    const textureUrl = generation.assets.thumbnail_url || (files.front ? URL.createObjectURL(files.front) : '/images/mpfb-tshirt.svg');
+    // The local reconstruction thumbnail contains the segmented garment and
+    // transparency. The normalized front image still contains its backdrop.
+    const textureUrl = generation.assets.thumbnail_url
+      || (files.front ? await persistentPreview(files.front) : '/images/mpfb-tshirt.svg');
 
     return {
       id: `custom-${Date.now()}`,
@@ -117,8 +136,8 @@ export const Garment3DPage: React.FC<Garment3DPageProps> = ({
     };
   };
 
-  const handleAddToWardrobe = () => {
-    const customProduct = createProductPayload();
+  const handleAddToWardrobe = async () => {
+    const customProduct = await createProductPayload();
     if (!customProduct) return;
     customGarmentStorage.saveCustomGarment(customProduct);
     favoriteStorage.addFavorite(customProduct.id);
@@ -126,8 +145,8 @@ export const Garment3DPage: React.FC<Garment3DPageProps> = ({
     setActionNotice('✨ Đã thêm vào Tủ đồ thử thành công! Bạn có thể vào phòng Thử đồ để mặc.');
   };
 
-  const handleTryOnNow = () => {
-    const customProduct = createProductPayload();
+  const handleTryOnNow = async () => {
+    const customProduct = await createProductPayload();
     if (!customProduct) return;
     customGarmentStorage.saveCustomGarment(customProduct);
     favoriteStorage.addFavorite(customProduct.id);

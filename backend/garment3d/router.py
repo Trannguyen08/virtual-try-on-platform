@@ -189,6 +189,14 @@ async def get_thumbnail(request: Request, generation_id: str) -> FileResponse:
     return FileResponse(path, media_type="image/png", filename=f"{generation_id}.png")
 
 
+@router.get("/artifacts/{generation_id}/front.png", response_class=FileResponse)
+async def get_front_image(request: Request, generation_id: str) -> FileResponse:
+    path = service_from(request).artifact(generation_id, "front")
+    if path is None:
+        raise HTTPException(status_code=404, detail="Front image not found")
+    return FileResponse(path, media_type="image/png", filename=f"{generation_id}-front.png")
+
+
 @router.get(
     "/artifacts/{generation_id}/garment-metadata.json",
     response_class=FileResponse,

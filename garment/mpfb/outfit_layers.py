@@ -7,6 +7,7 @@ def layer_top_over_pants(top, bottom, clearance_m):
     import bmesh
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
+    from .studio_templates import regularize_upper_hem
 
     upper = [top.matrix_world @ vertex.co for vertex in top.data.vertices]
     lower = [bottom.matrix_world @ vertex.co for vertex in bottom.data.vertices]
@@ -18,12 +19,16 @@ def layer_top_over_pants(top, bottom, clearance_m):
     if hem >= waistband:
         return {'adjusted_vertices': 0, 'reason': 'no_layer_overlap'}
 
+    # Level the torso opening before solving overlap. A later vertical move
+    # could push the newly cleared hem back through the waistband.
+    hem_vertices = regularize_upper_hem(top)
+
     # A large face may cross the waistband even when its corners clear it.
     # Subdivide the covered portion only. BMesh interpolates UVs and deform weights.
     bm = bmesh.new()
     try:
         bm.from_mesh(top.data)
-        band_edges = [edge for edge in bm.edges if all(
+        band_edges = [edge for edge in bm.edges if not edge.is_boundary and all(
             (top.matrix_world @ vertex.co).z <= waistband + .08 for vertex in edge.verts
         ) and edge.calc_length() > .012]
         if band_edges:
@@ -32,6 +37,7 @@ def layer_top_over_pants(top, bottom, clearance_m):
     finally:
         bm.free()
     upper = [top.matrix_world @ vertex.co for vertex in top.data.vertices]
+    hem = min(point.z for point in upper if abs(point.x) < .12)
 
     faces = [tuple(face.vertices) for face in bottom.data.polygons]
     tree = BVHTree.FromPolygons(lower, faces)
@@ -45,6 +51,22 @@ def layer_top_over_pants(top, bottom, clearance_m):
     radial = {}
     shifts = [0.0] * len(upper)
     limited = 0
+    def required_clearance(point, direction, length):
+        outside = 0.0
+        for delta in (-.015, 0, .015):
+            height = point.z + delta
+            if height > waistband:
+                continue
+            center = Vector((center_x, center_y, height))
+            hit, _, _, distance = tree.ray_cast(
+                center + direction*ray_radius, -direction, ray_radius,
+            )
+            if hit is not None:
+                outside = max(outside, ray_radius-distance+clearance_m+.003-length)
+        hem_room = max(0.0, min(1.0, (waistband - point.z)/.15))
+        limit = .025 + (max_shift-.025)*hem_room
+        return max(0.0, outside), limit
+
     for i, point in enumerate(upper):
         if not hem-.02 <= point.z <= waistband + .08:
             continue
@@ -54,22 +76,33 @@ def layer_top_over_pants(top, bottom, clearance_m):
             continue
         direction /= length
         radial[i] = direction
-        # Sample nearby heights too, which leaves room for triangles that span
-        # the rim of a sloped waistband. Attenuate the support above the rim.
-        outside = 0.0
-        for delta in (-.015, 0, .015):
-            height = point.z + delta
-            if height > waistband:
-                continue
-            center = Vector((center_x, center_y, height))
-            hit, _, _, distance = tree.ray_cast(center + direction*ray_radius, -direction, ray_radius)
-            if hit is not None:
-                # Account for the chord between neighboring cloth vertices.
-                outside = max(outside, ray_radius-distance+clearance_m+.003-length)
-        hem_room = max(0.0, min(1.0, (waistband - point.z)/.15))
-        limit = .025 + (max_shift-.025)*hem_room
+        outside, limit = required_clearance(point, direction, length)
         shifts[i] = min(limit, outside)
         limited += outside > limit
+
+    # A triangle can intersect the waistband although every corner clears it.
+    # Add its centre requirement to its corners before the local smoothing pass.
+    top.data.calc_loop_triangles()
+    face_adjustments = 0
+    for triangle in top.data.loop_triangles:
+        indices = triangle.vertices
+        if not all(index in radial for index in indices):
+            continue
+        center_point = sum((upper[index] for index in indices), Vector()) / 3
+        if not hem-.02 <= center_point.z <= waistband + .08:
+            continue
+        direction = Vector((center_point.x-center_x, center_point.y-center_y, 0))
+        length = direction.length
+        if length < .03 or abs(center_point.x-center_x) > .33:
+            continue
+        direction /= length
+        outside, limit = required_clearance(center_point, direction, length)
+        limited += outside > limit
+        needed = min(limit, outside)
+        if needed > max(shifts[index] for index in indices) + 1e-5:
+            face_adjustments += 1
+        for index in indices:
+            shifts[index] = max(shifts[index], needed)
 
     neighbors = [[] for _ in shifts]
     for edge in top.data.edges:
@@ -87,7 +120,11 @@ def layer_top_over_pants(top, bottom, clearance_m):
         if shifts[i] > 1e-5:
             top.data.vertices[i].co = inverse @ (upper[i] + direction*shifts[i])
     top.data.update()
+    # Keep the already prepared hem height. Re-levelling after the radial solve
+    # bends the back rim into the trousers and creates a visible wavy band.
     top['vto_layering'] = 'untucked_over_selected_pants'
     return {'adjusted_vertices': sum(shift > 1e-5 for shift in shifts),
+            'hem_regularized_vertices': hem_vertices,
+            'face_adjustments': face_adjustments,
             'clearance_m': clearance_m, 'max_shift_m': round(max(shifts), 6),
             'shift_limit_m': max_shift, 'limited_vertices': limited}
