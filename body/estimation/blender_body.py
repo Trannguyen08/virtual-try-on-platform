@@ -227,7 +227,44 @@ def make_native_clothing(params, source, entry):
     if len(humans) != 1 or not humans[0].data.shape_keys:
         raise ValueError("BODY_REFIT_DATA_INVALID: expected one unbaked MPFB basemesh")
     human = humans[0]
+    underlayer = params.get('underlayer')
+    bottom_meshes = []
+    if underlayer:
+        from garment.mpfb.catalog import resolve_catalog_entry
+
+        bottom_entry = resolve_catalog_entry(underlayer['garment_id'])
+        if bottom_entry is None or bottom_entry['category'] != 'pants':
+            raise ValueError('GARMENT_UNDERLAYER_INVALID')
+        before = set(bpy.context.scene.objects)
+        fit_native_garments(human, services, bottom_entry, underlayer)
+        bottom_meshes = [obj for obj in bpy.context.scene.objects if obj not in before
+                         and obj.type == 'MESH' and obj.get('vto_garment_source') == 'mhclo_body_refit']
+        if len(bottom_meshes) != 1:
+            raise ValueError('GARMENT_UNDERLAYER_INVALID: expected one fitted pants mesh')
+    before = set(bpy.context.scene.objects)
     report = fit_native_garments(human, services, entry, params)
+    if bottom_meshes:
+        from garment.mpfb.collection_geometry import collection_product
+        from garment.mpfb.outfit_layers import layer_top_over_pants
+
+        top_meshes = [obj for obj in bpy.context.scene.objects if obj not in before
+                      and obj.type == 'MESH' and obj.get('vto_garment_source') == 'mhclo_body_refit']
+        top = collection_product(params.get('product_id')) or {}
+        bottom = collection_product(underlayer['product_id'])
+        top_mm = top.get('fabric_profile', {}).get('thickness_mm', .6)
+        bottom_mm = bottom.get('fabric_profile', {}).get('thickness_mm', .9)
+        clearance = min(.006, max(.002, .001 + (top_mm + bottom_mm) / 2000))
+        report['layering'] = dict(underlayer=underlayer['product_id'], size=underlayer['size'],
+                                  surfaces=[layer_top_over_pants(obj, bottom_meshes[0], clearance)
+                                            for obj in top_meshes])
+        from garment.mpfb.collection_geometry import correct_collection_collision
+        report['final_body_collision'] = [
+            correct_collection_collision(
+                obj, human, upper_torso=True, localized=True,
+                visual_limit_m=.018,
+            ) for obj in top_meshes
+        ]
+        bpy.data.objects.remove(bottom_meshes[0], do_unlink=True)
     report["body_job_id"] = Path(source).stem
     report["body_scene_sha256"] = hashlib.sha256(native.read_bytes()).hexdigest()
     report["body_generator_sha256"] = bpy.context.scene.get("vto_body_script_sha256")
@@ -248,12 +285,10 @@ def make_clothing(params, source):
 
     entry = resolve_catalog_entry(params.get("garment_id", ""))
     if entry is not None:
-        if params.get("size") not in entry.get("sizes", []) and "M" in entry.get("sizes", []):
-            params["size"] = "M"
         if entry.get("engine") == "gltf_reference":
             from garment.external.alignment import make_reference_clothing
 
-            return make_reference_clothing(params, source, entry)
+            return make_reference_clothing({**params, "size": params.get("template_size", params["size"])}, source, entry)
         return make_native_clothing(params, source, entry)
     bpy.ops.import_scene.gltf(filepath=source)
     body_objects = [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
@@ -354,6 +389,10 @@ def main():
         make_body(params, native_output=output.with_suffix(".blend"))
     else:
         report = make_clothing(params, args.source)
+    if args.action != "body":
+        for obj in bpy.context.scene.objects:
+            if obj.type == "MESH" and obj.get("vto_garment_source") == "mhclo_body_refit":
+                obj.name = "VTO_GARMENT_" + obj.name
     bpy.ops.export_scene.gltf(filepath=args.output, export_format="GLB",
                               export_apply=False, export_yup=True, export_skins=True, export_morph=False)
     if report is not None:

@@ -650,6 +650,8 @@ def main():
 
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
+    for obj in garment_objects:
+        obj.name = "VTO_GARMENT_" + obj.name
     bpy.ops.export_scene.gltf(
         filepath=str(output), export_format="GLB", export_apply=True,
         export_yup=True, export_materials="EXPORT",

@@ -16,15 +16,20 @@ def test_curated_counts_and_retained_products_tc_gar_02():
     """Test Case ID: TC-GAR-02. Preserve three originals and add 20 unique assets."""
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     catalog = json.loads(DEFAULT_CATALOG.read_text(encoding="utf-8"))["garments"]
-    collection = [item for item in catalog if item.get("collection") == manifest["collection"]]
-    retained = {item["id"] for item in catalog if item not in collection}
+    source_ids = {item["id"] for item in manifest["products"]}
+    collection = [item for item in catalog if item["id"] in source_ids]
+    # Other registered collections may coexist with this installed source pack.
+    originals = {"mpfb-aotest-hoodie", "mpfb-tshirt", "mpfb-pants"}
+    retained = {item["id"] for item in catalog if item["id"] in originals}
+    pack_catalog = collection + [item for item in catalog if item["id"] in originals]
     assert retained == {"mpfb-aotest-hoodie", "mpfb-tshirt", "mpfb-pants"}
-    assert len(catalog) == len({item["assets"][0] for item in catalog}) == 23
+    assert len(catalog) == len({item["id"] for item in catalog})
+    assert len(pack_catalog) == 23
     assert len(collection) == len(manifest["products"]) == 20
     assert sum(item["category"] == "pants" for item in collection) == 10
     assert sum(item["category"] != "pants" for item in collection) == 10
     public = DEFAULT_CATALOG.parents[2] / "frontend/public"
-    for item in catalog:
+    for item in pack_catalog:
         preview = public / item["thumbnail_url"].lstrip("/")
         assert preview.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
         assert item["author"] and item["license"]

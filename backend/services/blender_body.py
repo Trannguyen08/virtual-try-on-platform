@@ -83,8 +83,9 @@ class BlenderBodyJobs:
                     parameters["garment_id"] = entry["id"]
                     req_size = parameters.get("size", "M")
                     if req_size not in entry.get("sizes", []) and "M" in entry.get("sizes", []):
-                        parameters["size"] = "M"
-                    validate_choice(entry, entry["category"], parameters.get("size"))
+                        req_size = "M"
+                    parameters["template_size"] = req_size
+                    validate_choice(entry, entry["category"], req_size)
                     resolve_assets(entry)
                     needs_native_body = entry.get("engine", "mhclo") == "mhclo"
                     native_scene = OUTPUT / f"{source_id}.blend" if source_id else None
@@ -127,15 +128,27 @@ class BlenderBodyJobs:
                 if re.fullmatch(r"[a-f0-9]{32}", job_id):
                     glb_path = OUTPUT / f"{job_id}.glb"
                     if glb_path.is_file():
+                        report_path = glb_path.with_suffix('.refit.json')
+                        report = {}
+                        if report_path.is_file():
+                            try:
+                                report = json.loads(report_path.read_text(encoding='utf-8'))
+                            except (OSError, ValueError) as exc:
+                                raise AppException(404, 'JOB_NOT_FOUND', 'Blender refit report is unavailable') from exc
+                        method = report.get('method')
+                        is_clothing = method in {'blender_mpfb_refit', 'blender_gltf_reference'}
+                        is_body = not is_clothing and glb_path.with_suffix('.blend').is_file()
+                        if not is_body and not is_clothing:
+                            raise AppException(404, 'JOB_NOT_FOUND', 'Blender job not found')
                         job = {
                             "job_id": job_id,
-                            "body_id": job_id,
-                            "action": "body",
+                            "body_id": job_id if is_body else None,
+                            "action": "body" if is_body else "clothing",
                             "status": "completed",
-                            "source_id": None,
-                            "asset_url": f"/api/body-builder/jobs/{job_id}/asset",
+                            "source_id": report.get('body_job_id') if is_clothing else None,
+                            "asset_url": f"/api/body-builder/assets/{job_id}.glb",
                             "error": None,
-                            "method": "mpfb",
+                            "method": "blender_mpfb" if is_body else method,
                             "source": "module",
                         }
                         self._jobs[job_id] = job
