@@ -101,3 +101,40 @@ Khi thực hiện kiểm thử cho bất kỳ task nào, copy cấu trúc bảng
 | **TC-INT-05** | INT-05 | E2E | Baseline Real E2E (Ảnh thật $\rightarrow$ Đo đạc $\rightarrow$ Draping $\rightarrow$ Geometry Fit) | Chạy thử nghiệm trên $\ge 10$ ảnh người thật; tỉ lệ thành công $\ge 90\%$. | *Chờ thực hiện* |
 | **TC-INT-06** | INT-06 | Integration | M4 AI Size Recommender $\leftrightarrow$ M3 API | Tích hợp model học máy dự đoán Size; tự động fallback về rule-based khi lỗi. | *Chờ thực hiện* |
 | **TC-INT-07** | INT-07 | Integration | M4 AI Fit Predictor $\leftrightarrow$ M3 API | Trả về đồng thời điểm Geometry Score và AI Predicted Score. | *Chờ thực hiện* |
+
+
+### Bằng chứng tích hợp sản phẩm 2026-12-04
+
+- TC-FIT-PRODUCT-01–05 trong tests/unit/fit/test_product_fit.py kiểm tra độ nhạy theo số đo, thiếu dữ liệu, route duy nhất, ánh xạ đỉnh và API đọc số đo/bảng size đã lưu. PASS.
+- Chạy pytest cho test_product_fit, test_ai_api, test_dynamic_size_advisor, test_fit. 41/41 PASS.
+- Các suite backend, products API, image try-on và compose try-on PASS.
+- TypeScript và Vite build PASS. Vite còn cảnh báo bundle trên 500 kB.
+- Chạy Blender ngoài sandbox tạo body MPFB và mặc mpfb-tshirt trong thư mục tạm. Hai GLB được xuất thành công. GeometryFitEvaluator nhận 1553 đỉnh áo, 1 primitive, fit_score=63.99. Đây là kết quả của cảnh kiểm tra trên máy local.
+- Chưa kiểm tra tương tác giao diện bằng trình duyệt hoặc xác thực kích thước sản phẩm với phép đo vật lý.
+
+
+### Kiểm tra nguồn chart và số đo — 2026-12-04
+- TC-FIT-PRODUCT-06: sáu ca tổng hợp áo/quần, đủ nhãn chật/vừa/rộng trong tests/fixtures/fit_measurement_cases.json. Các ca phản ánh quy tắc hiện tại, chưa phải ground truth thực nghiệm.
+- TC-FIT-PRODUCT-07: chart khách, chart chung theo category, size không có, chart rỗng và category chưa hỗ trợ.
+- TC-FIT-PRODUCT-08: API external với body trong database, chart khách, chart chung và dữ liệu thiếu.
+- Bộ tests fit/AI liên quan: 44/44 PASS. Chưa có dữ liệu nhãn mặc thực tế để đo độ chính xác hoặc calibration của model.
+
+### Chạy đối chiếu thủ công fit — 2026-12-04
+- Đối chiếu trực tiếp sáu dòng trong `tests/fixtures/fit_measurement_cases.json` với `evaluate_measurements`: 6/6 nhãn đầu ra trùng `expected`.
+- `TOP-TIGHT`: expected/actual `Too Tight`, score 15.4; ease ngực/vai/eo = -5/2/10 cm.
+- `TOP-GOOD`: expected/actual `Good`, score 100.0; ease = 6/2/10 cm.
+- `TOP-LOOSE`: expected/actual `Too Loose`, score 40.0; ease = 30/8/34 cm.
+- `PANTS-TIGHT`: expected/actual `Too Tight`, score 34.4; ease eo/hông = -4/2 cm.
+- `PANTS-GOOD`: expected/actual `Good`, score 100.0; ease = 4/4 cm.
+- `PANTS-LOOSE`: expected/actual `Too Loose`, score 40.0; ease = 24/16 cm.
+- Thử chạy `pytest tests/unit/fit/test_product_fit.py -q` nhưng pytest dừng khi nạp `tests/conftest.py` do môi trường thiếu `cv2` (`ModuleNotFoundError`). Vì vậy kết quả 6/6 ở trên là chạy hàm trực tiếp, không ghi nhận là pytest pass.
+- Sáu dòng là dữ liệu tổng hợp được thiết kế để bao phủ ba miền chật/vừa/rộng; chúng kiểm tra tính nhất quán của code với ngưỡng đã đặt, không đo độ chính xác trên người mặc thật. Điểm hiện tính chủ yếu từ ease ngực (áo) hoặc eo (quần); các vùng còn lại được báo riêng nên điểm không phải đánh giá đầy đủ độ vừa mọi vùng.
+
+
+### Lưu snapshot và đối chiếu model — 2026-12-04
+- TC-FIT-PRODUCT-05/08 kiểm tra snapshot DB, chart khách, chart sản phẩm tham khảo, category không khớp và đọc lại qua app mới.
+- TC-FIT-PRODUCT-09/10 kiểm tra metric trên dữ liệu giả lập, trường bắt buộc, lỗi bỏ sót nhãn chật và đối chiếu classifier với đúng feature contract.
+- Chưa có dữ liệu quan sát độc lập được gắn nhãn thực tế trong checkout để đo accuracy/macro-F1 thương mại.
+
+- TC-FIT-PRODUCT-11 kiểm tra seed khi khởi động không ghi đè bảng size hoặc độ co giãn đã được sửa trong DB.
+- Bộ fit/AI/persistence kiểm tra 50 trường hợp PASS trước TC-FIT-PRODUCT-11. Chạy thêm fit và persistence sau cập nhật seed: 15 PASS. Vite build PASS. Migration và khôi phục assessment được kiểm tra bằng SQLite tạm; chưa xác minh runtime PostgreSQL trong phiên này.
