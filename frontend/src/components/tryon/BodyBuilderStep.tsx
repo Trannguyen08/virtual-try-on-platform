@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BodyParameters, defaultBodyParameters } from '../../api/bodyBuilderApi';
+import { additionalBodyMeasurements, BodyParameters, defaultBodyParameters } from '../../api/bodyBuilderApi';
 
 interface Props {
   onBack: () => void;
@@ -193,7 +193,12 @@ export const BodyBuilderStep: React.FC<Props> = ({ onBack, onNext, initialParams
                     setActivePreset(null);
                     setParams((cur) => ({
                       ...cur,
-                      measurements_cm: { ...cur.measurements_cm, [key]: Number(e.target.value) },
+                      measurements_cm: { ...cur.measurements_cm, [key]: Number(e.target.value),
+                        ...(key === 'chest_cm' ? { bust_cm: Number(e.target.value) } : {}),
+                        ...(key === 'waist_cm' ? { natural_waist_cm: Number(e.target.value) } : {}) },
+                      measurement_source: { ...cur.measurement_source, [key]: 'manual',
+                        ...(key === 'chest_cm' ? { bust_cm: 'manual' as const } : {}),
+                        ...(key === 'waist_cm' ? { natural_waist_cm: 'manual' as const } : {}) },
                     }));
                   }} style={Bs.numberInput} />
                 <span style={Bs.fieldUnit}>cm</span>
@@ -203,6 +208,23 @@ export const BodyBuilderStep: React.FC<Props> = ({ onBack, onNext, initialParams
           <div style={{ gridColumn: '1 / -1', fontSize: '.75rem', color: '#8991aa' }}>
             Các giá trị này tạo dáng mẫu cơ thể tham khảo, không phải số đo được xác nhận từ ảnh.
           </div>
+          <details style={{ gridColumn: '1 / -1' }}>
+            <summary>Số đo bổ sung cho Fit</summary>
+            <p>Để trống để model tự ước lượng. Bạn có thể nhập số đo đã biết.</p>
+            <div style={Bs.sliderGrid}>
+              {additionalBodyMeasurements.map(([key, label]) => <label key={key} style={Bs.fieldBox}>
+                <span style={Bs.fieldName}>{label} (cm)</span>
+                <input type="number" min="1" step="0.5" disabled={disabled}
+                  value={params.measurements_cm[key] ?? ''} onChange={(event) => {
+                    const value = event.target.valueAsNumber;
+                    setParams((current) => ({ ...current,
+                      measurements_cm: { ...current.measurements_cm, [key]: Number.isFinite(value) ? value : undefined },
+                      measurement_source: { ...current.measurement_source, [key]: Number.isFinite(value) ? 'manual' : 'estimated' },
+                    }));
+                  }} style={Bs.numberInput} />
+              </label>)}
+            </div>
+          </details>
           {PROPORTION_SLIDERS.filter(({ key }) => ![
             'shoulder_width', 'chest', 'waist', 'hips', 'leg_length',
           ].includes(key)).map(({ key, label }) => {

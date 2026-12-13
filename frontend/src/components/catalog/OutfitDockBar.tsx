@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Product } from '../../data/mockProducts';
 import { DockState, outfitDockStorage } from '../../services/outfitDockStorage';
 import { evaluateStylePairing } from '../../utils/stylePairing';
+import { setProductImageFallback } from '../../data/garmentPresentation';
 
 interface OutfitDockBarProps {
   onOpenConfirmModal: () => void;
@@ -84,6 +85,7 @@ export const OutfitDockBar: React.FC<OutfitDockBarProps> = ({
               <img
                 src={dock.top!.product.imageUrl}
                 alt=""
+                onError={(event) => setProductImageFallback(event.currentTarget, dock.top!.product!)}
                 style={{
                   width: '26px',
                   height: '26px',
@@ -175,6 +177,7 @@ export const OutfitDockBar: React.FC<OutfitDockBarProps> = ({
               <img
                 src={dock.bottom!.product.imageUrl}
                 alt=""
+                onError={(event) => setProductImageFallback(event.currentTarget, dock.bottom!.product!)}
                 style={{
                   width: '26px',
                   height: '26px',
@@ -244,6 +247,7 @@ export const OutfitDockBar: React.FC<OutfitDockBarProps> = ({
               <img
                 src={dock.shoes!.product.imageUrl}
                 alt=""
+                onError={(event) => setProductImageFallback(event.currentTarget, dock.shoes!.product!)}
                 style={{
                   width: '26px',
                   height: '26px',
@@ -309,6 +313,7 @@ export const OutfitDockBar: React.FC<OutfitDockBarProps> = ({
               <img
                 src={dock.accessories!.product.imageUrl}
                 alt=""
+                onError={(event) => setProductImageFallback(event.currentTarget, dock.accessories!.product!)}
                 style={{
                   width: '26px',
                   height: '26px',

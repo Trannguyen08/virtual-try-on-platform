@@ -1,0 +1,1397 @@
+{
+  "studio-tshirt-slim-fit": {
+    "title": "File:Ambigram Ideal, polysymmetrical logo printed on a green T-shirt.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Ambigram_Ideal,_polysymmetrical_logo_printed_on_a_green_T-shirt.jpg",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "Basile Morin",
+    "media_type": "real_product_photo",
+    "local_url": "/images/fashion-fit/photos/studio-tshirt-slim-fit.webp",
+    "original_file": "images/licensed/studio-tshirt-slim-fit.jpg",
+    "original_sha256": "fde99f4a8e9b67abb8e092e3c4e96b7cdeb0864c5e17cd2d7120b5abb2c693a9",
+    "modifications": "OpenCV foreground mask, crop, resize; original garment RGB retained; no generative fill",
+    "polygon_normalized": [
+      [
+        45,
+        230
+      ],
+      [
+        285,
+        165
+      ],
+      [
+        330,
+        130
+      ],
+      [
+        650,
+        130
+      ],
+      [
+        690,
+        175
+      ],
+      [
+        960,
+        230
+      ],
+      [
+        925,
+        395
+      ],
+      [
+        790,
+        390
+      ],
+      [
+        810,
+        945
+      ],
+      [
+        185,
+        945
+      ],
+      [
+        190,
+        390
+      ],
+      [
+        70,
+        395
+      ]
+    ],
+    "match": "representative_category_and_silhouette",
+    "match_quality": "moderate",
+    "limitations": "Prints, weave, small trim and fabric drape are not exact replicas of the source photo.",
+    "preview_3d_url": "/images/fashion-fit/collection/studio-tshirt-slim-fit.png"
+  },
+  "studio-tshirt-regular-crew": {
+    "title": "File:T-shirt2.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:T-shirt2.jpg",
+    "license": "Public domain",
+    "license_url": null,
+    "author": "Elkagye",
+    "media_type": "real_product_photo",
+    "local_url": "/images/fashion-fit/photos/studio-tshirt-regular-crew.webp",
+    "original_file": "images/licensed/studio-tshirt-regular-crew.jpg",
+    "original_sha256": "3f18ebc5c2cbe6ffcfa06a1035f1041cb4408f673201aaf466c89137f31cf8b4",
+    "modifications": "OpenCV foreground mask, crop, resize; original garment RGB retained; no generative fill",
+    "polygon_normalized": [
+      [
+        38,
+        172
+      ],
+      [
+        360,
+        70
+      ],
+      [
+        445,
+        70
+      ],
+      [
+        510,
+        85
+      ],
+      [
+        640,
+        80
+      ],
+      [
+        955,
+        180
+      ],
+      [
+        940,
+        370
+      ],
+      [
+        790,
+        340
+      ],
+      [
+        815,
+        934
+      ],
+      [
+        170,
+        925
+      ],
+      [
+        180,
+        360
+      ],
+      [
+        70,
+        400
+      ]
+    ],
+    "match": "representative_category_and_silhouette",
+    "match_quality": "high",
+    "limitations": "Prints, weave, small trim and fabric drape are not exact replicas of the source photo.",
+    "preview_3d_url": "/images/fashion-fit/collection/studio-tshirt-regular-crew.png"
+  },
+  "studio-tshirt-oversized-drop-shoulder": {
+    "title": "File:Tshirt oversized . Zakaria dahmani - Dahmavel 2020.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Tshirt_oversized_._Zakaria_dahmani_-_Dahmavel_2020.jpg",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "zakaria dahmani",
+    "media_type": "real_product_photo",
+    "local_url": "/images/fashion-fit/photos/studio-tshirt-oversized-drop-shoulder.webp",
+    "original_file": "images/licensed/studio-tshirt-oversized-drop-shoulder.jpg",
+    "original_sha256": "53f340b7c58cec1f0debebf71c2e2d48c2232d6aa0a2ff5ce2e615d093efdf54",
+    "modifications": "OpenCV foreground mask, crop, resize; original garment RGB retained; no generative fill",
+    "polygon_normalized": [
+      [
+        130,
+        450
+      ],
+      [
+        185,
+        300
+      ],
+      [
+        260,
+        190
+      ],
+      [
+        370,
+        115
+      ],
+      [
+        605,
+        115
+      ],
+      [
+        750,
+        230
+      ],
+      [
+        880,
+        450
+      ],
+      [
+        735,
+        530
+      ],
+      [
+        735,
+        910
+      ],
+      [
+        285,
+        910
+      ],
+      [
+        260,
+        520
+      ]
+    ],
+    "match": "representative_category_and_silhouette",
+    "match_quality": "moderate",
+    "limitations": "Prints, weave, small trim and fabric drape are not exact replicas of the source photo.",
+    "preview_3d_url": "/images/fashion-fit/collection/studio-tshirt-oversized-drop-shoulder.png"
+  },
+  "studio-tshirt-v-neck": {
+    "title": "File:T-shirt mocup gray.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:T-shirt_mocup_gray.jpg",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "author": "EdaBojci",
+    "media_type": "real_product_photo",
+    "local_url": "/images/fashion-fit/photos/studio-tshirt-v-neck.webp",
+    "original_file": "images/licensed/studio-tshirt-v-neck.jpg",
+    "original_sha256": "b252c2d1b90f9b92553de36b461f98f224cae66cc1155d2fc9861ce224fc33f7",
+    "modifications": "OpenCV foreground mask, crop, resize; original garment RGB retained; no generative fill",
+    "polygon_normalized": [
+      [
+        25,
+        240
+      ],
+      [
+        260,
+        65
+      ],
+      [
+        390,
+        35
+      ],
+      [
+        490,
+        145
+      ],
+      [
+        575,
+        40
+      ],
+      [
+        700,
+        63
+      ],
+      [
+        950,
+        185
+      ],
+      [
+        895,
+        305
+      ],
+      [
+        810,
+        280
+      ],
+      [
+        825,
+        710
+      ],
+      [
+        170,
+        720
+      ],
+      [
+        168,
+        315
+      ],
+      [
+        80,
+        340
+      ]
+    ],
+    "match": "representative_category_and_silhouette",
+    "match_quality": "high",
+    "limitations": "Prints, weave, small trim and fabric drape are not exact replicas of the source photo.",
+    "preview_3d_url": "/images/fashion-fit/collection/studio-tshirt-v-neck.png"
+  },
+  "studio-tshirt-longline": {
+    "title": "File:Oversized t-shirt with slightly baggy pants.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Oversized_t-shirt_with_slightly_baggy_pants.jpg",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "Kauey",
+    "media_type": "real_product_photo",
+    "local_url": "/images/fashion-fit/photos/studio-tshirt-longline.webp",
+    "original_file": "images/licensed/studio-tshirt-longline.jpg",
+    "original_sha256": "f39bce57993895c23bcf95de464e137a8740444f830a3ecb249fdf623aa68f15",
+    "modifications": "OpenCV foreground mask, crop, resize; original garment RGB retained; no generative fill",
+    "polygon_normalized": [
+      [
+        135,
+        250
+      ],
+      [
+        325,
+        224
+      ],
+      [
+        420,
+        251
+      ],
+      [
+        545,
+        250
+      ],
+      [
+        720,
+        284
+      ],
+      [
+        800,
+        365
+      ],
+      [
+        753,
+        418
+      ],
+      [
+        690,
+        404
+      ],
+      [
+        735,
+        647
+      ],
+      [
+        240,
+        658
+      ],
+      [
+        180,
+        478
+      ],
+      [
+        30,
+        450
+      ],
+      [
+        75,
+        345
+      ]
+    ],
+    "match": "representative_category_and_silhouette",
+    "match_quality": "moderate",
+    "limitations": "Prints, weave, small trim and fabric drape are not exact replicas of the source photo.",
+    "preview_3d_url": "/images/fashion-fit/collection/studio-tshirt-longline.png"
+  },
+  "studio-shirt-oxford-long-sleeve": {
+    "title": "File:Man's Off-White Cotton Dress Shirt Belonging to Charles Lindbergh - DPLA - 73ccccda3e1162ece8676944970eeea4 (page 3).jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Man%27s_Off-White_Cotton_Dress_Shirt_Belonging_to_Charles_Lindbergh_-_DPLA_-_73ccccda3e1162ece8676944970eeea4_(page_3).jpg",
+    "license": "Public domain",
+    "license_url": null,
+    "author": "Perfecto",
+    "media_type": "real_product_photo",
+    "local_url": "/images/fashion-fit/photos/studio-shirt-oxford-long-sleeve.webp",
+    "original_file": "images/licensed/studio-shirt-oxford-long-sleeve.jpg",
+    "original_sha256": "abc76fceb0dbd4ccebaae6614c80a5a837aecf5f55845069f4a97c86fdda5120",
+    "modifications": "OpenCV foreground mask, crop, resize; original garment RGB retained; no generative fill",
+    "polygon_normalized": [
+      [
+        35,
+        675
+      ],
+      [
+        125,
+        485
+      ],
+      [
+        205,
+        275
+      ],
+      [
+        270,
+        225
+      ],
+      [
+        385,
+        195
+      ],
+      [
+        425,
+        160
+      ],
+      [
+        550,
+        160
+      ],
+      [
+        595,
+        190
+      ],
+      [
+        680,
+        225
+      ],
+      [
+        785,
+        300
+      ],
+      [
+        970,
+        675
+      ],
+      [
+        825,
+        715
+      ],
+      [
+        790,
+        590
+      ],
+      [
+        795,
+        765
+      ],
+      [
+        665,
+        790
+      ],
+      [
+        375,
+        795
+      ],
+      [
+        205,
+        765
+      ],
+      [
+        190,
+        620
+      ],
+      [
+        165,
+        720
+      ]
+    ],
+    "match": "representative_category_and_silhouette",
+    "match_quality": "moderate",
+    "limitations": "Reference photo shows the back of a long-sleeve shirt; collar front, buttons and Oxford weave are not verified from this photograph.",
+    "view": "back",
+    "preview_3d_url": "/images/fashion-fit/collection/studio-shirt-oxford-long-sleeve.png"
+  },
+  "studio-shirt-short-sleeve": {
+    "title": "File:Polo Ralph Lauren Stadium shirt, short sleeves.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Polo_Ralph_Lauren_Stadium_shirt,_short_sleeves.jpg",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "author": "Menswear Market",
+    "media_type": "real_product_photo",
+    "local_url": "/images/fashion-fit/photos/studio-shirt-short-sleeve.webp",
+    "original_file": "images/licensed/studio-shirt-short-sleeve.jpg",
+    "original_sha256": "7a8d18916e44ce2f510fe0fc3d8d7c06044ffc2cfb576e20fc2b6c4f1d3c0706",
+    "modifications": "OpenCV foreground mask, crop, resize; original garment RGB retained; no generative fill",
+    "polygon_normalized": [
+      [
+        420,
+        70
+      ],
+      [
+        460,
+        140
+      ],
+      [
+        510,
+        190
+      ],
+      [
+        565,
+        145
+      ],
+      [
+        610,
+        130
+      ],
+      [
+        640,
+        210
+      ],
+      [
+        710,
+        480
+      ],
+      [
+        680,
+        560
+      ],
+      [
+        655,
+        545
+      ],
+      [
+        680,
+        945
+      ],
+      [
+        445,
+        985
+      ],
+      [
+        345,
+        970
+      ],
+      [
+        320,
+        645
+      ],
+      [
+        280,
+        620
+      ],
+      [
+        265,
+        550
+      ],
+      [
+        275,
+        390
+      ],
+      [
+        330,
+        200
+      ]
+    ],
+    "match": "representative_category_and_silhouette",
+    "match_quality": "moderate",
+    "limitations": "Prints, weave, small trim and fabric drape are not exact replicas of the source photo.",
+    "preview_3d_url": "/images/fashion-fit/collection/studio-shirt-short-sleeve.png"
+  },
+  "studio-shirt-oversized": {
+    "title": "File:Polo Ralph Lauren Madras plaid shirt.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Polo_Ralph_Lauren_Madras_plaid_shirt.jpg",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "author": "Menswear Market",
+    "media_type": "real_product_photo",
+    "local_url": "/images/fashion-fit/photos/studio-shirt-oversized.webp",
+    "original_file": "images/licensed/studio-shirt-oversized.jpg",
+    "original_sha256": "93debd5fb133183dbb0bb7d7c7d354ce0e6c260751575a31f0da29450e02a21e",
+    "modifications": "OpenCV foreground mask, crop, resize; original garment RGB retained; no generative fill",
+    "polygon_normalized": [
+      [
+        360,
+        157
+      ],
+      [
+        490,
+        55
+      ],
+      [
+        513,
+        52
+      ],
+      [
+        550,
+        140
+      ],
+      [
+        600,
+        170
+      ],
+      [
+        645,
+        100
+      ],
+      [
+        767,
+        200
+      ],
+      [
+        825,
+        383
+      ],
+      [
+        840,
+        550
+      ],
+      [
+        810,
+        640
+      ],
+      [
+        822,
+        850
+      ],
+      [
+        750,
+        858
+      ],
+      [
+        763,
+        955
+      ],
+      [
+        583,
+        990
+      ],
+      [
+        410,
+        958
+      ],
+      [
+        385,
+        910
+      ],
+      [
+        330,
+        902
+      ],
+      [
+        323,
+        667
+      ],
+      [
+        333,
+        342
+      ]
+    ],
+    "match": "representative_category_and_silhouette",
+    "match_quality": "moderate",
+    "limitations": "Prints, weave, small trim and fabric drape are not exact replicas of the source photo.",
+    "texture_derivation": "Repeated crop of source checked fabric; illustrative UV texture, not exact garment reconstruction.",
+    "preview_3d_url": "/images/fashion-fit/collection/studio-shirt-oversized.png"
+  },
+  "studio-jacket-bomber": {
+    "title": "File:MA-1 Jacket in petrol.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:MA-1_Jacket_in_petrol.jpg",
+    "license": "CC BY 2.5",
+    "license_url": "https://creativecommons.org/licenses/by/2.5",
+    "author": "The original uploader was Spuggie at English Wikipedia.",
+    "media_type": "real_product_photo",
+    "local_url": "/images/fashion-fit/photos/studio-jacket-bomber.webp",
+    "original_file": "images/licensed/studio-jacket-bomber.jpg",
+    "original_sha256": "13c1912ff15f94a038db420f87ac29853523323c29824470b270665ca3a7a499",
+    "modifications": "OpenCV foreground mask, crop, resize; original garment RGB retained; no generative fill",
+    "polygon_normalized": [
+      [
+        25,
+        460
+      ],
+      [
+        90,
+        270
+      ],
+      [
+        340,
+        80
+      ],
+      [
+        455,
+        25
+      ],
+      [
+        570,
+        45
+      ],
+      [
+        780,
+        100
+      ],
+      [
+        930,
+        350
+      ],
+      [
+        995,
+        670
+      ],
+      [
+        975,
+        865
+      ],
+      [
+        800,
+        930
+      ],
+      [
+        700,
+        970
+      ],
+      [
+        365,
+        995
+      ],
+      [
+        75,
+        930
+      ]
+    ],
+    "match": "representative_category_and_silhouette",
+    "match_quality": "moderate",
+    "limitations": "Prints, weave, small trim and fabric drape are not exact replicas of the source photo.",
+    "preview_3d_url": "/images/fashion-fit/collection/studio-jacket-bomber.png"
+  },
+  "studio-jacket-denim": {
+    "title": "File:Denim Jacket (51079649933).jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Denim_Jacket_(51079649933).jpg",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "author": "ajay_suresh",
+    "media_type": "real_product_photo",
+    "local_url": "/images/fashion-fit/photos/studio-jacket-denim.webp",
+    "original_file": "images/licensed/studio-jacket-denim.jpg",
+    "original_sha256": "5d1d99db427b991a061c2cc8a01edffd38c031b8d2dcb83ede8e153efa37f017",
+    "modifications": "OpenCV foreground mask, crop, resize; original garment RGB retained; no generative fill",
+    "polygon_normalized": [
+      [
+        190,
+        155
+      ],
+      [
+        450,
+        65
+      ],
+      [
+        565,
+        65
+      ],
+      [
+        745,
+        150
+      ],
+      [
+        820,
+        930
+      ],
+      [
+        715,
+        950
+      ],
+      [
+        680,
+        830
+      ],
+      [
+        295,
+        835
+      ],
+      [
+        290,
+        945
+      ],
+      [
+        180,
+        925
+      ]
+    ],
+    "match": "representative_category_and_silhouette",
+    "match_quality": "high",
+    "limitations": "Prints, weave, small trim and fabric drape are not exact replicas of the source photo.",
+    "preview_3d_url": "/images/fashion-fit/collection/studio-jacket-denim.png"
+  },
+  "studio-jacket-hoodie": {
+    "title": "File:Hoodie m7agar.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Hoodie_m7agar.jpg",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "author": "YoussefTahoun",
+    "media_type": "real_product_photo",
+    "local_url": "/images/fashion-fit/photos/studio-jacket-hoodie.webp",
+    "original_file": "images/licensed/studio-jacket-hoodie.jpg",
+    "original_sha256": "e85a74a89b31484b5622e12cc2fee069b8a2d39a6a4574b1ad374b7044b15465",
+    "modifications": "OpenCV foreground mask, crop, resize; original garment RGB retained; no generative fill",
+    "polygon_normalized": [
+      [
+        135,
+        550
+      ],
+      [
+        210,
+        410
+      ],
+      [
+        310,
+        350
+      ],
+      [
+        330,
+        190
+      ],
+      [
+        435,
+        65
+      ],
+      [
+        515,
+        55
+      ],
+      [
+        655,
+        200
+      ],
+      [
+        665,
+        335
+      ],
+      [
+        800,
+        390
+      ],
+      [
+        860,
+        570
+      ],
+      [
+        815,
+        880
+      ],
+      [
+        685,
+        955
+      ],
+      [
+        360,
+        960
+      ],
+      [
+        210,
+        865
+      ]
+    ],
+    "match": "representative_category_and_silhouette",
+    "match_quality": "moderate",
+    "limitations": "Prints, weave, small trim and fabric drape are not exact replicas of the source photo.",
+    "preview_3d_url": "/images/fashion-fit/collection/studio-jacket-hoodie.png"
+  },
+  "studio-jacket-blazer": {
+    "title": "File:Navy Blazer (51011161195).jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Navy_Blazer_(51011161195).jpg",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "author": "ajay_suresh",
+    "media_type": "real_product_photo",
+    "local_url": "/images/fashion-fit/photos/studio-jacket-blazer.webp",
+    "original_file": "images/licensed/studio-jacket-blazer.jpg",
+    "original_sha256": "a94b2550a35c35128e226b81cc055a99752c1b57b5935e277caa9c4e40946a06",
+    "modifications": "OpenCV foreground mask, crop, resize; original garment RGB retained; no generative fill",
+    "polygon_normalized": [
+      [
+        245,
+        180
+      ],
+      [
+        440,
+        80
+      ],
+      [
+        560,
+        90
+      ],
+      [
+        730,
+        190
+      ],
+      [
+        770,
+        890
+      ],
+      [
+        670,
+        900
+      ],
+      [
+        655,
+        795
+      ],
+      [
+        485,
+        845
+      ],
+      [
+        305,
+        820
+      ],
+      [
+        290,
+        895
+      ],
+      [
+        210,
+        880
+      ]
+    ],
+    "match": "representative_category_and_silhouette",
+    "match_quality": "high",
+    "limitations": "Prints, weave, small trim and fabric drape are not exact replicas of the source photo.",
+    "preview_3d_url": "/images/fashion-fit/collection/studio-jacket-blazer.png"
+  },
+  "studio-jacket-cardigan": {
+    "title": "File:Cardigan, sweater.JPG",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Cardigan,_sweater.JPG",
+    "license": "CC BY 2.5",
+    "license_url": "https://creativecommons.org/licenses/by/2.5",
+    "author": "Rovdyr",
+    "media_type": "real_product_photo",
+    "local_url": "/images/fashion-fit/photos/studio-jacket-cardigan.webp",
+    "original_file": "images/licensed/studio-jacket-cardigan.jpg",
+    "original_sha256": "7ca043d7d96f8d8bf83794ba891735348797a4d549ab12625a6d1ba230e9c68b",
+    "modifications": "OpenCV foreground mask, crop, resize; original garment RGB retained; no generative fill",
+    "polygon_normalized": [
+      [
+        70,
+        330
+      ],
+      [
+        280,
+        155
+      ],
+      [
+        375,
+        60
+      ],
+      [
+        570,
+        60
+      ],
+      [
+        675,
+        160
+      ],
+      [
+        950,
+        395
+      ],
+      [
+        950,
+        610
+      ],
+      [
+        785,
+        930
+      ],
+      [
+        200,
+        950
+      ],
+      [
+        155,
+        780
+      ],
+      [
+        70,
+        450
+      ]
+    ],
+    "match": "representative_category_and_silhouette",
+    "match_quality": "moderate",
+    "limitations": "Prints, weave, small trim and fabric drape are not exact replicas of the source photo.",
+    "preview_3d_url": "/images/fashion-fit/collection/studio-jacket-cardigan.png"
+  },
+  "studio-jacket-windbreaker": {
+    "title": "File:Polo Ralph Lauren color block Windbreaker jacket.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Polo_Ralph_Lauren_color_block_Windbreaker_jacket.jpg",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0",
+    "author": "Menswear Market",
+    "media_type": "real_product_photo",
+    "local_url": "/images/fashion-fit/photos/studio-jacket-windbreaker.webp",
+    "original_file": "images/licensed/studio-jacket-windbreaker.jpg",
+    "original_sha256": "cd3ab5cc1763b50e82b689f4853fff3c8cbd99e6a65c0b0160da9aa32b966b07",
+    "modifications": "OpenCV foreground mask, crop, resize; original garment RGB retained; no generative fill",
+    "polygon_normalized": [
+      [
+        280,
+        330
+      ],
+      [
+        300,
+        170
+      ],
+      [
+        440,
+        70
+      ],
+      [
+        510,
+        55
+      ],
+      [
+        670,
+        140
+      ],
+      [
+        710,
+        365
+      ],
+      [
+        685,
+        940
+      ],
+      [
+        575,
+        925
+      ],
+      [
+        570,
+        800
+      ],
+      [
+        365,
+        780
+      ],
+      [
+        345,
+        950
+      ],
+      [
+        195,
+        955
+      ],
+      [
+        210,
+        520
+      ]
+    ],
+    "match": "representative_category_and_silhouette",
+    "match_quality": "moderate",
+    "limitations": "Prints, weave, small trim and fabric drape are not exact replicas of the source photo.",
+    "texture_derivation": "Authored UV color blocks using the reference green/red/blue palette. Representative panel placement; not a reconstruction or catalog photograph.",
+    "preview_3d_url": "/images/fashion-fit/collection/studio-jacket-windbreaker.png"
+  },
+  "studio-pants-skinny": {
+    "title": "File:Blauwe jeans, skinny jeans model, merk Revers Jeans, maat S36, objectnr 86974-3(1).JPG",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Blauwe_jeans,_skinny_jeans_model,_merk_Revers_Jeans,_maat_S36,_objectnr_86974-3(1).JPG",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "author": "Revers Jeans",
+    "media_type": "real_product_photo",
+    "local_url": "/images/fashion-fit/photos/studio-pants-skinny.webp",
+    "original_file": "images/licensed/studio-pants-skinny.jpg",
+    "original_sha256": "6b996dc9aa0db9a63a0533231a960e1732ad740ee527909e025d1bad0bb6ed67",
+    "modifications": "OpenCV foreground mask, crop, resize; original garment RGB retained; no generative fill",
+    "polygon_normalized": [
+      [
+        175,
+        100
+      ],
+      [
+        430,
+        100
+      ],
+      [
+        760,
+        20
+      ],
+      [
+        815,
+        130
+      ],
+      [
+        795,
+        410
+      ],
+      [
+        720,
+        940
+      ],
+      [
+        535,
+        945
+      ],
+      [
+        505,
+        605
+      ],
+      [
+        370,
+        930
+      ],
+      [
+        210,
+        930
+      ],
+      [
+        225,
+        450
+      ]
+    ],
+    "match": "representative_category_and_silhouette",
+    "match_quality": "moderate",
+    "limitations": "Prints, weave, small trim and fabric drape are not exact replicas of the source photo.",
+    "preview_3d_url": "/images/fashion-fit/collection/studio-pants-skinny.png"
+  },
+  "studio-pants-straight": {
+    "title": "File:Trousers-colourisolated.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Trousers-colourisolated.jpg",
+    "license": "CC BY-SA 2.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/2.0",
+    "author": "Dressed_for_summer.jpg: Ed Yourdon\nderivative work: Themightyquill (talk)",
+    "media_type": "real_product_photo",
+    "local_url": "/images/fashion-fit/photos/studio-pants-straight.webp",
+    "original_file": "images/licensed/studio-pants-straight.jpg",
+    "original_sha256": "654cf7df2c200b6a890ca52da15302565c9c5b5bd4526c849a5e1044661807f8",
+    "modifications": "OpenCV foreground mask, crop, resize; original garment RGB retained; no generative fill",
+    "polygon_normalized": [
+      [
+        334,
+        142
+      ],
+      [
+        460,
+        133
+      ],
+      [
+        585,
+        122
+      ],
+      [
+        695,
+        97
+      ],
+      [
+        720,
+        215
+      ],
+      [
+        702,
+        290
+      ],
+      [
+        630,
+        370
+      ],
+      [
+        616,
+        461
+      ],
+      [
+        670,
+        600
+      ],
+      [
+        805,
+        822
+      ],
+      [
+        640,
+        862
+      ],
+      [
+        505,
+        658
+      ],
+      [
+        394,
+        882
+      ],
+      [
+        200,
+        822
+      ],
+      [
+        323,
+        662
+      ],
+      [
+        327,
+        571
+      ],
+      [
+        364,
+        457
+      ],
+      [
+        327,
+        371
+      ],
+      [
+        319,
+        260
+      ]
+    ],
+    "match": "representative_category_and_silhouette",
+    "match_quality": "moderate",
+    "limitations": "Prints, weave, small trim and fabric drape are not exact replicas of the source photo.",
+    "preview_3d_url": "/images/fashion-fit/collection/studio-pants-straight.png"
+  },
+  "studio-pants-wide-leg": {
+    "title": "File:Trousers MET 1983.7.2 B.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Trousers_MET_1983.7.2_B.jpg",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "author": "The Metropolitan Museum of Art",
+    "media_type": "real_product_photo",
+    "local_url": "/images/fashion-fit/photos/studio-pants-wide-leg.webp",
+    "original_file": "images/licensed/studio-pants-wide-leg.jpg",
+    "original_sha256": "8dd55cf1594d7e5a84339b1bded853697ef252bfb8c85d462831b949020bfea5",
+    "modifications": "OpenCV foreground mask, crop, resize; original garment RGB retained; no generative fill",
+    "polygon_normalized": [
+      [
+        290,
+        35
+      ],
+      [
+        720,
+        42
+      ],
+      [
+        795,
+        300
+      ],
+      [
+        820,
+        935
+      ],
+      [
+        595,
+        950
+      ],
+      [
+        480,
+        525
+      ],
+      [
+        385,
+        985
+      ],
+      [
+        40,
+        940
+      ],
+      [
+        160,
+        450
+      ],
+      [
+        240,
+        150
+      ]
+    ],
+    "match": "representative_category_and_silhouette",
+    "match_quality": "moderate",
+    "limitations": "Prints, weave, small trim and fabric drape are not exact replicas of the source photo.",
+    "preview_3d_url": "/images/fashion-fit/collection/studio-pants-wide-leg.png"
+  },
+  "studio-pants-tapered": {
+    "title": "File:Trousers MET 1988.261.2 F.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Trousers_MET_1988.261.2_F.jpg",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "author": "The Metropolitan Museum of Art",
+    "media_type": "real_product_photo",
+    "local_url": "/images/fashion-fit/photos/studio-pants-tapered.webp",
+    "original_file": "images/licensed/studio-pants-tapered.jpg",
+    "original_sha256": "13d99d301d03fcdb4670b4102ccd86237831df97518dc0615cf856274cea9910",
+    "modifications": "OpenCV foreground mask, crop, resize; original garment RGB retained; no generative fill",
+    "polygon_normalized": [
+      [
+        180,
+        65
+      ],
+      [
+        500,
+        35
+      ],
+      [
+        775,
+        65
+      ],
+      [
+        785,
+        400
+      ],
+      [
+        840,
+        950
+      ],
+      [
+        550,
+        955
+      ],
+      [
+        480,
+        470
+      ],
+      [
+        360,
+        960
+      ],
+      [
+        175,
+        945
+      ],
+      [
+        150,
+        390
+      ]
+    ],
+    "match": "representative_category_and_silhouette",
+    "match_quality": "moderate",
+    "limitations": "Prints, weave, small trim and fabric drape are not exact replicas of the source photo.",
+    "preview_3d_url": "/images/fashion-fit/collection/studio-pants-tapered.png"
+  },
+  "studio-pants-cargo": {
+    "title": "File:Cargo pants 001.jpg",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Cargo_pants_001.jpg",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "author": "Ocdp",
+    "media_type": "real_product_photo",
+    "local_url": "/images/fashion-fit/photos/studio-pants-cargo.webp",
+    "original_file": "images/licensed/studio-pants-cargo.jpg",
+    "original_sha256": "dc6565512bca8a37c043df26bfae27ef29e51704414c8348f6f6369df4f80a58",
+    "modifications": "OpenCV foreground mask, crop, resize; original garment RGB retained; no generative fill",
+    "polygon_normalized": [
+      [
+        210,
+        135
+      ],
+      [
+        715,
+        135
+      ],
+      [
+        785,
+        185
+      ],
+      [
+        790,
+        880
+      ],
+      [
+        520,
+        910
+      ],
+      [
+        480,
+        550
+      ],
+      [
+        460,
+        905
+      ],
+      [
+        160,
+        890
+      ],
+      [
+        150,
+        350
+      ]
+    ],
+    "match": "representative_category_and_silhouette",
+    "match_quality": "high",
+    "limitations": "Prints, weave, small trim and fabric drape are not exact replicas of the source photo.",
+    "preview_3d_url": "/images/fashion-fit/collection/studio-pants-cargo.png"
+  },
+  "studio-pants-jogger": {
+    "title": "File:Grijze joggingbroek met aan rechterzijde over gehele lengte een zwarte streep, merk “Nautica”, met origineel kartonnen merklabel, objectnr 76171-1-2(1).JPG",
+    "source_url": "https://commons.wikimedia.org/wiki/File:Grijze_joggingbroek_met_aan_rechterzijde_over_gehele_lengte_een_zwarte_streep,_merk_%E2%80%9CNautica%E2%80%9D,_met_origineel_kartonnen_merklabel,_objectnr_76171-1-2(1).JPG",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "author": "Nautica",
+    "media_type": "real_product_photo",
+    "local_url": "/images/fashion-fit/photos/studio-pants-jogger.webp",
+    "original_file": "images/licensed/studio-pants-jogger.jpg",
+    "original_sha256": "2ae5f321c6194ec2b0962c250746c2c1f013d68f9914b573bf375255a9bbf72b",
+    "modifications": "OpenCV foreground mask, crop, resize; original garment RGB retained; no generative fill",
+    "polygon_normalized": [
+      [
+        300,
+        25
+      ],
+      [
+        660,
+        25
+      ],
+      [
+        780,
+        110
+      ],
+      [
+        810,
+        400
+      ],
+      [
+        820,
+        915
+      ],
+      [
+        615,
+        955
+      ],
+      [
+        510,
+        480
+      ],
+      [
+        440,
+        950
+      ],
+      [
+        190,
+        925
+      ],
+      [
+        195,
+        420
+      ],
+      [
+        230,
+        160
+      ]
+    ],
+    "match": "representative_category_and_silhouette",
+    "match_quality": "high",
+    "limitations": "Prints, weave, small trim and fabric drape are not exact replicas of the source photo.",
+    "preview_3d_url": "/images/fashion-fit/collection/studio-pants-jogger.png"
+  }
+}

@@ -27,7 +27,8 @@ export const historyStorage = {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) {
           const now = Date.now();
-          const active = parsed.filter((item) => isUnexpired(item, now));
+          const active = parsed.filter((item) => isUnexpired(item, now)).map((item) =>
+            item.fitMethod ? item : { ...item, fitScore: undefined, regions: undefined });
           if (active.length !== parsed.length) {
             try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(active)); } catch { /* Keep the in-memory result for this read. */ }
           }

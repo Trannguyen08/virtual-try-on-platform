@@ -3,6 +3,7 @@ import { Product } from '../../data/mockProducts';
 import { useGarmentProducts } from '../../hooks/useGarmentProducts';
 import { evaluateStylePairing, StylePairingResult } from '../../utils/stylePairing';
 import { favoriteStorage } from '../../services/favoriteStorage';
+import { setProductImageFallback } from '../../data/garmentPresentation';
 import { DockState, outfitDockStorage, dockSlotOf } from '../../services/outfitDockStorage';
 import { OutfitDockBar } from '../../components/catalog/OutfitDockBar';
 import { OutfitConfirmationModal } from '../../components/catalog/OutfitConfirmationModal';
@@ -44,6 +45,12 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
 
   // Chế độ xem: 3D Virtual Showroom Rail (Giá treo đồ 3D) vs Lưới Grid truyền thống
   const [displayMode, setDisplayMode] = useState<'showroom' | 'grid'>('showroom');
+  const catalogGridRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    catalogGridRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+  }, [selectedCategory, selectedGender, selectedSize, selectedColor, maxPrice, searchQuery,
+    sortBy, catalogViewTab, displayMode, filterOnlyRecommended]);
 
   // Khay trang bị đồ & Modal xác nhận thử 3D
   const [dock, setDock] = useState<DockState>(() => outfitDockStorage.getDock());
@@ -309,6 +316,9 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
       }}
     >
 
+      <div role="note" style={{ padding: '0.45rem 1.25rem', fontSize: '.78rem', color: '#475569', background: '#eef2f5' }}>
+        Bộ sưu tập trải nghiệm · Ảnh chụp tham khảo, 3D mô phỏng kiểu dáng. Giá và bảng size dùng cho demo.
+      </div>
       {/* ====================================================================
           TOP HORIZONTAL TASKBAR (BỘ LỌC DẠNG TASKBAR NGANG GỌN GÀNG)
           ==================================================================== */}
@@ -765,6 +775,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
         ) : (
           /* Chế độ Lưới Grid Cuộn nội bộ */
           <div
+            ref={catalogGridRef}
             style={{
               height: '100%',
               overflowY: 'auto',
@@ -843,7 +854,8 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                       style={{ cursor: onViewProductDetail ? 'pointer' : 'default', position: 'relative' }}
                       onClick={() => onViewProductDetail && onViewProductDetail(product)}
                     >
-                      <img src={product.imageUrl} alt={product.name} />
+                      <img src={product.imageUrl} alt={product.name}
+                        onError={(event) => setProductImageFallback(event.currentTarget, product)} />
 
                       {/* Favorite Button */}
                       <button

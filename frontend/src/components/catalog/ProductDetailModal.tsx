@@ -3,6 +3,7 @@ import { Product } from '../../data/mockProducts';
 import { AiSizeAdvisorModal } from '../ai/AiSizeAdvisorModal';
 import { favoriteStorage } from '../../services/favoriteStorage';
 import { outfitDockStorage } from '../../services/outfitDockStorage';
+import { setProductImageFallback } from '../../data/garmentPresentation';
 import '../../styles/aiChatWidget.css';
 
 interface ProductDetailModalProps {
@@ -249,11 +250,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         <div className="vfit-product-detail-layout">
           <div className="vfit-product-gallery">
             <div className="vfit-main-image-viewport" style={{ background: '#f3f4f6' }}>
-              <img src={product.imageUrl} alt={`Ảnh xem trước ${product.name}`} style={{ objectFit: 'contain' }} />
+              <img src={product.imageUrl} alt={`Ảnh xem trước ${product.name}`}
+                onError={(event) => setProductImageFallback(event.currentTarget, product)}
+                style={{ objectFit: 'contain' }} />
             </div>
             <p style={{ color: 'var(--vfit-secondary)', fontSize: '.8rem', lineHeight: 1.6 }}>
-              {product.collection === 'makehuman-20' ? 'Ảnh xem trước gốc của đúng asset MakeHuman. Màu và chất liệu được giữ theo asset.' : 'Ảnh đại diện của trang phục trong kho.'}
+              {product.photoReference ? 'Ảnh chụp trang phục thật dùng để tham khảo kiểu dáng. Model 3D là bản mô phỏng đại diện, không phải bản sao chính xác của sản phẩm trong ảnh.' : product.collection === 'makehuman-20' ? 'Ảnh xem trước gốc của đúng asset MakeHuman. Màu và chất liệu được giữ theo asset.' : 'Ảnh đại diện của trang phục trong kho.'}
             </p>
+            {product.photoView === 'back' && <p style={{ fontSize: '.8rem', color: 'var(--vfit-secondary)' }}>Ảnh tham khảo mặt sau trang phục.</p>}
+            {product.preview3dUrl && <details><summary>Xem thiết kế 3D (ảnh trước cập nhật màu)</summary><img src={product.preview3dUrl} alt={`Thiết kế 3D ${product.name}`} style={{ width: '100%', maxHeight: 320, objectFit: 'contain' }} /></details>}
           </div>
           <div className="vfit-product-info-col">
             <div>
@@ -268,17 +273,18 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 </div>
                 <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
                   <span style={{ fontSize: '0.75rem', color: '#64748b', backgroundColor: '#f1f5f9', padding: '0.25rem 0.6rem', borderRadius: '9999px', fontWeight: 600 }}>
-                    Đã bán 1.2k+
+                    {product.id.startsWith('studio-') ? 'Giá tham khảo demo' : 'Bộ sưu tập'}
                   </span>
                   <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '0.25rem 0.6rem', borderRadius: '9999px', backgroundColor: '#e0e7ff', color: '#3730a3' }}>
-                    FREESHIP
+                    {product.id.startsWith('studio-') ? 'Thử đồ 3D' : 'FREESHIP'}
                   </span>
                 </div>
               </div>
               <p style={{ lineHeight: 1.8, color: 'var(--vfit-secondary)' }}>
                 {product.fittingMode === 'body_refit' ? 'Trang phục được căn theo dáng mẫu cơ thể của bạn.' : 'Trang phục được căn theo chiều cao, giữ tư thế gốc.'}
-                {' '}Bạn có thể phối cùng một món khác trong phòng thử đồ. Chưa mô phỏng tương tác vải hoặc kiểm chứng độ vừa theo size.
+                {' '}Bạn có thể phối cùng một món khác trong phòng thử đồ. Chưa mô phỏng tương tác vải vật lý.
               </p>
+              {product.description && <p style={{ lineHeight: 1.7, color: 'var(--vfit-secondary)', fontSize: '.85rem' }}>{product.description.split(' Nguồn ảnh:')[0]}</p>}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '1rem', marginBottom: '0.5rem' }}>
                 <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--vfit-on-surface)' }}>
                   Kích cỡ: <strong>{selectedSize}</strong>
@@ -316,10 +322,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   </button>
                 ))}
               </div>
-              <p style={{ fontSize: '.8rem', color: 'var(--vfit-secondary)' }}>M là nhãn thử nghiệm cho refit, chưa phải size bán lẻ đã kiểm chứng.</p>
+              <p style={{ fontSize: '.8rem', color: 'var(--vfit-secondary)' }}>{product.id.startsWith('studio-') ? 'Bảng size và chất liệu dùng cho demo Fit, không phải bảng size chính thức của thương hiệu trong ảnh.' : 'Size thử nghiệm cho refit, chưa phải size bán lẻ đã kiểm chứng.'}</p>
               {product.author && <p>Tác giả: <strong>{product.author}</strong></p>}
               {product.license && <p>Giấy phép: <strong>{product.license}</strong></p>}
-              {product.sourceUrl && <a href={product.sourceUrl} target="_blank" rel="noreferrer">Xem asset và nguồn MakeHuman</a>}
+              {product.sourceUrl && <a href={product.sourceUrl} target="_blank" rel="noreferrer">{product.photoReference ? 'Nguồn ảnh và giấy phép sử dụng' : 'Xem asset và nguồn MakeHuman'}</a>}
             </div>
 
             {/* Complete Functional Action Buttons */}
@@ -370,7 +376,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           {/* Gallery */}
           <div className="vfit-product-gallery">
             <div className="vfit-main-image-viewport">
-              <img src={currentDisplayImage} alt={product.name} />
+              <img src={currentDisplayImage} alt={product.name}
+                onError={(event) => setProductImageFallback(event.currentTarget, product)} />
               <div className="vfit-ai-tag-float">
                 <svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                   <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
@@ -387,7 +394,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   className={`vfit-thumb-btn ${activeThumbIndex === idx ? 'active' : ''}`}
                   onClick={() => setActiveThumbIndex(idx)}
                 >
-                  <img src={thumb.url} alt={thumb.label} />
+                  <img src={thumb.url} alt={thumb.label}
+                    onError={(event) => setProductImageFallback(event.currentTarget, product)} />
                   <span className="vfit-thumb-label">{thumb.label}</span>
                 </button>
               ))}

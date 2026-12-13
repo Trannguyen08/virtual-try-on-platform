@@ -2,6 +2,7 @@ import React from 'react';
 import { Product } from '../../data/mockProducts';
 import { DockState } from '../../services/outfitDockStorage';
 import { evaluateStylePairing } from '../../utils/stylePairing';
+import { setProductImageFallback } from '../../data/garmentPresentation';
 
 interface OutfitConfirmationModalProps {
   isOpen: boolean;
@@ -147,6 +148,7 @@ export const OutfitConfirmationModal: React.FC<OutfitConfirmationModalProps> = (
                     <img
                       src={dock.top!.product.imageUrl}
                       alt=""
+                      onError={(event) => setProductImageFallback(event.currentTarget, dock.top!.product!)}
                       style={{
                         width: '52px',
                         height: '52px',
@@ -229,6 +231,7 @@ export const OutfitConfirmationModal: React.FC<OutfitConfirmationModalProps> = (
                     <img
                       src={dock.bottom!.product.imageUrl}
                       alt=""
+                      onError={(event) => setProductImageFallback(event.currentTarget, dock.bottom!.product!)}
                       style={{
                         width: '52px',
                         height: '52px',
@@ -310,6 +313,7 @@ export const OutfitConfirmationModal: React.FC<OutfitConfirmationModalProps> = (
                   <img
                     src={dock.shoes!.product.imageUrl}
                     alt=""
+                    onError={(event) => setProductImageFallback(event.currentTarget, dock.shoes!.product!)}
                     style={{
                       width: '52px',
                       height: '52px',
@@ -386,6 +390,7 @@ export const OutfitConfirmationModal: React.FC<OutfitConfirmationModalProps> = (
                   <img
                     src={dock.accessories!.product.imageUrl}
                     alt=""
+                    onError={(event) => setProductImageFallback(event.currentTarget, dock.accessories!.product!)}
                     style={{
                       width: '52px',
                       height: '52px',

@@ -1,3 +1,4 @@
+import { useGarmentProducts } from '../hooks/useGarmentProducts';
 import React, { FormEvent, useState } from 'react';
 import { GarmentImageSet, GarmentType } from '../api/garment3d';
 import { GarmentGenerationProgress } from '../components/GarmentGenerationProgress';
@@ -33,6 +34,10 @@ export const Garment3DPage: React.FC<Garment3DPageProps> = ({
   const [sizeRegion, setSizeRegion] = useState<SizeRegion>('asia');
   const [selectedSize, setSelectedSize] = useState<GarmentSize>('M');
   const [customName, setCustomName] = useState<string>('');
+  const [customerCharts, setCustomerCharts] = useState<Record<string, Record<string, string>>>({});
+  const [chartProductId, setChartProductId] = useState('');
+  const { products } = useGarmentProducts();
+  const customerMeasurements = customerCharts[selectedSize] || {};
   const [addedToWardrobe, setAddedToWardrobe] = useState<boolean>(false);
   const [actionNotice, setActionNotice] = useState<string>('');
   const { job, generation, error, submitting, submit, reset } = useGarmentGeneration();
@@ -56,6 +61,8 @@ export const Garment3DPage: React.FC<Garment3DPageProps> = ({
     setSizeRegion('asia');
     setSelectedSize('M');
     setCustomName('');
+    setCustomerCharts({});
+    setChartProductId('');
     setAddedToWardrobe(false);
     setActionNotice('');
   };
@@ -73,6 +80,7 @@ export const Garment3DPage: React.FC<Garment3DPageProps> = ({
     const resolved = templateConfig[resolvedGarmentType] || templateConfig.tshirt;
     const cat = resolved.category;
     const targetGarmentId = resolved.garmentId;
+    const referenceProduct = products.find((product) => product.id === chartProductId && !product.isCustom);
     const label = GARMENT_TYPE_LABELS[resolvedGarmentType] || 'Trang phục';
     const name = customName.trim() || `${label} 3D tự tạo`;
 
@@ -91,8 +99,17 @@ export const Garment3DPage: React.FC<Garment3DPageProps> = ({
       customTextureUrl: textureUrl,
       garmentId: targetGarmentId,
       gender: 'unisex',
-      sizes: ['S', 'M', 'L', 'XL'],
+      sizes: referenceProduct?.sizes || (Object.keys(customerCharts).length
+        ? Object.keys(customerCharts)
+        : ['S', 'M', 'L', 'XL']),
       colors: [{ name: 'Màu từ ảnh', hex: '#00f0ff' }],
+      chartProductId: referenceProduct?.id,
+      sizeChart: !referenceProduct && Object.keys(customerCharts).length
+        ? Object.fromEntries(Object.entries(customerCharts).map(([size, values]) => [
+            size, Object.fromEntries(Object.entries(values)
+              .filter(([, value]) => value.trim()).map(([key, value]) => [key, Number(value)])),
+          ]))
+        : undefined,
       fittingMode: 'body_refit',
       isCustom: true,
       isNew: true,
@@ -218,6 +235,35 @@ export const Garment3DPage: React.FC<Garment3DPageProps> = ({
               />
             </div>
 
+            <label style={{ display: 'block', marginTop: '1rem' }}>
+              Bảng size sản phẩm tham khảo
+              <select value={chartProductId} onChange={(event) => setChartProductId(event.target.value)}>
+                <option value="">Tự nhập hoặc dùng bảng chung</option>
+                {products.filter((product) => !product.isCustom && product.sizeChart &&
+                  product.category === (resolvedGarmentType === 'tshirt' ? 't_shirt' : resolvedGarmentType))
+                  .map((product) => <option key={product.id} value={product.id}>{product.brand} · {product.name}</option>)}
+              </select>
+            </label>
+            {!chartProductId && <fieldset style={{ margin: '1rem 0', padding: '0.75rem' }}>
+              <legend>Số đo trang phục size {selectedSize} (cm, tùy chọn)</legend>
+              <p>Nhập số đo thành phẩm. Để trống tất cả để dùng bảng size chung theo loại.</p>
+              {(resolvedGarmentType === 'pants' || resolvedGarmentType === 'skirt'
+                ? [['waist', 'Vòng eo'], ['hip', 'Vòng hông']]
+                : [['bust', 'Vòng ngực'], ['waist', 'Vòng eo'], ['shoulder', 'Rộng vai']]
+              ).map(([key, label]) => (
+                <label key={key} style={{ display: 'block', marginBottom: '0.5rem' }}>
+                  {label}{' '}
+                  <input type="number" min="1" step="0.1" value={customerMeasurements[key] || ''}
+                    onChange={(event) => setCustomerCharts((previous) => {
+                      const values = { ...(previous[selectedSize] || {}), [key]: event.target.value };
+                      const next = { ...previous };
+                      if (Object.values(values).some((value) => value.trim())) next[selectedSize] = values;
+                      else delete next[selectedSize];
+                      return next;
+                    })} />
+                </label>
+              ))}
+            </fieldset>}
             <div className="g3d-tryon-buttons">
               <button
                 type="button"

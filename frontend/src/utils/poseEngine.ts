@@ -163,6 +163,7 @@ interface MappedBoneRecord {
 interface RegisteredMesh {
   mesh: THREE.Mesh;
   origPositions: Float32Array;
+  origNormals?: Float32Array;
   isGarment: boolean;
   isBottom: boolean;
 }
@@ -312,10 +313,13 @@ export class PoseEngine {
     const posAttr = geom.attributes.position;
     const orig = new Float32Array(posAttr.array.length);
     orig.set(posAttr.array);
+    const normalAttr = geom.attributes.normal;
+    const origNormals = normalAttr ? new Float32Array(normalAttr.array) : undefined;
 
     this.registeredMeshes.push({
       mesh,
       origPositions: orig,
+      origNormals,
       isGarment,
       isBottom,
     });
@@ -376,7 +380,11 @@ export class PoseEngine {
       if (posAttr) {
         posAttr.array.set(item.origPositions);
         posAttr.needsUpdate = true;
-        item.mesh.geometry.computeVertexNormals();
+        const normals = item.mesh.geometry.attributes.normal;
+        if (normals && item.origNormals) {
+          normals.array.set(item.origNormals);
+          normals.needsUpdate = true;
+        } else item.mesh.geometry.computeVertexNormals();
       }
     }
 
@@ -401,7 +409,11 @@ export class PoseEngine {
       if (!enabled) {
         posAttr.array.set(item.origPositions);
         posAttr.needsUpdate = true;
-        geom.computeVertexNormals();
+        const normals = geom.attributes.normal;
+        if (normals && item.origNormals) {
+          normals.array.set(item.origNormals);
+          normals.needsUpdate = true;
+        } else geom.computeVertexNormals();
         continue;
       }
 

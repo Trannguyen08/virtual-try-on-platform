@@ -71,163 +71,49 @@ export interface JobData {
 const API_BASE = API_BASE_URL;
 
 export const tryonApi = {
-  /**
-   * Gọi POST /api/tryon/analyze hoặc dùng mock nếu backend chưa khởi động
-   */
   async analyze(imageFile: File | Blob, heightCm: number): Promise<BodyData> {
-    try {
-      const formData = new FormData();
-      formData.append('image', imageFile, 'photo.jpg');
-      formData.append('height_cm', heightCm.toString());
-
-      const res = await fetch(`${API_BASE}/api/tryon/analyze`, {
-        method: 'POST',
-        body: formData,
-      });
-
-      if (res.ok) {
-        const json: ApiResponse<BodyData> = await res.json();
-        if (json.data) return json.data;
-      }
-    } catch {
-      // Backend offline: tự động dùng client-side mock
+    const formData = new FormData();
+    formData.append('image', imageFile, 'photo.jpg');
+    formData.append('height_cm', heightCm.toString());
+    const response = await fetch(`${API_BASE}/api/tryon/analyze`, {
+      method: 'POST',
+      body: formData,
+    });
+    const result: ApiResponse<BodyData> = await response.json();
+    if (!response.ok || !result.data) {
+      throw new Error(result.error?.message || 'Chưa tạo được body từ luồng thử đồ legacy.');
     }
-
-    // Client mock fallback
-    await new Promise((r) => setTimeout(r, 600));
-    return {
-      body_id: `body_${Date.now()}`,
-      source: 'mock',
-      method: 'fixed_demo_measurements',
-      notes: ['Client fallback mock for frontend standalone testing'],
-      measurements: {
-        height_cm: heightCm,
-        chest_cm: Math.round(heightCm * 0.56),
-        waist_cm: Math.round(heightCm * 0.47),
-        hip_cm: Math.round(heightCm * 0.58),
-        shoulder_width_cm: Math.round(heightCm * 0.26),
-      },
-      confidence: null,
-      mesh: {
-        source: 'mock',
-        method: 'box_geometry_fixture',
-        format: 'glb',
-        url: `${API_BASE}/api/assets/mock-body.glb`,
-        notes: ['Synthetic boxes fixture'],
-      },
-    };
+    return result.data;
   },
 
-  /**
-   * Gọi POST /api/tryon/fit và polling kết quả
-   */
   async fitAndPoll(
     bodyId: string,
     garmentId: string,
     size: string,
     onProgress?: (msg: string) => void
   ): Promise<FitResult> {
-    try {
-      const fitRes = await fetch(`${API_BASE}/api/tryon/fit`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ body_id: bodyId, garment_id: garmentId, size }),
-      });
-
-      if (fitRes.ok) {
-        const fitJson: ApiResponse<JobData> = await fitRes.json();
-        if (fitJson.data?.job_id) {
-          const jobId = fitJson.data.job_id;
-          onProgress?.('Đang kết nối mô hình xử lý 3D...');
-
-          // Poll job
-          for (let i = 0; i < 20; i++) {
-            await new Promise((r) => setTimeout(r, 800));
-            const jobRes = await fetch(`${API_BASE}/api/jobs/${jobId}`);
-            if (jobRes.ok) {
-              const jobJson: ApiResponse<JobData> = await jobRes.json();
-              if (jobJson.data?.status === 'completed' && jobJson.data.result) {
-                return jobJson.data.result;
-              }
-              if (jobJson.data?.status === 'running') {
-                onProgress?.('Đang xử lý kết quả thử đồ...');
-              }
-            }
-          }
-        }
-      }
-    } catch {
-      // Backend offline: chuyển sang client-side mock
+    const response = await fetch(`${API_BASE}/api/tryon/fit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ body_id: bodyId, garment_id: garmentId, size }),
+    });
+    const started: ApiResponse<JobData> = await response.json();
+    if (!response.ok || !started.data?.job_id) {
+      throw new Error(started.error?.message || 'Chưa tạo được tác vụ fit legacy.');
     }
-
-    // Client mock simulation
-    onProgress?.('Đang chuẩn bị kết quả mẫu...');
-    await new Promise((r) => setTimeout(r, 600));
-    onProgress?.('Đang tải mô hình minh họa...');
-    await new Promise((r) => setTimeout(r, 700));
-    onProgress?.('Đang hiển thị dữ liệu demo...');
-    await new Promise((r) => setTimeout(r, 600));
-
-    const labelMap: Record<string, 'tight' | 'good' | 'loose'> = {
-      XS: 'tight',
-      S: 'tight',
-      M: 'good',
-      L: 'loose',
-      XL: 'loose',
-      XXL: 'loose',
-    };
-    const currentLabel = labelMap[size] || 'good';
-
-    return {
-      source: 'mock',
-      method: 'fixed_demo_fit',
-      notes: ['Client-side simulated fit results for development testing'],
-      body_id: bodyId,
-      garment_id: garmentId,
-      size: size,
-      recommendation: {
-        source: 'mock',
-        method: 'fixed_demo_recommendation',
-        size: 'M',
-        confidence: null,
-        notes: ['Size M mang lại độ vừa vặn tối ưu cho phom người của bạn'],
-      },
-      overall: {
-        source: 'mock',
-        method: 'fixed_demo_fit',
-        score: null,
-        label: currentLabel,
-        confidence: null,
-      },
-      regions: [
-        { region: 'chest', score: null, label: currentLabel, confidence: null },
-        { region: 'waist', score: null, label: currentLabel, confidence: null },
-        { region: 'hip', score: null, label: currentLabel, confidence: null },
-        { region: 'shoulder', score: null, label: currentLabel, confidence: null },
-      ],
-      assets: {
-        body_mesh: {
-          source: 'mock',
-          method: 'box_geometry_fixture',
-          format: 'glb',
-          url: `${API_BASE}/api/assets/mock-body.glb`,
-          notes: ['Synthetic boxes'],
-        },
-        garment_mesh: {
-          source: 'mock',
-          method: 'box_geometry_fixture',
-          format: 'glb',
-          url: `${API_BASE}/api/assets/mock-tshirt.glb`,
-          notes: ['Synthetic boxes'],
-        },
-        tryon_mesh: {
-          source: 'mock',
-          method: 'box_geometry_fixture',
-          format: 'glb',
-          url: `${API_BASE}/api/assets/mock-tryon.glb`,
-          notes: ['Synthetic boxes scene'],
-        },
-      },
-    };
+    onProgress?.('Đang chờ kết quả thử đồ...');
+    for (let attempt = 0; attempt < 20; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 800));
+      const poll = await fetch(`${API_BASE}/api/jobs/${started.data.job_id}`);
+      const result: ApiResponse<JobData> = await poll.json();
+      if (!poll.ok || !result.data) {
+        throw new Error(result.error?.message || 'Không đọc được tác vụ fit.');
+      }
+      if (result.data.status === 'failed') {
+        throw new Error(result.data.error?.message || 'Tác vụ fit thất bại.');
+      }
+      if (result.data.status === 'completed' && result.data.result) return result.data.result;
+    }
+    throw new Error('Tác vụ fit chưa hoàn thành trong thời gian chờ.');
   },
 };

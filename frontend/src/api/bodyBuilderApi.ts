@@ -1,13 +1,23 @@
 import { API_BASE_URL } from './config';
 import { ApiResponse } from './types';
 
+export const additionalBodyMeasurements = [
+  ['low_rise_waist_cm', 'Vòng eo tại cạp thấp'], ['mid_rise_waist_cm', 'Vòng eo tại cạp giữa'],
+  ['high_rise_waist_cm', 'Vòng eo tại cạp cao'], ['torso_length_cm', 'Dài thân'],
+  ['arm_length_cm', 'Dài tay'], ['upper_arm_cm', 'Vòng bắp tay'], ['thigh_cm', 'Vòng đùi'],
+  ['leg_length_cm', 'Dài chân ngoài'],
+] as const;
+
+type AdditionalMeasurement = typeof additionalBodyMeasurements[number][0];
+
 export interface BodyParameters {
   height_cm: number;
   weight_kg: number;
   age: number;
   gender: 'female' | 'neutral' | 'male';
   skin_color: string;
-  measurements_cm: {
+  measurement_source?: Record<string, 'manual' | 'estimated'>;
+  measurements_cm: Partial<Record<AdditionalMeasurement | 'bust_cm' | 'natural_waist_cm', number>> & {
     shoulder_width_cm: number;
     chest_cm: number;
     waist_cm: number;
@@ -124,9 +134,10 @@ export const bodyBuilderApi = {
     );
     return waitForJob(job.job_id);
   },
-  async clothing(bodyJobId: string, garmentId: string, category: string, colorHex: string, size: string, signal?: AbortSignal): Promise<BodyBuilderJob> {
+  async clothing(bodyJobId: string, garmentId: string, category: string, colorHex: string, size: string, signal?: AbortSignal, productId?: string, underlayer?: { productId: string; size: string }): Promise<BodyBuilderJob> {
     const job = await request<BodyBuilderJob>('/api/body-builder/clothing', {
-      body_job_id: bodyJobId, garment_id: garmentId, category, color_hex: colorHex, size,
+      body_job_id: bodyJobId, garment_id: garmentId, category, color_hex: colorHex, size, product_id: productId,
+      underlayer_product_id: underlayer?.productId, underlayer_size: underlayer?.size,
     }, signal);
     return waitForJob(job.job_id, signal);
   },

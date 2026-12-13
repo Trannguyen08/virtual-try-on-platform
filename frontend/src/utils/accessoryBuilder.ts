@@ -19,6 +19,9 @@ export interface BodySockets {
   footL: THREE.Vector3;
   footR: THREE.Vector3;
   wristL: THREE.Vector3;
+  headSize?: THREE.Vector3;
+  footSizeL?: THREE.Vector3;
+  footSizeR?: THREE.Vector3;
 }
 
 /**
@@ -509,6 +512,43 @@ export function buildCapMesh(options?: {
  */
 export function resolveBodySockets(bodyScene: THREE.Object3D, modelHeight: number): BodySockets {
   bodyScene.updateMatrixWorld(true);
+  const points: THREE.Vector3[] = [];
+  const inverse = bodyScene.matrixWorld.clone().invert();
+  bodyScene.traverse(node => {
+    if (!(node instanceof THREE.Mesh)) return;
+    const positions = node.geometry.getAttribute('position');
+    if (!positions) return;
+    for (let index = 0; index < positions.count; index++) {
+      const point = new THREE.Vector3();
+      node.getVertexPosition(index, point);
+      points.push(point.applyMatrix4(node.matrixWorld).applyMatrix4(inverse));
+    }
+  });
+  if (points.length) {
+    const bounds = new THREE.Box3().setFromPoints(points);
+    const height = bounds.max.y - bounds.min.y;
+    const head = points.filter(p => p.y > bounds.max.y - height * .085);
+    const feet = points.filter(p => p.y < bounds.min.y + height * .045);
+    const headBox = new THREE.Box3().setFromPoints(head);
+    const left = new THREE.Box3().setFromPoints(feet.filter(p => p.x > 0));
+    const right = new THREE.Box3().setFromPoints(feet.filter(p => p.x < 0));
+    if (!headBox.isEmpty() && !left.isEmpty() && !right.isEmpty()) {
+      const anchor = (box: THREE.Box3) => {
+        const center = box.getCenter(new THREE.Vector3());
+        center.y = box.min.y;
+        return center;
+      };
+      const headCenter = headBox.getCenter(new THREE.Vector3());
+      return {
+        head: new THREE.Vector3(headCenter.x, bounds.max.y + .008, headCenter.z),
+        glasses: new THREE.Vector3(headCenter.x, bounds.max.y - height * .075, headBox.max.z),
+        footL: anchor(left), footR: anchor(right),
+        headSize: headBox.getSize(new THREE.Vector3()),
+        footSizeL: left.getSize(new THREE.Vector3()), footSizeR: right.getSize(new THREE.Vector3()),
+        wristL: new THREE.Vector3(-.42 * height / 1.73, bounds.min.y + height * .54, 0),
+      };
+    }
+  }
 
   // Tỷ lệ co giãn theo chiều cao người mẫu MakeHuman (chuẩn baseline 1.73m)
   const h = (modelHeight > 1.2 && modelHeight < 2.2) ? modelHeight : 1.73;

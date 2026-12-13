@@ -1,5 +1,5 @@
 export interface TryOnHistoryRegion {
-  score: number;
+  score?: number;
   label: 'good' | 'tight' | 'loose';
   text: string;
 }
@@ -21,15 +21,14 @@ export interface TryOnHistoryItem {
   resultPhotoUrl?: string;
   resultAssetUrl?: string;
   fitScore?: number;
+  fitMethod?: string;
+  fitAssessmentId?: string;
+  fitChart?: { source: string; size: string; version?: string; verified?: boolean | null };
+  fitMeasurements?: { body: Record<string, number>; garment: Record<string, number> };
   inCart?: boolean;
   source?: 'catalog' | 'upload' | 'legacy';
   simulationRan?: boolean;
-  regions?: {
-    chest: TryOnHistoryRegion;
-    waist: TryOnHistoryRegion;
-    hip: TryOnHistoryRegion;
-    shoulder: TryOnHistoryRegion;
-  };
+  regions?: Partial<Record<"chest" | "waist" | "hip" | "shoulder", TryOnHistoryRegion>>;
   notes?: string;
 }
 

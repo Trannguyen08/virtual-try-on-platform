@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react';
 import * as THREE from 'three';
+import { makeFitSurface } from './fitSurface';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { PoseEngine, PoseType } from '../../utils/poseEngine';
 import {
   buildGlassesMesh,
@@ -24,6 +26,9 @@ export interface OutfitLayer {
   label: string;
   kind: 'image' | 'catalog';
   customTextureUrl?: string;
+  fitRegions?: FitZoneData[];
+  fitBottom?: boolean;
+  geometryHeatmap?: { distances: number[]; primitives: { node: string; offset: number; vertex_count: number }[] };
 }
 
 export interface FitZoneData {
@@ -32,6 +37,7 @@ export interface FitZoneData {
   bodyCm: number;
   garmentCm: number;
   easeCm: number;
+  score?: number;
   status: 'tight' | 'good' | 'loose';
   statusLabel: string;
   recommendation?: string;
@@ -480,7 +486,9 @@ async function renderActiveAccessories(
 
   // Khi mang giày: Ẩn toàn bộ ngón chân và bàn chân mộc bên trong lòng giày (Y < 0.035m)
   // để triệt tiêu 100% tình trạng ngón chân đâm xuyên qua đường cong mũi giày và đế giày
-  const footClipPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.035);
+  // The sneaker's heel collar reaches above the old 3.5 cm cut. Keep the
+  // exposed ankle above the collar, but hide the foot inside the shoe.
+  const footClipPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.09);
   if (bodyMeshes) {
     bodyMeshes.forEach((mesh) => {
       const applyClip = (mat: THREE.Material) => {
@@ -518,11 +526,19 @@ async function renderActiveAccessories(
         const shoeL = sneakerScene.getObjectByName('Sneaker_L');
         const shoeR = sneakerScene.getObjectByName('Sneaker_R');
         if (shoeL && shoeR) {
+          const fitShoe = (shoe: THREE.Object3D, size?: THREE.Vector3) => {
+            if (!size) return;
+            shoe.updateMatrixWorld(true);
+            const box = new THREE.Box3().setFromObject(shoe);
+            const extent = box.getSize(new THREE.Vector3());
+            if (extent.x <= 0 || extent.z <= 0) return;
+            shoe.scale.multiply(new THREE.Vector3(size.x * 1.12 / extent.x, 1, size.z * 1.08 / extent.z));
+          };
+          fitShoe(shoeL, sockets.footSizeL);
+          fitShoe(shoeR, sockets.footSizeR);
           shoeL.position.copy(sockets.footL);
-          shoeL.position.y -= 0.003;
           shoeL.rotation.y = 0;
           shoeR.position.copy(sockets.footR);
-          shoeR.position.y -= 0.003;
           shoeR.rotation.y = 0;
           group.add(shoeL, shoeR);
         } else {
@@ -547,6 +563,28 @@ async function renderActiveAccessories(
 
         // Căn chỉnh tỷ lệ nón ôm khít sọ và kéo sâu trục Z bao bọc trọn vẹn gáy sau (triệt tiêu 100% lòi sọ sau)
         capScene.scale.set(1.055, 1.055, 1.085);
+        if (sockets.headSize) {
+          capScene.updateMatrixWorld(true);
+          const capBounds = new THREE.Box3().setFromObject(capScene);
+          const crown = new THREE.Box3();
+          capScene.traverse(node => {
+            if (!(node instanceof THREE.Mesh)) return;
+            const positions = node.geometry.getAttribute('position');
+            for (let index = 0; index < positions.count; index++) {
+              const point = new THREE.Vector3();
+              node.getVertexPosition(index, point);
+              point.applyMatrix4(node.matrixWorld);
+              // Exclude the low, projecting visor when sizing the head shell.
+              if (point.y > capBounds.min.y + .025) crown.expandByPoint(point);
+            }
+          });
+          const extent = (crown.isEmpty() ? capBounds : crown).getSize(new THREE.Vector3());
+          if (extent.x > 0 && extent.y > 0 && extent.z > 0) {
+            capScene.scale.x *= sockets.headSize.x * 1.06 / extent.x;
+            capScene.scale.y *= sockets.headSize.y * .70 / extent.y;
+            capScene.scale.z *= sockets.headSize.z * 1.10 / extent.z;
+          }
+        }
         capScene.position.copy(sockets.head);
         group.add(capScene);
       } catch (err) {
@@ -722,14 +760,6 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
     );
   }, [accessoriesKey]);
 
-  // Khi mới mặc trang phục lên người mẫu, luôn giữ Heatmap ở trạng thái tắt để trang phục sạch đẹp
-  useEffect(() => {
-    setShowHeatmap(false);
-    if (heatmapGroupRef.current) {
-      heatmapGroupRef.current.visible = false;
-    }
-  }, [layerKey]);
-
   // Cập nhật động dữ liệu và màu sắc/icon của Beacons khi fitZones thay đổi (khi đổi tư thế)
   // và đồng bộ Realtime Length Morphing (chiều dài áo/quần 3D) theo thông số Ease Matrix
   useEffect(() => {
@@ -769,6 +799,8 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
     if (!container) return;
     let cancelled = false;
     let renderer: THREE.WebGLRenderer;
+    const legacyLighting = import.meta.env.DEV
+      && new URLSearchParams(window.location.search).get('qaLighting') === 'legacy';
     setError('');
     setLoading(true);
     setTooltip(null);
@@ -784,11 +816,56 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = legacyLighting ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = legacyLighting ? 1 : .91;
+    renderer.shadowMap.enabled = !legacyLighting;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.localClippingEnabled = true;
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
+    const environment = new RoomEnvironment(renderer);
+    // Use the baked softboxes as fill. Their default output clips light fabric and skin
+    // when combined with the studio's key light.
+    environment.traverse((object) => {
+      if (object instanceof THREE.PointLight) object.intensity *= .32;
+      if (object instanceof THREE.Mesh && object.material instanceof THREE.MeshBasicMaterial) {
+        object.material.color.multiplyScalar(.32);
+      }
+    });
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const studioReflection = pmrem.fromScene(environment, .045);
+    scene.environment = legacyLighting ? null : studioReflection.texture;
+    renderer.domElement.dataset.studioEnvironment = String(Boolean(scene.environment));
+    renderer.domElement.dataset.studioToneMapping = String(renderer.toneMapping === THREE.ACESFilmicToneMapping);
+    renderer.domElement.dataset.studioShadows = String(renderer.shadowMap.enabled);
+    environment.dispose();
+    pmrem.dispose();
+
+    const contact = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 1.65),
+      new THREE.ShadowMaterial({ opacity: .26, depthWrite: false }));
+    contact.rotation.x = -Math.PI / 2;
+    contact.position.y = .005;
+    contact.receiveShadow = true;
+    scene.add(contact);
+    const ambientContact = new THREE.Group();
+    scene.add(ambientContact);
+    const contactMask = document.createElement('canvas');
+    contactMask.width = contactMask.height = 64;
+    const contactCtx = contactMask.getContext('2d');
+    let contactTexture: THREE.CanvasTexture | undefined;
+    if (contactCtx && !legacyLighting) {
+      const penumbra = contactCtx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      penumbra.addColorStop(0, 'rgba(8,14,21,.48)');
+      penumbra.addColorStop(.55, 'rgba(8,14,21,.21)');
+      penumbra.addColorStop(1, 'rgba(8,14,21,0)');
+      contactCtx.fillStyle = penumbra;
+      contactCtx.fillRect(0, 0, 64, 64);
+      contactTexture = new THREE.CanvasTexture(contactMask);
+    }
     const group = new THREE.Group();
+    const surfaceOverlays: THREE.Mesh[] = [];
+    let loadedLayerCount: number | null = null;
     const heatmapGroup = new THREE.Group();
     heatmapGroup.visible = false; // Luôn ẩn mặc định khi khởi tạo để không bao giờ chớp dải màu
     heatmapGroupRef.current = heatmapGroup;
@@ -810,17 +887,27 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
     let spotLight: THREE.SpotLight | null = null;
 
     // Hệ thống chiếu sáng Cyber Studio chuyên nghiệp
-    scene.add(group, new THREE.HemisphereLight(0xbae6fd, 0x0f172a, 1.8));
+    scene.add(group, legacyLighting ? new THREE.HemisphereLight(0xdce9f2, 0x17202b, 1.35)
+      : new THREE.HemisphereLight(0xeff5ff, 0x526070, .55));
 
-    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    const key = new THREE.DirectionalLight(0xffffff, legacyLighting ? 1.7 : 1.35);
     key.position.set(2.5, 4.5, 3.5);
-    scene.add(key);
+    key.target.position.y = .85;
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.camera.left = key.shadow.camera.bottom = -1.15;
+    key.shadow.camera.right = key.shadow.camera.top = 1.15;
+    key.shadow.camera.near = .5;
+    key.shadow.camera.far = 9;
+    key.shadow.normalBias = .006;
+    key.shadow.radius = 3;
+    scene.add(key, key.target);
 
-    const cyberRim = new THREE.DirectionalLight(0x00f0ff, 1.8);
+    const cyberRim = new THREE.DirectionalLight(legacyLighting ? 0x69c9d8 : 0xccedff, legacyLighting ? .55 : .34);
     cyberRim.position.set(-2.8, 2.5, -2.8);
     scene.add(cyberRim);
 
-    const warmFill = new THREE.DirectionalLight(0xffedd5, 0.9);
+    const warmFill = new THREE.DirectionalLight(0xffedd5, legacyLighting ? .55 : .32);
     warmFill.position.set(0, 1.5, 3.0);
     scene.add(warmFill);
 
@@ -909,6 +996,10 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
         bounds.setFromObject(base.scene);
       }
 
+      // Skinning can move the soles below the static accessor bounds. Ground
+      // the visible posed body and derive accessory anchors in that same frame.
+      const posedBounds = new THREE.Box3().setFromObject(base.scene, true);
+      if (!posedBounds.isEmpty()) bounds.copy(posedBounds);
       const center = bounds.getCenter(new THREE.Vector3());
       const modelHeight = bounds.max.y - bounds.min.y;
       currentModelHeight = modelHeight;
@@ -923,6 +1014,7 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
       const bodyMeshes: THREE.Mesh[] = [];
       base.scene.traverse((node) => {
         if (node instanceof THREE.Mesh) {
+          node.castShadow = true;
           bodyNames.add(node.name);
           bodyMeshes.push(node);
           poseEngine.registerMesh(node, false, false);
@@ -937,6 +1029,17 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
       renderActiveAccessories(accessoriesRef.current, sockets, accessoriesGroup, bodyMeshes, poseEngine);
 
       group.position.set(-center.x, -bounds.min.y, -center.z);
+      podiumGroup.position.y = bounds.min.y;
+      if (contactTexture) {
+        for (const foot of [sockets.footL, sockets.footR]) {
+          const patch = new THREE.Mesh(new THREE.PlaneGeometry(.23, .36),
+            new THREE.MeshBasicMaterial({ map: contactTexture, transparent: true, depthWrite: false, toneMapped: false }));
+          patch.rotation.x = -Math.PI / 2;
+          patch.position.set(foot.x - center.x, .006, foot.z - center.z);
+          ambientContact.add(patch);
+        }
+        renderer.domElement.dataset.studioContactAo = String(ambientContact.children.length === 2);
+      }
       const targetY = modelHeight * 0.5;
       const vFovRad = (camera.fov * Math.PI) / 180;
       const initialCamDist = Math.max(3.5, (modelHeight * 1.38) / (2 * Math.tan(vFovRad / 2)));
@@ -1041,12 +1144,12 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
 
       // Nhóm riêng các layer trang phục để hỗ trợ tính năng So Sánh Mộc vs Đã Mặc
       const garmentsGroup = new THREE.Group();
+      const beaconMeshes: { mesh: THREE.Mesh; bottom: boolean }[] = [];
       garmentsGroupRef.current = garmentsGroup;
       garmentsGroup.visible = showGarmentsRef.current;
       group.add(garmentsGroup);
 
       // Load các layer trang phục
-      const garmentMeshes: THREE.Mesh[] = [];
       for (const layer of JSON.parse(layerKey) as OutfitLayer[]) {
         if (!layer.url) continue; // Phụ kiện 3D Three.js không tải GLTF
         const gltf = await loader.loadAsync(layer.url);
@@ -1054,6 +1157,7 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
           disposeObject(gltf.scene);
           return;
         }
+        const layerMeshes: THREE.Mesh[] = [];
         let garmentCount = 0;
         let matchedBodyCount = 0;
         gltf.scene.traverse((node) => {
@@ -1063,10 +1167,21 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
           const isGarment = layer.kind === 'image' ? (/^Garment/i.test(node.name) || !isBody) : !isBody;
           node.layers.set(isGarment ? 0 : 1);
           if (isGarment) {
+            node.castShadow = true;
+            node.receiveShadow = true;
             garmentCount++;
-            garmentMeshes.push(node);
+            layerMeshes.push(node);
             const isBottom = /quần|pant|skirt|jean|bottom/i.test(layer.label);
             poseEngine.registerMesh(node, true, isBottom);
+
+            // Preserve the authored PBR maps and fabric-specific parameters.
+            const configureGarmentMaterial = (material: THREE.Material) => {
+              if (!(material instanceof THREE.MeshStandardMaterial)) return;
+              if (material.map) material.map.colorSpace = THREE.SRGBColorSpace;
+              material.needsUpdate = true;
+            };
+            if (Array.isArray(node.material)) node.material.forEach(configureGarmentMaterial);
+            else if (node.material) configureGarmentMaterial(node.material);
 
             // Đồng bộ SkinnedMesh của trang phục với khung xương cơ thể (Shared Skeleton Binding)
             if ((node as THREE.SkinnedMesh).isSkinnedMesh && bodySkeleton) {
@@ -1091,9 +1206,7 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
                     mat.alphaTest = 0;
                     mat.depthWrite = true;
                     mat.side = THREE.DoubleSide;
-                    mat.polygonOffset = true;
-                    mat.polygonOffsetFactor = -1.0;
-                    mat.polygonOffsetUnits = -1.0;
+                    mat.polygonOffset = false;
                     mat.needsUpdate = true;
                   }
                 };
@@ -1129,6 +1242,20 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
         }
 
         garmentsGroup.add(gltf.scene);
+        gltf.scene.updateWorldMatrix(true, true);
+        beaconMeshes.push(...layerMeshes.map(mesh => ({ mesh, bottom: Boolean(layer.fitBottom) })));
+        if (layer.fitRegions?.length) {
+          gltf.scene.updateWorldMatrix(true, true);
+          const surfaceBounds = new THREE.Box3();
+          for (const mesh of layerMeshes) {
+            mesh.geometry.computeBoundingBox();
+            if (mesh.geometry.boundingBox) surfaceBounds.union(mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld));
+          }
+          for (const mesh of layerMeshes) {
+            const overlay = makeFitSurface(mesh, surfaceBounds, layer.fitRegions, Boolean(layer.fitBottom));
+            if (overlay) surfaceOverlays.push(overlay);
+          }
+        }
       }
 
       // Đặt tư thế ban đầu đồng bộ giữa người mẫu và trang phục
@@ -1176,17 +1303,8 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
         heatmapUniforms.uColorHip.value = toColor(zoneMap.hip?.status);
 
         // 1. Phủ Shader Heatmap chuyển sắc trực tiếp CHỈ LÊN VẢI QUẦN ÁO (CLO 3D)
-        garmentMeshes.forEach((mesh) => {
-          const overlayMesh = new THREE.Mesh(mesh.geometry, heatmapMaterial);
-          overlayMesh.position.copy(mesh.position);
-          overlayMesh.rotation.copy(mesh.rotation);
-          overlayMesh.scale.copy(mesh.scale);
-          overlayMesh.renderOrder = 2;
-          overlayMesh.userData = { isOverlay: true };
-          heatmapGroup.add(overlayMesh);
-        });
-
         // 2. Điểm ghim Hologram Beacons
+        let waistBeacons = 0;
         currentZones.forEach((zone, idx) => {
           const zoneIndex = idx + 1;
           const yLocal = bounds.min.y + modelHeight * zone.yRatio;
@@ -1227,7 +1345,31 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
             depthTest: false,
           });
           const sprite = new THREE.Sprite(spriteMat);
-          sprite.position.set(px, yLocal, pz);
+          const bottomRegion = ['hip', 'thigh', 'knee', 'inseam', 'outseam'].includes(zone.id)
+            || (zone.id === 'waist' && (!beaconMeshes.some(item => !item.bottom) || waistBeacons++ > 0));
+          const candidates = beaconMeshes.filter(item => item.bottom === bottomRegion);
+          const point = new THREE.Vector3();
+          let nearest: THREE.Vector3 | undefined;
+          let nearestDistance = Infinity;
+          for (const { mesh } of candidates) {
+            const positions = mesh.geometry.getAttribute('position');
+            for (let vertex = 0; vertex < positions.count; vertex++) {
+              point.fromBufferAttribute(positions, vertex).applyMatrix4(mesh.matrixWorld);
+              const distance = Math.abs(point.y - yLocal) * 4 + Math.abs(point.x - px)
+                + Math.max(0, 0.15 - point.z) * 2;
+              if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearest = point.clone();
+              }
+            }
+          }
+          if (!nearest) {
+            spriteMat.dispose();
+            texture.dispose();
+            return;
+          }
+          sprite.position.copy(group.worldToLocal(nearest));
+          sprite.position.z += 0.015;
 
           // Kích thước: Chật (tight) thì to và nổi bật (6.2cm), Vừa vặn (good/loose) thì bóng mờ tinh tế (4.6cm)
           const baseScale = zone.status === 'tight' ? 0.062 : 0.046;
@@ -1241,6 +1383,7 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
       }
 
       heatmapGroup.visible = showHeatmapRef.current;
+      loadedLayerCount = garmentsGroup.children.length;
     };
 
     void load()
@@ -1404,6 +1547,7 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
 
       // Cập nhật hiển thị heatmap theo state (chỉ hiện khi bật heatmap VÀ đang xem đồ mặc)
       const isHeatmapActive = showHeatmapRef.current && showGarmentsRef.current;
+      for (const overlay of surfaceOverlays) overlay.visible = isHeatmapActive;
       if (heatmapGroup.visible !== isHeatmapActive) {
         heatmapGroup.visible = isHeatmapActive;
       }
@@ -1434,6 +1578,10 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
       });
 
       renderer.render(scene, camera);
+      if (loadedLayerCount !== null) {
+        renderer.domElement.dataset.studioRenderedLayers = String(loadedLayerCount);
+        loadedLayerCount = null;
+      }
     };
     animate();
 
@@ -1459,6 +1607,12 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
         scene.remove(spotLight.target);
         spotLight.dispose();
       }
+      contact.geometry.dispose();
+      contact.material.dispose();
+      if (ambientContact.children.length) disposeObject(ambientContact);
+      else contactTexture?.dispose();
+      key.shadow.dispose();
+      studioReflection.dispose();
       renderer.dispose();
       heatmapGroupRef.current = null;
       if (renderer.domElement.parentElement === container) {
@@ -1524,7 +1678,7 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
     toggleRotate: () => setRotate((prev) => !prev),
     toggleGarments: () => setShowGarments((prev) => !prev),
     toggleHeatmap: () => {
-      if (fitZones.length > 0) {
+      if (fitZones.length > 0 || layers.some((layer) => layer.geometryHeatmap)) {
         setShowHeatmap((prev) => !prev);
       }
     },
@@ -1850,6 +2004,8 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
               <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#f87171', boxShadow: '0 0 6px #f87171' }} /> Chật
             </span>
+            <span style={{ color: '#f59e0b' }}>● Hơi chật</span>
+            <span style={{ color: '#94a3b8' }}>Không tô: thiếu dữ liệu</span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
               <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#34d399', boxShadow: '0 0 6px #34d399' }} /> Vừa
             </span>
