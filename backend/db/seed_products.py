@@ -119,7 +119,7 @@ SEED_PRODUCTS_CATALOG: List[Dict[str, Any]] = [
             {"name": "Xanh Rêu (Olive)", "hex": "#556b2f"},
             {"name": "Đen Nhám", "hex": "#222222"},
         ],
-        "image_url": "/images/makehuman/ladieshoodiedown1.png",
+        "image_url": "/images/fit-demo-jacket.svg",
         "asset_3d_id": "toigo_fisherman_sweater",
         "fitting_mode": "body_refit",
         "description": "Áo khoác gió có mũ siêu nhẹ, gấp gọn trong túi xách, cản gió và chống nước tối ưu.",
@@ -524,7 +524,7 @@ SEED_PRODUCTS_CATALOG: List[Dict[str, Any]] = [
             {"name": "Xám Tiêu", "hex": "#6b7280"},
             {"name": "Xanh Rêu Đậm", "hex": "#2e4a3d"},
         ],
-        "image_url": "/images/makehuman/ladieshoodiedown1.png",
+        "image_url": "/images/fit-demo-jacket.svg",
         "asset_3d_id": "ladieshoodiedown1",
         "fitting_mode": "body_refit",
         "description": "Áo hoodie nỉ bông 380gsm dày dặn, có mũ trùm 2 lớp chống gió, túi kangaroo tiện dụng chuẩn streetwear.",
@@ -577,21 +577,52 @@ SEED_PRODUCTS_CATALOG: List[Dict[str, Any]] = [
             {"name": "Họa Tiết Hoa Nhí Nền Trắng", "hex": "#fef08a"},
             {"name": "Đen Huyền Bí", "hex": "#18181b"},
         ],
-        "image_url": "/images/makehuman/toigo_bodice-style_top.png",
-        "asset_3d_id": "toigo_bodice-style_top",
+        "image_url": "/images/fit-demo-dress.svg",
+        "asset_3d_id": None,
         "fitting_mode": "body_refit",
         "description": "Váy đầm chữ A tôn dáng với chiết eo thanh lịch, chất liệu lụa Chiffon mềm rủ bay bổng cho mùa hè rực rỡ.",
     },
 ]
 
+# Keep legacy catalog entries on a representative template with the closest silhouette.
+# These are visual approximations; the IDs intentionally distinguish product cuts where
+# the MakeHuman collection provides a matching template.
+PRODUCT_GARMENT_ASSETS = {
+    "coolmate-compact-tee": "mpfb-tshirt",
+    "coolmate-daily-pants": "mh-male-trouser",
+    "uniqlo-oxford-shirt": "mh-boho-top",
+    "uniqlo-ultralight-jacket": "mpfb-aotest-hoodie",
+    "levis-501-original-jeans": "mh-jeans-straight",
+    "levis-511-slim-jeans": "mh-wool-pants",
+    "mpfb-tshirt": "mh-crude-tshirt-male",
+    "mpfb-pants": "mh-trouser-chain",
+    "coolmate-french-terry-shorts": "mh-jeans-shorts",
+    "coolmate-flannel-shirt": "mh-boho-top",
+    "uniqlo-airism-cotton-tee": "mh-crude-tshirt-male",
+    "uniqlo-smart-ankle-pants": "mh-male-trousers-1",
+    "uniqlo-souffle-yarn-sweater": "mh-fisherman-sweater",
+    "zara-tailored-wide-leg": "mh-harem-pants",
+    "zara-ribbed-camisole": "mh-camisole-top",
+    "hm-bootcut-flared-jeans": "mh-jeans-bootcut",
+    "zara-corset-crop-top": "mh-bodice-top",
+    "uniqlo-oversized-oxford-shirt": "mh-boho-top",
+    "coolmate-streetwear-fleece-hoodie": "mpfb-aotest-hoodie",
+    "coolmate-active-pro-shorts": "mh-jeans-shorts",
+    "zara-floral-summer-dress": None,
+}
 
 
-def seed_products(session: Session) -> Dict[str, int]:
+
+def seed_products(session: Session, *, update_existing: bool = True) -> Dict[str, int]:
     """Nạp dữ liệu sản phẩm chuẩn hóa vào PostgreSQL."""
     inserted_count = 0
     updated_count = 0
-    for p in SEED_PRODUCTS_CATALOG:
+    for source_product in SEED_PRODUCTS_CATALOG:
+        p = {**source_product, "asset_3d_id": PRODUCT_GARMENT_ASSETS.get(
+            source_product["id"], source_product.get("asset_3d_id"))}
         existing = session.query(ProductRecord).filter_by(id=p["id"]).first()
+        if existing and not update_existing:
+            continue
         if existing:
             # Cập nhật thông tin mới nhất
             existing.name = p["name"]
