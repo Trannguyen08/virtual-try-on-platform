@@ -14,6 +14,7 @@ export interface CollarMaskParams {
 export interface HandOcclusionPoint {
   x: number; // Normalized [0, 1] in raw (unmirrored) video coordinates
   y: number;
+  elbow?: { x: number; y: number };
 }
 
 let _smoothedMask: Float32Array | null = null;
@@ -71,19 +72,17 @@ export function updateBodyCollarMask(
   return true;
 }
 
-/**
- * Composites the WebGL 3D garment onto the visible canvas using the smoothed body mask.
- * Hand occlusion is intentionally omitted for stability and artifact-free garment rendering.
- */
+const occlusionBuffers = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+
 export function compositeGarmentWithBodyMask(
   compCanvas: HTMLCanvasElement,
   threeCanvas: HTMLCanvasElement,
-  _maskCanvas: HTMLCanvasElement | null,
-  _hasValidMask: boolean,
+  maskCanvas: HTMLCanvasElement | null,
+  hasValidMask: boolean,
   isShirtVisible: boolean,
   _video?: HTMLVideoElement | null,
-  _handPoints?: HandOcclusionPoint[],
-  _shoulderSpan?: number
+  handPoints: HandOcclusionPoint[] = [],
+  shoulderSpan = .38
 ): void {
   const compCtx = compCanvas.getContext('2d');
   if (!compCtx) return;
@@ -94,9 +93,44 @@ export function compositeGarmentWithBodyMask(
 
   if (!isShirtVisible) return;
 
-  // Draw crisp anti-aliased WebGL studio garment directly without segMask edge clipping
-  // (immune to backlight noise on shoulders & sleeves).
   compCtx.drawImage(threeCanvas, 0, 0, cw, ch);
+  if (!maskCanvas || !hasValidMask || !handPoints.length) return;
+  let layer = occlusionBuffers.get(compCanvas);
+  if (!layer) {
+    layer = document.createElement('canvas');
+    occlusionBuffers.set(compCanvas, layer);
+  }
+  if (layer.width !== cw) layer.width = cw;
+  if (layer.height !== ch) layer.height = ch;
+  const ctx = layer.getContext('2d');
+  if (!ctx) return;
+  ctx.clearRect(0, 0, cw, ch);
+  ctx.save();
+  const radius = Math.max(6, shoulderSpan*cw*.085);
+  ctx.lineWidth = 2*radius;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#fff';
+  ctx.fillStyle = '#fff';
+  for (const {x, y, elbow} of handPoints) {
+    ctx.beginPath();
+    if (elbow) {
+      ctx.moveTo((1-elbow.x)*cw, elbow.y*ch);
+      ctx.lineTo((1-x)*cw, y*ch);
+      ctx.stroke();
+    } else {
+      ctx.arc((1-x)*cw, y*ch, radius, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.translate(cw, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(maskCanvas, 0, 0, cw, ch);
+  ctx.restore();
+  compCtx.save();
+  compCtx.globalCompositeOperation = 'destination-out';
+  compCtx.drawImage(layer, 0, 0);
+  compCtx.restore();
 }
 
 /**

@@ -5,8 +5,12 @@ import { Landmark3DFilter } from '../../utils/ar/oneEuroFilter';
 import {
   HandOcclusionPoint,
   compositeGarmentWithBodyMask,
+  updateBodyCollarMask,
 } from '../../utils/ar/bodyMaskCompositor';
 import { DeformableClothMesh, GarmentAnchors, PantsOverlayMesh } from '../../utils/ar/clothWarpEngine';
+import { AR_3D_GARMENTS, Garment3DEngine, Garment3DPreset } from '../../utils/ar/garment3DEngine';
+import { solvePose3DForMirror } from '../../utils/ar/pose3DSolver';
+import { readStudioArOutfit } from '../../utils/ar/studioOutfit';
 import '../../styles/arTryon.css';
 
 export interface ArGarment {
@@ -161,13 +165,19 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
   const [fps, setFps] = useState(0);
 
   // Active Garment & Manual-Confirm Biometric Alignment Mode
+  const [engineMode, setEngineMode] = useState<'3d-pro' | '2d-photo'>('3d-pro');
   const [tryOnMode, setTryOnMode] = useState<'shirt' | 'full'>('shirt');
   const [alignmentStatus, setAlignmentStatus] = useState<'aligning' | 'captured' | 'locked'>('aligning');
   const [alignHint, setAlignHint] = useState('Đưa khuôn mặt vào vòng oval và 2 vai vào khung');
   const [isPoseInFrame, setIsPoseInFrame] = useState(false);
+  const [gestureEnabled, setGestureEnabled] = useState(true);
+  const [gestureNotice, setGestureNotice] = useState<string | null>(null);
 
-  const [garmentsList] = useState<ArGarment[]>(AR_GARMENTS);
+  const [studioOutfit] = useState(readStudioArOutfit);
+  const [garmentsList, setGarmentsList] = useState<ArGarment[]>(AR_GARMENTS);
+  const [pantsList, setPantsList] = useState<ArPants[]>(AR_PANTS);
   const [selectedGarment, setSelectedGarment] = useState<ArGarment>(AR_GARMENTS[0]);
+  const [selected3DPreset, setSelected3DPreset] = useState<Garment3DPreset>(AR_3D_GARMENTS[0]);
   const [selectedPants, setSelectedPants] = useState<ArPants>(AR_PANTS[0]);
   const [isShoulderLocked, setIsShoulderLocked] = useState(false);
 
@@ -176,10 +186,11 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
   const CALIBRATED_OFFSET_Y = -0.03;
   const CALIBRATED_SCALE = 1.06;
 
-  // Three.js & Cloth Warp Engine refs
+  // Three.js & 3D Pro / 2.5D Engine refs
   const sceneRef = useRef<THREE.Scene | null>(null);
-  const cameraRef = useRef<THREE.OrthographicCamera | null>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const garment3DRef = useRef<Garment3DEngine | null>(null);
   const clothMeshRef = useRef<DeformableClothMesh | null>(null);
   const pantsMeshRef = useRef<PantsOverlayMesh | null>(null);
   const lightSampleCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -200,30 +211,32 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
   const hasCommentedRef = useRef<boolean>(false);
   const isShoulderLockedRef = useRef<boolean>(false);
   const alignmentStatusRef = useRef<'aligning' | 'captured' | 'locked'>('aligning');
+  const lastFrameTimeRef = useRef<number>(performance.now());
+  const gestureHoldStartRef = useRef<number>(0);
+  const lastGestureTriggerRef = useRef<number>(0);
 
-  // Receive garment selection from 3D Try-On Room (Option 1)
+  // A Studio outfit keeps the original catalog identity and assessment.
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('vfit.ar_active_garment');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.name) {
-          const low = String(parsed.name).toLowerCase();
-          const matched =
-            AR_GARMENTS.find((g) => g.id === parsed.id) ||
-            (low.includes('đỏ') ? AR_GARMENTS[1] : undefined) ||
-            (low.includes('be') || low.includes('nâu') ? AR_GARMENTS[4] : undefined) ||
-            (low.includes('rêu') ? AR_GARMENTS[3] : undefined) ||
-            (low.includes('nhạt') || low.includes('oxford') ? AR_GARMENTS[2] : undefined);
-          if (matched) setSelectedGarment(matched);
-        }
-      }
-    } catch {
-      // Ignore storage errors
+    const { top, bottom } = studioOutfit ?? {};
+    if (top) {
+      const garment: ArGarment = {...top, tag: `Size ${top.size} · Studio`, anchors: {
+        collarDip: [.5, .16], shoulderLeft: [.29,.19], shoulderRight: [.71,.19],
+        torsoLeftX: .26, torsoRightX: .74, armpitY: .43,
+        restSleeveAngleDeg: top.category === 't_shirt' ? 18 : 35,
+      }};
+      setGarmentsList([garment, ...AR_GARMENTS.filter(sample => sample.id !== garment.id)]);
+      setSelectedGarment(garment);
     }
-  }, []);
+    if (bottom) {
+      const pants: ArPants = {...bottom, tag: `Size ${bottom.size} · Studio`};
+      setPantsList([pants, ...AR_PANTS.filter(sample => sample.id !== pants.id)]);
+      setSelectedPants(pants);
+      setTryOnMode('full');
+    }
+    if (top || bottom) setEngineMode('2d-photo');
+  }, [studioOutfit]);
 
-  // Initialize Three.js Scene with 3-Part 2.5D Rigged Cloth + Pants Overlay
+  // Initialize Three.js Scene with PerspectiveCamera + 3D Pro Engine + 2.5D Fallback
   useEffect(() => {
     if (!canvasRef.current) return;
 
@@ -234,8 +247,8 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
     const scene = new THREE.Scene();
     sceneRef.current = scene;
 
-    const camera = new THREE.OrthographicCamera(-aspect, aspect, 1, -1, 0.1, 100);
-    camera.position.set(0, 0, 10);
+    const camera = new THREE.PerspectiveCamera(45, aspect, 0.1, 100);
+    camera.position.set(0, 0, 3.2);
     camera.lookAt(0, 0, 0);
     cameraRef.current = camera;
 
@@ -249,6 +262,10 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     rendererRef.current = renderer;
+
+    const engine3D = new Garment3DEngine(scene);
+    garment3DRef.current = engine3D;
+    void engine3D.init(selected3DPreset);
 
     const cloth = new DeformableClothMesh();
     scene.add(cloth.group);
@@ -270,11 +287,7 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
       const w = canvasRef.current.clientWidth;
       const h = canvasRef.current.clientHeight;
       if (!w || !h) return;
-      const asp = w / h;
-      cameraRef.current.left = -asp;
-      cameraRef.current.right = asp;
-      cameraRef.current.top = 1;
-      cameraRef.current.bottom = -1;
+      cameraRef.current.aspect = w / h;
       cameraRef.current.updateProjectionMatrix();
       rendererRef.current.setSize(w, h);
     };
@@ -282,6 +295,7 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
     window.addEventListener('resize', handleResize);
     return () => {
       window.removeEventListener('resize', handleResize);
+      engine3D.dispose();
       cloth.dispose();
       pants.dispose();
       renderer.dispose();
@@ -289,7 +303,13 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
     };
   }, []);
 
-  // Swap real garment texture instantaneously (0ms)
+  // Swap 3D Pro preset or 2.5D garment texture instantaneously (0ms)
+  useEffect(() => {
+    if (garment3DRef.current) {
+      garment3DRef.current.applyPreset(selected3DPreset);
+    }
+  }, [selected3DPreset]);
+
   useEffect(() => {
     if (clothMeshRef.current) {
       void clothMeshRef.current.setGarmentTexture(selectedGarment.imageUrl, selectedGarment.anchors);
@@ -486,6 +506,7 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
           const sCtx = lightSampleCanvasRef.current.getContext('2d', { willReadFrequently: true });
           if (sCtx) {
             cloth.updateLightingFromVideo(sCtx, video);
+            garment3DRef.current?.updateRoomLighting(sCtx, video);
           }
         }
 
@@ -497,7 +518,7 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
         }
 
         const handPoints: HandOcclusionPoint[] = [];
-        const activeShSpan = 0.38;
+        let activeShSpan = 0.38;
 
         if (detection && detection.landmarks && detection.landmarks.length >= 13) {
           const lm = detection.landmarks;
@@ -507,7 +528,31 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
           const visL = leftShoulder.visibility ?? 1.0;
           const visR = rightShoulder.visibility ?? 1.0;
 
-          if (visL > 0.15 && visR > 0.15) {
+          const shoulderSpan = Math.hypot(leftShoulder.x-rightShoulder.x, leftShoulder.y-rightShoulder.y);
+          activeShSpan = shoulderSpan;
+          const segmentation = detection.segmentationMasks?.[0];
+          if (segmentation) {
+            maskCanvasRef.current ??= document.createElement('canvas');
+            hasValidMaskRef.current = updateBodyCollarMask(maskCanvasRef.current, segmentation, {
+              shoulderSpan, midX: (leftShoulder.x+rightShoulder.x)/2,
+              midY: (leftShoulder.y+rightShoulder.y)/2, noseY: nose?.y ?? 0,
+            });
+          }
+          const torsoDepth = (leftShoulder.z+rightShoulder.z)/2;
+          for (const [elbowIndex, wristIndex] of [[13,15],[14,16]]) {
+            const elbow = lm[elbowIndex];
+            const wrist = lm[wristIndex];
+            if (wrist && (wrist.visibility ?? 0) > .6 && wrist.z < torsoDepth-.05) {
+              handPoints.push({ x: wrist.x, y: wrist.y,
+                elbow: elbow && (elbow.visibility ?? 0) > .55 && elbow.z < torsoDepth-.05 ? elbow : undefined });
+            }
+          }
+          const sideTurn = Math.abs(leftShoulder.z-rightShoulder.z) / Math.max(.08, shoulderSpan);
+          const alreadyTracked = isShoulderLockedRef.current;
+          const frontView = Math.min(visL,visR) > (alreadyTracked ? .29 : .40)
+            && shoulderSpan > (alreadyTracked ? .07 : .09)
+            && sideTurn < (alreadyTracked ? .98 : .82);
+          if (frontView) {
             if (!isShoulderLockedRef.current) {
               isShoulderLockedRef.current = true;
               setIsShoulderLocked(true);
@@ -516,6 +561,7 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
             // Step 1: Manual Biometric Alignment Check (stays in 'aligning' / 'captured' until user confirms)
             if (alignmentStatusRef.current === 'aligning') {
               cloth.setVisible(false);
+              garment3DRef.current?.setVisible(false);
               if (pants) pants.mesh.visible = false;
 
               const mirroredNoseX = nose ? 1.0 - nose.x : 0.5;
@@ -558,37 +604,85 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
               setIsPoseInFrame(isAligned);
             } else if (alignmentStatusRef.current === 'captured') {
               cloth.setVisible(false);
+              garment3DRef.current?.setVisible(false);
               if (pants) pants.mesh.visible = false;
             } else {
-              // Step 2: Locked — Render garment anchored accurately to anatomical collarbone (nose -> shoulder)
-              const aspect = (camera.right - camera.left) / 2;
+              // Step 2: Locked — Render 3D Pro (Kalidokit + Occluder + Cloth Physics) or 2.5D Photo Fallback
+              const dtSec = Math.min(0.05, Math.max(0.001, (now - lastFrameTimeRef.current) / 1000));
+              lastFrameTimeRef.current = now;
 
-              const rawSL = {
-                x: (1.0 - leftShoulder.x - 0.5) * 2 * aspect,
-                y: -(leftShoulder.y - 0.5) * 2,
-                z: 0,
-              };
-              const rawSR = {
-                x: (1.0 - rightShoulder.x - 0.5) * 2 * aspect,
-                y: -(rightShoulder.y - 0.5) * 2,
-                z: 0,
-              };
+              const halfH = Math.tan(THREE.MathUtils.degToRad(45 * 0.5)) * 3.2;
+              const halfW = halfH * camera.aspect;
 
-              const sLeft = leftShFilterRef.current.filter(rawSL, now);
-              const sRight = rightShFilterRef.current.filter(rawSR, now);
+              const showTop = !studioOutfit || !!studioOutfit.top || selectedGarment.id !== AR_GARMENTS[0].id;
+              if (!showTop) {
+                cloth.setVisible(false);
+                garment3DRef.current?.setVisible(false);
+              } else if (engineMode === '3d-pro' && garment3DRef.current) {
+                cloth.setVisible(false);
+                const pose3d = solvePose3DForMirror(lm, detection.worldLandmarks, 45, 3.2);
+                garment3DRef.current.updateFromPose(pose3d, dtSec);
+              } else {
+                garment3DRef.current?.setVisible(false);
+                const rawSL = {
+                  x: (1.0 - leftShoulder.x - 0.5) * 2 * halfW,
+                  y: -(leftShoulder.y - 0.5) * 2 * halfH,
+                  z: 0,
+                };
+                const rawSR = {
+                  x: (1.0 - rightShoulder.x - 0.5) * 2 * halfW,
+                  y: -(rightShoulder.y - 0.5) * 2 * halfH,
+                  z: 0,
+                };
 
-              cloth.updateWarp(
-                {
-                  sLeft,
-                  sRight,
-                  elbowLeft: null,
-                  elbowRight: null,
-                  offsetY: CALIBRATED_OFFSET_Y,
-                  scaleMultiplier: CALIBRATED_SCALE,
-                  sizeMultiplier: 1.0,
-                },
-                selectedGarment.anchors
-              );
+                const sLeft = leftShFilterRef.current.filter(rawSL, now);
+                const sRight = rightShFilterRef.current.filter(rawSR, now);
+
+                cloth.updateWarp(
+                  {
+                    sLeft,
+                    sRight,
+                    elbowLeft: null,
+                    elbowRight: null,
+                    offsetY: CALIBRATED_OFFSET_Y * halfH,
+                    scaleMultiplier: CALIBRATED_SCALE,
+                    sizeMultiplier: 1.0,
+                  },
+                  selectedGarment.anchors
+                );
+              }
+
+              // Hands-free gesture: raise right wrist above shoulder for 700ms to cycle next garment
+              if (gestureEnabled && lm[16] && (lm[16].visibility ?? 0) > 0.45) {
+                const wristRaised = lm[16].y < rightShoulder.y - 0.08;
+                if (wristRaised && now - lastGestureTriggerRef.current > 2000) {
+                  if (gestureHoldStartRef.current === 0) {
+                    gestureHoldStartRef.current = now;
+                  } else if (now - gestureHoldStartRef.current >= 700) {
+                    lastGestureTriggerRef.current = now;
+                    gestureHoldStartRef.current = 0;
+                    if (engineMode === '3d-pro') {
+                      setSelected3DPreset((prev) => {
+                        const idx = AR_3D_GARMENTS.findIndex((g) => g.id === prev.id);
+                        const next = AR_3D_GARMENTS[(idx + 1) % AR_3D_GARMENTS.length];
+                        setGestureNotice(`👋 Cử chỉ tay: Đã đổi sang ${next.name}`);
+                        setTimeout(() => setGestureNotice(null), 2200);
+                        return next;
+                      });
+                    } else {
+                      setSelectedGarment((prev) => {
+                        const idx = AR_GARMENTS.findIndex((g) => g.id === prev.id);
+                        const next = AR_GARMENTS[(idx + 1) % AR_GARMENTS.length];
+                        setGestureNotice(`👋 Cử chỉ tay: Đã đổi sang ${next.name}`);
+                        setTimeout(() => setGestureNotice(null), 2200);
+                        return next;
+                      });
+                    }
+                  }
+                } else {
+                  gestureHoldStartRef.current = 0;
+                }
+              }
 
               if (pants) {
                 if (
@@ -599,15 +693,15 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
                   (lm[24].visibility ?? 0) > 0.3
                 ) {
                   const hL = {
-                    x: (1.0 - lm[23].x - 0.5) * 2 * aspect,
-                    y: -(lm[23].y - 0.5) * 2,
+                    x: (1.0 - lm[23].x - 0.5) * 2 * halfW,
+                    y: -(lm[23].y - 0.5) * 2 * halfH,
                   };
                   const hR = {
-                    x: (1.0 - lm[24].x - 0.5) * 2 * aspect,
-                    y: -(lm[24].y - 0.5) * 2,
+                    x: (1.0 - lm[24].x - 0.5) * 2 * halfW,
+                    y: -(lm[24].y - 0.5) * 2 * halfH,
                   };
                   const ankleY =
-                    lm[27] && (lm[27].visibility ?? 0) > 0.3 ? -(lm[27].y - 0.5) * 2 : null;
+                    lm[27] && (lm[27].visibility ?? 0) > 0.3 ? -(lm[27].y - 0.5) * 2 * halfH : null;
                   pants.updateFromHips(hL, hR, ankleY);
                 } else {
                   pants.mesh.visible = false;
@@ -616,22 +710,18 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
 
               if (!hasCommentedRef.current) {
                 hasCommentedRef.current = true;
-                window.dispatchEvent(
+                const assessed = studioOutfit?.top;
+                if (assessed?.id === selectedGarment.id && assessed.fit?.fit_score != null) window.dispatchEvent(
                   new CustomEvent('vfit:shimeji-auto-comment', {
                     detail: {
                       productName: selectedGarment.name,
-                      size: 'M',
-                      overallScore: 95,
-                      goodZones: ['Vai', 'Ngực'],
+                      size: assessed.size,
+                      overallScore: assessed.fit.fit_score,
+                      goodZones: Object.entries(assessed.fit.regions ?? {}).flatMap(([region, result]) => result.label === 'Good' ? [region] : []),
                     },
                   })
                 );
               }
-            }
-
-            const segMask = detection.segmentationMasks?.[0];
-            if (segMask && typeof segMask.close === 'function') {
-              segMask.close();
             }
 
             if (showSkeleton && skeletonCanvas && skCtx) {
@@ -662,14 +752,17 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
             }
           } else {
             cloth.setVisible(false);
+            garment3DRef.current?.setVisible(false);
             if (pants) pants.mesh.visible = false;
             if (isShoulderLockedRef.current) {
               isShoulderLockedRef.current = false;
               setIsShoulderLocked(false);
+                setAlignHint('Quay mặt về camera để nhìn rõ cả hai vai.');
             }
           }
         } else {
           cloth.setVisible(false);
+          garment3DRef.current?.setVisible(false);
           if (pants) pants.mesh.visible = false;
           if (isShoulderLockedRef.current) {
             isShoulderLockedRef.current = false;
@@ -685,7 +778,7 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
             canvasRef.current,
             maskCanvasRef.current,
             hasValidMaskRef.current,
-            cloth.group.visible || Boolean(pants?.mesh.visible),
+            cloth.group.visible || Boolean(garment3DRef.current?.rootGroup.visible) || Boolean(pants?.mesh.visible),
             video,
             handPoints,
             activeShSpan
@@ -701,7 +794,7 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
       isMounted = false;
       if (animFrameIdRef.current) cancelAnimationFrame(animFrameIdRef.current);
     };
-  }, [isCameraActive, tryOnMode, showSkeleton, selectedGarment, selectedPants]);
+  }, [isCameraActive, engineMode, tryOnMode, showSkeleton, gestureEnabled, selectedGarment, selectedPants, studioOutfit]);
 
   return (
     <div className="vfit-ar-page">
@@ -773,7 +866,7 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
 
             <canvas
               ref={compositeCanvasRef}
-              className="vfit-ar-three-canvas"
+              className="vfit-ar-three-canvas vfit-ar-cloth-contact"
               width={1280}
               height={720}
               style={{
@@ -893,11 +986,17 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
 
           {isCameraActive && (
             <div className="vfit-ar-shoulder-status-pill">
-              {alignmentStatus === 'locked' && isShoulderLocked ? (
+              {gestureNotice ? (
+                <div className="vfit-ar-status-locked">
+                  <span className="vfit-ar-status-dot green" />
+                  <span>{gestureNotice}</span>
+                </div>
+              ) : alignmentStatus === 'locked' && isShoulderLocked ? (
                 <div className="vfit-ar-status-locked">
                   <span className="vfit-ar-status-dot green" />
                   <span>
-                    ✨ Đã khớp khung • {tryOnMode === 'shirt' ? 'Chế độ Chỉ Áo 2.5D' : 'Chế độ Áo + Quần 2.5D'}
+                    ✨ {engineMode === '3d-pro' ? '3D Pro (Kalidokit + Occluder)' : 'Ảnh 2.5D'} •{' '}
+                    {tryOnMode === 'shirt' ? 'Chỉ Áo' : 'Áo + Quần'}
                   </span>
                 </div>
               ) : (
@@ -933,7 +1032,7 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
             <div className="vfit-ar-guide-banner">
               <span>💡</span>
               <span>
-                {alignmentStatus === 'aligning'
+                {!isShoulderLocked ? 'Quay mặt về camera và giữ cả hai vai trong khung hình.' : alignmentStatus === 'aligning'
                   ? 'Đứng/ngồi vào giữa vòng oval để gương tự khóa tỷ lệ chuẩn, sau đó áo sẽ tự mặc lên người!'
                   : `Đang mặc: ${selectedGarment.name}${tryOnMode === 'full' ? ` + ${selectedPants.name}` : ''} • Đổi mẫu ở Tủ Đồ bên phải!`}
               </span>
@@ -943,6 +1042,43 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
 
         {/* Sidebar Controls */}
         <div className="vfit-ar-sidebar">
+          {engineMode === '2d-photo' && studioOutfit && (
+            <div className="vfit-ar-panel-card" aria-label="Fit từ Outfit Studio">
+              <h3 className="vfit-ar-panel-title">Fit từ Outfit Studio</h3>
+              {[studioOutfit.top, studioOutfit.bottom].filter(item => item && (
+                item.id === selectedGarment.id || (tryOnMode === 'full' && item.id === selectedPants.id)
+              )).map(item => item && (
+                <div key={item.id} className="vfit-ar-switch-row" data-product-id={item.id} data-size={item.size}>
+                  <span>{item.name} · Size {item.size}<br />{item.material}</span>
+                  <span>{item.fit?.fit_score == null ? 'Chưa có đánh giá'
+                    : `${item.fit.fit_score}/100 · ${item.fit.fit_class}`}</span>
+                </div>
+              ))}
+              <p>Ảnh AR đi theo tư thế nhìn thẳng camera. Điểm Fit dùng số đo từ Outfit Studio.</p>
+            </div>
+          )}
+          <div className="vfit-ar-panel-card">
+            <h3 className="vfit-ar-panel-title">
+              <span>⚡</span> Công Nghệ Hiển Thị AR
+            </h3>
+            <div className="vfit-ar-size-pills" style={{ gridTemplateColumns: '1fr 1fr' }}>
+              <button
+                type="button"
+                className={`vfit-ar-size-pill ${engineMode === '3d-pro' ? 'active' : ''}`}
+                onClick={() => setEngineMode('3d-pro')}
+              >
+                🧊 3D Pro (VIP)
+              </button>
+              <button
+                type="button"
+                className={`vfit-ar-size-pill ${engineMode === '2d-photo' ? 'active' : ''}`}
+                onClick={() => setEngineMode('2d-photo')}
+              >
+                🎨 Ảnh Thật 2.5D
+              </button>
+            </div>
+          </div>
+
           <div className="vfit-ar-panel-card">
             <h3 className="vfit-ar-panel-title">
               <span>🎯</span> Chế Độ Gương AR
@@ -967,44 +1103,73 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
 
           <div className="vfit-ar-panel-card">
             <h3 className="vfit-ar-panel-title">
-              <span>👕</span> Tủ Đồ Áo Thật ({garmentsList.length} Mẫu)
+              <span>👕</span>{' '}
+              {engineMode === '3d-pro'
+                ? `Tủ Đồ 3D PBR (${AR_3D_GARMENTS.length} Mẫu)`
+                : `Tủ Đồ Áo Thật (${garmentsList.length} Mẫu)`}
             </h3>
             <div className="vfit-ar-garment-grid">
-              {garmentsList.map((g) => {
-                const isSel = g.id === selectedGarment.id;
-                return (
-                  <div
-                    key={g.id}
-                    className={`vfit-ar-garment-card ${isSel ? 'selected' : ''}`}
-                    onClick={() => handleSelectGarment(g)}
-                  >
-                    <div className="vfit-ar-garment-top">
-                      <img src={g.imageUrl} alt={g.name} className="vfit-ar-garment-thumb" />
-                      <span
-                        style={{
-                          fontSize: '0.62rem',
-                          color: isSel ? '#00f0ff' : '#94a3b8',
-                          fontWeight: 700,
-                        }}
+              {engineMode === '3d-pro'
+                ? AR_3D_GARMENTS.map((g) => {
+                    const isSel = g.id === selected3DPreset.id;
+                    return (
+                      <div
+                        key={g.id}
+                        className={`vfit-ar-garment-card ${isSel ? 'selected' : ''}`}
+                        onClick={() => setSelected3DPreset(g)}
                       >
-                        {g.tag}
-                      </span>
-                    </div>
-                    <div className="vfit-ar-garment-name">{g.name}</div>
-                    <div className="vfit-ar-garment-cat">{g.color}</div>
-                  </div>
-                );
-              })}
+                        <div className="vfit-ar-garment-top">
+                          <img src={g.previewImage} alt={g.name} className="vfit-ar-garment-thumb" />
+                          <span
+                            style={{
+                              fontSize: '0.62rem',
+                              color: isSel ? '#00f0ff' : '#94a3b8',
+                              fontWeight: 700,
+                            }}
+                          >
+                            {g.tag}
+                          </span>
+                        </div>
+                        <div className="vfit-ar-garment-name">{g.name}</div>
+                        <div className="vfit-ar-garment-cat">{g.color}</div>
+                      </div>
+                    );
+                  })
+                : garmentsList.map((g) => {
+                    const isSel = g.id === selectedGarment.id;
+                    return (
+                      <div
+                        key={g.id}
+                        className={`vfit-ar-garment-card ${isSel ? 'selected' : ''}`}
+                        onClick={() => handleSelectGarment(g)}
+                      >
+                        <div className="vfit-ar-garment-top">
+                          <img src={g.imageUrl} alt={g.name} className="vfit-ar-garment-thumb" />
+                          <span
+                            style={{
+                              fontSize: '0.62rem',
+                              color: isSel ? '#00f0ff' : '#94a3b8',
+                              fontWeight: 700,
+                            }}
+                          >
+                            {g.tag}
+                          </span>
+                        </div>
+                        <div className="vfit-ar-garment-name">{g.name}</div>
+                        <div className="vfit-ar-garment-cat">{g.color}</div>
+                      </div>
+                    );
+                  })}
             </div>
           </div>
 
           {tryOnMode === 'full' && (
             <div className="vfit-ar-panel-card">
               <h3 className="vfit-ar-panel-title">
-                <span>👖</span> Tủ Quần ({AR_PANTS.length} Mẫu)
+                <span>👖</span> Tủ Quần ({pantsList.length} Mẫu)
               </h3>
               <div className="vfit-ar-garment-grid">
-                {AR_PANTS.map((p) => {
+                {pantsList.map((p) => {
                   const isSel = p.id === selectedPants.id;
                   return (
                     <div
@@ -1046,6 +1211,16 @@ export const ArLiveTryOnPage: React.FC<ArLiveTryOnPageProps> = ({ onNavigateToTr
                 checked={showSkeleton}
                 onChange={(e) => setShowSkeleton(e.target.checked)}
                 style={{ accentColor: '#00f0ff', cursor: 'pointer', transform: 'scale(1.2)' }}
+              />
+            </div>
+
+            <div className="vfit-ar-switch-row" style={{ marginTop: '0.2rem' }}>
+              <span>👋 Giơ tay phải để đổi áo</span>
+              <input
+                type="checkbox"
+                checked={gestureEnabled}
+                onChange={(e) => setGestureEnabled(e.target.checked)}
+                style={{ accentColor: '#10b981', cursor: 'pointer', transform: 'scale(1.2)' }}
               />
             </div>
 
