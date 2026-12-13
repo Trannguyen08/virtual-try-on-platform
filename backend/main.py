@@ -8,6 +8,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.api import (
     ai,
     ar_vton,
+    fit,
+    fit_v2,
     assets,
     body_builder,
     garments,
@@ -67,7 +69,7 @@ def create_app(
             startup_logger.info("Startup: seeding real brand products into PostgreSQL")
             from backend.db.seed_products import seed_products
             with sessions() as session:
-                seeded_count = seed_products(session)
+                seeded_count = seed_products(session, update_existing=False)
             startup_logger.info("Startup: seeded %d products in %.2fs", seeded_count, perf_counter() - step_started)
 
             step_started = perf_counter()
@@ -103,7 +105,7 @@ def create_app(
     )
     register_error_handlers(app)
     app.include_router(health.router)
-    for router in (ai.router, ar_vton.router, products.router, garments.router, tryon.router, image_tryon.router,
+    for router in (fit.router, fit_v2.router, ai.router, ar_vton.router, products.router, garments.router, tryon.router, image_tryon.router,
                    jobs.router, assets.router, body_builder.router):
         app.include_router(router, prefix="/api")
     app.include_router(ai.router, prefix="/api/v1")

@@ -168,3 +168,19 @@ class ProductRecord(Base):
         Index("ix_products_category_brand", "category", "brand"),
         Index("ix_products_gender", "gender"),
     )
+
+
+class FitAssessmentRecord(Base):
+    """Immutable inputs and outputs for one fit assessment."""
+
+    __tablename__ = "fit_assessments"
+
+    assessment_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    body_id: Mapped[str] = mapped_column(ForeignKey("bodies.body_id"), nullable=False)
+    method: Mapped[str] = mapped_column(String(64), nullable=False)
+    algorithm_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    input_json: Mapped[dict] = mapped_column(JSON, nullable=False)
+    result_json: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    __table_args__ = (Index("ix_fit_assessments_body_created", "body_id", "created_at"),)

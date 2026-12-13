@@ -34,7 +34,12 @@ class TryOnOrchestrator:
         self.storage = storage
         self.jobs = JobManager(jobs)
 
+    def require_demo_access(self) -> None:
+        if self.provider.source == "mock" and not self.settings.enable_mock_tryon:
+            raise AppException(403, "MOCK_TRYON_DISABLED", "Legacy mock try-on requires demo mode")
+
     async def analyze(self, image: UploadFile, height_cm: float) -> BodySchema:
+        self.require_demo_access()
         try:
             content = await image.read(self.settings.max_image_bytes + 1)
         finally:
@@ -65,6 +70,7 @@ class TryOnOrchestrator:
         return body
 
     def fit_inputs(self, request: FitRequest) -> tuple[BodySchema, GarmentSchema]:
+        self.require_demo_access()
         body = self.storage.get_mock_body(request.body_id)
         if body is None:
             raise AppException(404, "BODY_NOT_FOUND", "Body not found; submit analyze again")

@@ -15,6 +15,7 @@ def isolated_main_database(tmp_path, monkeypatch):
     """Each test gets a fresh metadata database; production uses PostgreSQL."""
     url = f"sqlite+pysqlite:///{(tmp_path / 'main.sqlite3').as_posix()}"
     monkeypatch.setenv("DATABASE_URL", url)
+    monkeypatch.setenv("ENABLE_MOCK_TRYON", "1")
     engine = make_engine(url)
     Base.metadata.create_all(engine)
     engine.dispose()

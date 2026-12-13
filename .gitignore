@@ -73,6 +73,7 @@ docs/plan/
 tmp/
 ai/models/weights/
 *.joblib
+!/data/fashion_fit/hybrid_fit.joblib
 *.pkl
 *.pt
 *.pth

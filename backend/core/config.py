@@ -24,6 +24,7 @@ class Settings:
     database_url: str = field(default_factory=lambda: os.getenv(
         "DATABASE_URL", "postgresql+psycopg://tryon:tryon@127.0.0.1:5432/tryon",
     ))
+    enable_mock_tryon: bool = field(default_factory=lambda: os.getenv("ENABLE_MOCK_TRYON", "0") == "1")
     max_image_bytes: int = 5 * 1024 * 1024
     max_image_pixels: int = 16_000_000
     max_garment_image_bytes: int = 10 * 1024 * 1024

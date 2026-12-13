@@ -40,6 +40,7 @@ def test_job_and_assets_survive_app_restart_tc_api_08(tmp_path, png_bytes, monke
     """Test Case ID: TC-API-08. Job, body and GLB remain readable after restart."""
     url = f"sqlite+pysqlite:///{(tmp_path / 'restart.sqlite3').as_posix()}"
     monkeypatch.setenv("DATABASE_URL", url)
+    monkeypatch.setenv("ENABLE_MOCK_TRYON", "1")
     engine = make_engine(url)
     Base.metadata.create_all(engine)
     engine.dispose()

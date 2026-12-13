@@ -113,22 +113,6 @@ class ChatStylistResponse(BaseModel):
 # ==============================================================================
 # 3. SCHEMAS CHO ĐÁNH GIÁ ĐỘ VỪA VẶN 3D & CHẨN ĐOÁN (FIT EVALUATION)
 # ==============================================================================
-class FitEvaluationRequest(BaseModel):
-    """Payload yêu cầu đánh giá độ vừa giữa cơ thể và thông số trang phục."""
-    body_measurements: Dict[str, float] = Field(..., description="Số đo cơ thể (ngực, eo, hông, vai)", examples=[{"bust": 92.0, "waist": 78.0, "hip": 96.0, "shoulder": 42.0}])
-    garment_specs: Dict[str, float] = Field(..., description="Thông số kích thước trang phục", examples=[{"bust": 98.0, "waist": 90.0, "length": 70.0, "shoulder": 44.0}])
-    garment_category: str = Field(default="tshirt", description="Loại trang phục")
-
-
-class FitEvaluationResponse(BaseModel):
-    """Kết quả đánh giá độ vừa vặn và phân vùng."""
-    status: str = Field(default="success")
-    fit_score: float = Field(..., description="Điểm vừa vặn tổng thể [0.0 - 100.0]", examples=[88.5])
-    fit_class: str = Field(..., description="Phân loại ('Too Tight', 'Good', 'Too Loose')", examples=["Good"])
-    region_evaluations: Dict[str, str] = Field(..., description="Đánh giá chi tiết từng vùng", examples=[{"chest": "Good", "waist": "Good", "shoulder": "Good"}])
-    diagnostics: Optional[Dict[str, Any]] = Field(default=None, description="Báo cáo chẩn đoán chi tiết")
-
-
 # ==============================================================================
 # 4. SCHEMAS KIỂM TRA TRẠNG THÁI SẴN SÀNG (AI HEALTH CHECK)
 # ==============================================================================
@@ -271,4 +255,8 @@ class FitEvaluationResponse(BaseModel):
     region_evaluations: Dict[str, str] = Field(..., description="Đánh giá chi tiết từng vùng: chest, waist, hip, shoulder, length")
     diagnostics: Dict[str, float] = Field(default_factory=dict, description="Độ cử động chênh lệch so với cơ thể (cm)")
     reason: Optional[str] = None
-
+    source: str = "module"
+    method: str = "product_measurements"
+    body_measurements: Dict[str, float] = Field(default_factory=dict)
+    garment_specs: Dict[str, float] = Field(default_factory=dict)
+    notes: List[str] = Field(default_factory=list)

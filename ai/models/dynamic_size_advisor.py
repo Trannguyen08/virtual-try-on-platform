@@ -13,7 +13,6 @@ Cung cấp giải pháp khuyến nghị kích cỡ thích ứng động:
 from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 
-from fit.score.fit_score import compute_fit_score
 
 
 # ==============================================================================
@@ -472,8 +471,8 @@ class DynamicSizeMatcher:
             # Tính Fit Score theo công thức chuẩn TC-FIT-05
             pen_score = 100.0 if primary_ease >= min_wearable_ease else max(0.0, 100.0 - abs(min_wearable_ease - primary_ease) * 16.0)
             dist_score = max(0.0, 100.0 - deviation * 7.0)
-            cov_score = 92.0
-            size_fit_score = compute_fit_score(pen_score, dist_score, cov_score)
+            # Dimension suitability uses measured ease, without a fabricated coverage metric.
+            size_fit_score = round(0.4 * pen_score + 0.6 * dist_score, 2)
 
             # Phân loại phong cách mặc thực tế
             is_wearable = primary_ease >= min_wearable_ease
