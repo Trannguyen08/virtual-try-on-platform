@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
-from backend.api.dependencies import require_admin
+from backend.api.dependencies import require_admin, require_permission
 from backend.core.errors import AppException
 from backend.db.models import ProductRecord, ProductVariantRecord, InventoryMovementRecord, AuthAuditLogRecord, UserRecord, utc_now
 from backend.schemas.common import SuccessResponse
@@ -70,7 +70,7 @@ def variant_detail(variant_id: str, request: Request):
 
 
 @router.post("/admin/products/{product_id}/variants", status_code=201)
-def create_variant(product_id: str, payload: VariantInput, request: Request, admin: UserRecord = Depends(require_admin)):
+def create_variant(product_id: str, payload: VariantInput, request: Request, admin: UserRecord = Depends(require_permission("catalog.write"))):
     try:
         with request.app.state.sessions.begin() as db:
             product = db.get(ProductRecord, product_id)
@@ -86,7 +86,7 @@ def create_variant(product_id: str, payload: VariantInput, request: Request, adm
 
 
 @router.put("/admin/variants/{variant_id}")
-def edit_variant(variant_id: str, payload: VariantInput, request: Request, admin: UserRecord = Depends(require_admin)):
+def edit_variant(variant_id: str, payload: VariantInput, request: Request, admin: UserRecord = Depends(require_permission("catalog.write"))):
     try:
         with request.app.state.sessions.begin() as db:
             row = db.scalar(select(ProductVariantRecord).where(ProductVariantRecord.id == variant_id).with_for_update())
@@ -103,7 +103,7 @@ def edit_variant(variant_id: str, payload: VariantInput, request: Request, admin
 
 
 @router.post("/admin/variants/{variant_id}/inventory")
-def adjust_inventory(variant_id: str, payload: Adjustment, request: Request, admin: UserRecord = Depends(require_admin)):
+def adjust_inventory(variant_id: str, payload: Adjustment, request: Request, admin: UserRecord = Depends(require_permission("inventory.write"))):
     if payload.quantity == 0:
         raise AppException(422, "EMPTY_ADJUSTMENT", "Quantity must be nonzero")
     with request.app.state.sessions.begin() as db:
@@ -129,7 +129,7 @@ def inventory(
     low_stock: bool = Query(default=False),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
-    admin: UserRecord = Depends(require_admin),
+    admin: UserRecord = Depends(require_permission("inventory.read")),
 ):
     with request.app.state.sessions() as db:
         stmt = select(ProductVariantRecord, ProductRecord).join(ProductRecord)
@@ -161,7 +161,7 @@ def inventory(
 
 
 @router.get("/admin/variants/{variant_id}/inventory-history")
-def inventory_history(variant_id: str, request: Request, page: int = Query(1, ge=1), admin: UserRecord = Depends(require_admin)):
+def inventory_history(variant_id: str, request: Request, page: int = Query(1, ge=1), admin: UserRecord = Depends(require_permission("inventory.read"))):
     with request.app.state.sessions() as db:
         rows = db.scalars(select(InventoryMovementRecord).where(InventoryMovementRecord.variant_id == variant_id).order_by(InventoryMovementRecord.created_at.desc(), InventoryMovementRecord.id).offset((page-1)*50).limit(50))
         return SuccessResponse(data=[{"id": row.id, "quantity": row.quantity, "balance_after": row.balance_after,

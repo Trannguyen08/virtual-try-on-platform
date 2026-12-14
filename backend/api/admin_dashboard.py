@@ -12,12 +12,13 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 
-from backend.api.dependencies import require_admin
+from backend.api.dependencies import require_admin, require_permission
 from backend.core.config import PROJECT_ROOT
 from backend.core.errors import AppException
 from backend.core.money import MAX_MONEY, money_string
+from backend.core.permissions import permissions_for_role
 from backend.core.security import ensure_utc, hash_password, utc_now, validate_password_strength
 from backend.db.models import (
     AuthAuditLogRecord,
@@ -26,12 +27,14 @@ from backend.db.models import (
     JobRecord,
     OrderItemRecord,
     OrderRecord,
+    PaymentRefundRecord,
     ProductRecord,
     ProductVariantRecord,
     UserAddressRecord,
     UserRecord,
 )
 from backend.schemas.common import SuccessResponse
+from backend.services.admin_guard import lock_and_recheck_admin
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -172,14 +175,12 @@ def _product_view(
 def admin_analytics(
     request: Request,
     days: int = Query(default=14, ge=7, le=90),
-    _: UserRecord = Depends(require_admin),
+    _: UserRecord = Depends(require_permission("dashboard.read")),
 ):
     now = utc_now()
     start_day = (now - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
 
     with request.app.state.sessions() as db:
-        orders = db.scalars(select(OrderRecord)).all()
-        total_orders = len(orders)
         orders_by_status: dict[str, int] = {
             "pending": 0,
             "confirmed": 0,
@@ -188,26 +189,70 @@ def admin_analytics(
             "delivered": 0,
             "cancelled": 0,
         }
-        paid_revenue = 0
-        gmv_non_cancelled = 0
+        for order_status, count in db.execute(
+            select(OrderRecord.order_status, func.count()).group_by(OrderRecord.order_status)
+        ):
+            orders_by_status[order_status] = int(count)
+        total_orders = sum(orders_by_status.values())
+        totals = db.execute(select(
+            func.coalesce(func.sum(case((OrderRecord.payment_status == "paid", OrderRecord.total_amount), else_=0)), 0),
+            func.coalesce(func.sum(case((OrderRecord.order_status != "cancelled", OrderRecord.total_amount), else_=0)), 0),
+            func.coalesce(func.sum(case(((OrderRecord.payment_method == "cod") &
+                                        (OrderRecord.payment_status == "paid"), OrderRecord.total_amount), else_=0)), 0),
+            func.coalesce(func.sum(case(((OrderRecord.payment_method == "cod") &
+                                        (OrderRecord.order_status == "delivered") &
+                                        (OrderRecord.payment_status == "unpaid"), OrderRecord.total_amount), else_=0)), 0),
+        )).one()
+        paid_revenue, gmv_non_cancelled, cod_confirmed, cod_delivered_unpaid = map(int, totals)
+        refund_statuses = (
+            "pending_external",
+            "approved",
+            "processing",
+            "failed",
+            "requires_reconciliation",
+            "rejected",
+        )
+        refund_by_status_raw: dict[str, dict[str, int]] = {
+            st: {"count": 0, "amount": 0} for st in refund_statuses
+        }
+        for ref_status, ref_count, ref_amount in db.execute(
+            select(
+                PaymentRefundRecord.status,
+                func.count(PaymentRefundRecord.id),
+                func.coalesce(func.sum(PaymentRefundRecord.amount), 0),
+            ).group_by(PaymentRefundRecord.status)
+        ):
+            refund_by_status_raw[str(ref_status)] = {
+                "count": int(ref_count or 0),
+                "amount": int(ref_amount or 0),
+            }
+        pending_refunds = refund_by_status_raw["pending_external"]["amount"]
+        refund_reserved_amount = sum(
+            bucket["amount"]
+            for st, bucket in refund_by_status_raw.items()
+            if st != "rejected"
+        )
+        refund_requires_reconciliation_amount = refund_by_status_raw["requires_reconciliation"]["amount"]
+        refund_requires_reconciliation_count = refund_by_status_raw["requires_reconciliation"]["count"]
+        refund_by_status = {
+            st: {"count": bucket["count"], "amount": money_string(bucket["amount"])}
+            for st, bucket in refund_by_status_raw.items()
+        }
         daily_buckets: dict[str, dict[str, int]] = {}
         for offset in range(days):
             day_key = (start_day + timedelta(days=offset)).strftime("%Y-%m-%d")
             daily_buckets[day_key] = {"revenue": 0, "orders": 0}
 
-        for order in orders:
-            orders_by_status[order.order_status] = orders_by_status.get(order.order_status, 0) + 1
-            if order.order_status != "cancelled":
-                gmv_non_cancelled += int(order.total_amount)
-            if order.payment_status == "paid":
-                paid_revenue += int(order.total_amount)
-            created = ensure_utc(order.created_at)
-            if created >= start_day:
-                key = created.strftime("%Y-%m-%d")
-                if key in daily_buckets:
-                    daily_buckets[key]["orders"] += 1
-                    if order.order_status != "cancelled":
-                        daily_buckets[key]["revenue"] += int(order.total_amount)
+        created_date = func.date(func.timezone("UTC", OrderRecord.created_at)) if db.get_bind().dialect.name == "postgresql" else func.date(OrderRecord.created_at)
+        for day_key, count, gmv in db.execute(
+            select(created_date, func.count(), func.coalesce(func.sum(case(
+                (OrderRecord.order_status != "cancelled", OrderRecord.total_amount), else_=0)), 0))
+            .where(OrderRecord.created_at >= start_day, OrderRecord.created_at < start_day + timedelta(days=days))
+            .group_by(created_date)
+        ):
+            key = str(day_key)
+            if key in daily_buckets:
+                daily_buckets[key] = {"orders": int(count), "revenue": int(gmv)}
 
         daily_series = [
             {
@@ -279,6 +324,13 @@ def admin_analytics(
                     "total_orders": total_orders,
                     "paid_revenue": money_string(paid_revenue),
                     "gmv_non_cancelled": money_string(gmv_non_cancelled),
+                    "cod_confirmed_amount": money_string(cod_confirmed),
+                    "cod_delivered_unpaid_amount": money_string(cod_delivered_unpaid),
+                    "pending_refund_request_amount": money_string(pending_refunds),
+                    "refund_reserved_amount": money_string(refund_reserved_amount),
+                    "refund_requires_reconciliation_amount": money_string(refund_requires_reconciliation_amount),
+                    "refund_requires_reconciliation_count": refund_requires_reconciliation_count,
+                    "refund_by_status": refund_by_status,
                     "orders_by_status": orders_by_status,
                     "daily_series": daily_series,
                     "top_products": top_products,
@@ -312,7 +364,7 @@ def admin_list_products(
     is_active: bool | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
-    _: UserRecord = Depends(require_admin),
+    _: UserRecord = Depends(require_permission("catalog.read")),
 ):
     with request.app.state.sessions() as db:
         stmt = select(ProductRecord)
@@ -371,7 +423,7 @@ def admin_list_products(
 def admin_create_product(
     payload: AdminProductCreateInput,
     request: Request,
-    admin: UserRecord = Depends(require_admin),
+    admin: UserRecord = Depends(require_permission("catalog.write")),
 ):
     with request.app.state.sessions.begin() as db:
         if db.get(ProductRecord, payload.id) is not None:
@@ -415,7 +467,7 @@ def admin_update_product(
     product_id: str,
     payload: AdminProductUpdateInput,
     request: Request,
-    admin: UserRecord = Depends(require_admin),
+    admin: UserRecord = Depends(require_permission("catalog.write")),
 ):
     with request.app.state.sessions.begin() as db:
         row = db.get(ProductRecord, product_id)
@@ -457,7 +509,7 @@ def admin_toggle_product_status(
     product_id: str,
     payload: AdminProductStatusInput,
     request: Request,
-    admin: UserRecord = Depends(require_admin),
+    admin: UserRecord = Depends(require_permission("catalog.write")),
 ):
     with request.app.state.sessions.begin() as db:
         row = db.get(ProductRecord, product_id)
@@ -485,7 +537,7 @@ def admin_list_jobs(
     status: str | None = Query(default=None, max_length=32),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
-    _: UserRecord = Depends(require_admin),
+    _: UserRecord = Depends(require_permission("jobs.read")),
 ):
     with request.app.state.sessions() as db:
         if kind == "image_tryon":
@@ -582,7 +634,9 @@ def admin_list_jobs(
 def admin_user_summary(
     user_id: str,
     request: Request,
-    _: UserRecord = Depends(require_admin),
+    _: UserRecord = Depends(require_permission("users.read")),
+    _sensitive: UserRecord = Depends(require_permission("users.sensitive")),
+    _orders: UserRecord = Depends(require_permission("orders.read")),
 ):
     with request.app.state.sessions() as db:
         target = db.get(UserRecord, user_id)
@@ -600,7 +654,7 @@ def admin_user_summary(
             .order_by(UserAddressRecord.is_default.desc(), UserAddressRecord.created_at.desc())
         ).all()
 
-        total_spent = sum(int(o.total_amount) for o in orders if o.order_status != "cancelled")
+        total_spent = sum(int(o.total_amount) for o in orders if o.payment_status == "paid")
         return SuccessResponse(
             data={
                 "id": target.id,
@@ -644,7 +698,7 @@ def admin_user_summary(
 async def admin_upload_product_image(
     request: Request,
     file: UploadFile = File(...),
-    admin: UserRecord = Depends(require_admin),
+    admin: UserRecord = Depends(require_permission("catalog.write")),
 ):
     content = await file.read(MAX_UPLOAD_IMAGE_BYTES + 1)
     if not content:
@@ -691,7 +745,7 @@ async def admin_upload_product_image(
 @router.get("/storage")
 def admin_storage_summary(
     request: Request,
-    _: UserRecord = Depends(require_admin),
+    _: UserRecord = Depends(require_permission("jobs.read")),
 ):
     def _dir_stats(target: Path) -> dict[str, Any]:
         if not target.exists():
@@ -729,7 +783,7 @@ def admin_storage_summary(
 def admin_retry_image_tryon_job(
     job_id: str,
     request: Request,
-    admin: UserRecord = Depends(require_admin),
+    admin: UserRecord = Depends(require_permission("jobs.write")),
 ):
     with request.app.state.sessions.begin() as db:
         job = db.get(ImageTryOnRecord, job_id)
@@ -758,7 +812,7 @@ def admin_retry_image_tryon_job(
 def admin_cancel_image_tryon_job(
     job_id: str,
     request: Request,
-    admin: UserRecord = Depends(require_admin),
+    admin: UserRecord = Depends(require_permission("jobs.write")),
 ):
     with request.app.state.sessions.begin() as db:
         job = db.get(ImageTryOnRecord, job_id)
@@ -787,14 +841,21 @@ def admin_cancel_image_tryon_job(
 def admin_create_user(
     payload: AdminCreateUserInput,
     request: Request,
-    admin: UserRecord = Depends(require_admin),
+    admin: UserRecord = Depends(require_permission("users.write")),
 ):
+    if payload.role == "admin" and "roles.write" not in permissions_for_role(admin.role):
+        raise AppException(403, "FORBIDDEN", "Bạn không có quyền cấp vai trò quản trị.")
     pw_error = validate_password_strength(payload.password)
     if pw_error:
         raise AppException(422, "WEAK_PASSWORD", pw_error)
 
     normalized_email = str(payload.email).strip().lower()
     with request.app.state.sessions.begin() as db:
+        actor = lock_and_recheck_admin(db, admin.id)
+        if "users.write" not in permissions_for_role(actor.role) or (
+            payload.role == "admin" and "roles.write" not in permissions_for_role(actor.role)
+        ):
+            raise AppException(403, "FORBIDDEN", "Quyền quản trị không còn hợp lệ.")
         existing = db.scalar(select(UserRecord).where(UserRecord.email == normalized_email))
         if existing is not None:
             raise AppException(409, "EMAIL_EXISTS", "Email này đã tồn tại trong hệ thống.")
@@ -837,12 +898,15 @@ def admin_update_user_role(
     user_id: str,
     payload: AdminUserRoleInput,
     request: Request,
-    admin: UserRecord = Depends(require_admin),
+    admin: UserRecord = Depends(require_permission("roles.write")),
 ):
     if user_id == admin.id and payload.role != "admin":
         raise AppException(400, "SELF_DEMOTION_FORBIDDEN", "Không thể tự hạ quyền quản trị của chính mình.")
 
     with request.app.state.sessions.begin() as db:
+        actor = lock_and_recheck_admin(db, admin.id)
+        if "roles.write" not in permissions_for_role(actor.role):
+            raise AppException(403, "FORBIDDEN", "Quyền quản trị không còn hợp lệ.")
         target = db.get(UserRecord, user_id)
         if target is None:
             raise AppException(404, "USER_NOT_FOUND", "Không tìm thấy người dùng.")
