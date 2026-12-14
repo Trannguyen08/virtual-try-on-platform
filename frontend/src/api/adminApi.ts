@@ -13,6 +13,13 @@ export interface AdminAnalyticsResponse {
     total_orders: number;
     paid_revenue: Money;
     gmv_non_cancelled: Money;
+    cod_confirmed_amount: Money;
+    cod_delivered_unpaid_amount: Money;
+    pending_refund_request_amount: Money;
+    refund_reserved_amount?: Money;
+    refund_requires_reconciliation_amount?: Money;
+    refund_requires_reconciliation_count?: number;
+    refund_by_status?: Record<string, { count: number; amount: Money }>;
     orders_by_status: Record<string, number>;
     daily_series: { date: string; revenue: Money; orders: number }[];
     top_products: { product_name: string; units_sold: number; revenue: Money }[];
@@ -267,6 +274,15 @@ export const adminApi = {
     const data = await adminRequest<AdminAnalyticsResponse>(`/admin/analytics${buildQuery({ days })}`);
     parseMoney(data.commerce.paid_revenue);
     parseMoney(data.commerce.gmv_non_cancelled);
+    if (data.commerce.pending_refund_request_amount !== undefined) {
+      parseMoney(data.commerce.pending_refund_request_amount);
+    }
+    if (data.commerce.refund_reserved_amount !== undefined) {
+      parseMoney(data.commerce.refund_reserved_amount);
+    }
+    if (data.commerce.refund_requires_reconciliation_amount !== undefined) {
+      parseMoney(data.commerce.refund_requires_reconciliation_amount);
+    }
     return data;
   },
 
