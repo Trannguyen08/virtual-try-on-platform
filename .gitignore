@@ -38,6 +38,10 @@ yarn-error.log*
 *.log
 *.xml
 
+# Local Git status and diff snapshots from reports
+/report/**/git-status*.txt
+/report/**/git-diff-stat*.txt
+
 # Environment Variables
 .env
 .env.local
