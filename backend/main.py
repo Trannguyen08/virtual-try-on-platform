@@ -2,7 +2,7 @@ import logging
 from contextlib import asynccontextmanager
 from time import perf_counter
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.api import (
@@ -11,6 +11,7 @@ from backend.api import (
     fit,
     fit_v2,
     assets,
+    auth,
     body_builder,
     garments,
     health,
@@ -21,11 +22,15 @@ from backend.api import (
 )
 from backend.core.config import Settings
 from backend.core.errors import register_error_handlers
+from backend.core.rate_limit import RateLimiter
 from backend.db.repository import AssetRepository, BodyRepository, ImageTryOnRepository, JobRepository
 from backend.db.session import make_engine, make_session_factory
 from backend.garment3d.app import create_app as create_garment3d_app
 from backend.garment3d.settings import Garment3DSettings
 from backend.schemas.common import ErrorResponse
+from backend.services.auth_service import AuthService, GoogleTokenVerifier
+from backend.services.cache_service import CacheService
+from backend.services.email_service import EmailService
 from backend.services.mock_provider import MockProvider
 from backend.services.blender_body import BlenderBodyJobs
 from backend.services.image_tryon import ImageTryOnService
@@ -40,6 +45,9 @@ def create_app(
     settings: Settings | None = None,
     provider: TryOnProvider | None = None,
     garment3d_settings: Garment3DSettings | None = None,
+    email_service: EmailService | None = None,
+    google_verifier: GoogleTokenVerifier | None = None,
+    cache_service: CacheService | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     engine = make_engine(settings.database_url)
@@ -92,6 +100,19 @@ def create_app(
     app.state.settings = settings
     app.state.storage = storage
     app.state.sessions = sessions
+    app.state.rate_limiter = RateLimiter()
+    app.state.email_service = email_service or EmailService(settings)
+    app.state.cache_service = cache_service or CacheService(
+        settings.redis_url,
+        default_ttl_seconds=settings.redis_cache_ttl_seconds,
+    )
+    app.state.auth_service = AuthService(
+        settings,
+        sessions,
+        app.state.email_service,
+        google_verifier=google_verifier,
+        cache_service=app.state.cache_service,
+    )
     app.state.body_jobs = BlenderBodyJobs(storage)
     app.state.image_tryon = ImageTryOnService(
         settings, storage, ImageTryOnRepository(sessions),
@@ -99,13 +120,26 @@ def create_app(
     app.state.orchestrator = TryOnOrchestrator(
         settings, provider or MockProvider(settings.asset_dir), storage, jobs_repo,
     )
+
+    @app.middleware("http")
+    async def add_security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        if request.url.path.startswith("/api/auth"):
+            response.headers.setdefault("Cache-Control", "no-store")
+            response.headers.setdefault("Pragma", "no-cache")
+        return response
+
     app.add_middleware(
-        CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=False,
-        allow_methods=["GET", "POST", "PUT"], allow_headers=["Content-Type"],
+        CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "Authorization"],
     )
     register_error_handlers(app)
-    app.include_router(health.router)
-    for router in (fit.router, fit_v2.router, ai.router, ar_vton.router, products.router, garments.router, tryon.router, image_tryon.router,
+    app.include_router(health.router)   
+    for router in (fit.router, fit_v2.rououter,auth.router, ai.router, ar_vton.router, products.router, garments.router, tryon.router, image_tryon.router,
                    jobs.router, assets.router, body_builder.router):
         app.include_router(router, prefix="/api")
     app.include_router(ai.router, prefix="/api/v1")

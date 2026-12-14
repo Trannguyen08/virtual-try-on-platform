@@ -2,26 +2,26 @@ import React from 'react';
 
 interface SocialLoginButtonsProps {
   onGoogleLogin: () => void;
-  onFacebookLogin: () => void;
   isLoading?: boolean;
+  label?: string;
 }
 
 export const SocialLoginButtons: React.FC<SocialLoginButtonsProps> = ({
   onGoogleLogin,
-  onFacebookLogin,
   isLoading = false,
+  label = 'Tiếp tục với Google',
 }) => {
   return (
-    <div className="vfit-social-grid">
-      {/* Google Button */}
+    <div className="vfit-social-single">
       <button
         type="button"
-        className="vfit-btn-social"
+        className="vfit-btn-social vfit-btn-google-full"
         onClick={onGoogleLogin}
         disabled={isLoading}
         aria-label="Đăng nhập bằng Google"
+        data-testid="google-login-btn"
       >
-        <svg className="w-5 h-5" width="20" height="20" viewBox="0 0 24 24">
+        <svg className="vfit-svg-visible" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
           <path
             d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
             fill="#4285F4"
@@ -39,21 +39,7 @@ export const SocialLoginButtons: React.FC<SocialLoginButtonsProps> = ({
             fill="#EA4335"
           />
         </svg>
-        <span>Google</span>
-      </button>
-
-      {/* Facebook Button */}
-      <button
-        type="button"
-        className="vfit-btn-social"
-        onClick={onFacebookLogin}
-        disabled={isLoading}
-        aria-label="Đăng nhập bằng Facebook"
-      >
-        <svg className="w-5 h-5" width="20" height="20" fill="#1877F2" viewBox="0 0 24 24">
-          <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-        </svg>
-        <span>Facebook</span>
+        <span>{label}</span>
       </button>
     </div>
   );

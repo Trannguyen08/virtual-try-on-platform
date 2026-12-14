@@ -24,7 +24,7 @@ export const UserHeaderProfile: React.FC<UserHeaderProfileProps> = ({ onStartTry
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
         <img
-          src={user.avatarUrl}
+          src={user.avatarUrl || undefined}
           alt={user.name}
           style={{
             width: '2.5rem',

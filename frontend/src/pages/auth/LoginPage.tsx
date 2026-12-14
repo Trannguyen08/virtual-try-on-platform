@@ -1,75 +1,87 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
+import { AuthApiError, User } from '../../api/authTypes';
 import { AuthLayout } from '../../components/auth/AuthLayout';
-import { ForgotPasswordModal } from '../../components/auth/ForgotPasswordModal';
 import { SocialLoginButtons } from '../../components/auth/SocialLoginButtons';
+import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
 
 interface LoginPageProps {
   onNavigateToRegister?: () => void;
-  onLoginSuccess?: () => void;
+  onNavigateToForgotPassword?: () => void;
+  onNavigateToVerifyOtp?: (email: string) => void;
+  onLoginSuccess?: (user: User) => void;
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({
   onNavigateToRegister,
+  onNavigateToForgotPassword,
+  onNavigateToVerifyOtp,
   onLoginSuccess,
 }) => {
-  const { login, socialLogin, isLoading, error, clearError } = useAuth();
+  const { login, loginWithGoogle, isLoading, clearError } = useAuth();
+  const { showToast } = useToast();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
-  const [localError, setLocalError] = useState<string | null>(null);
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldownSeconds((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownSeconds]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    clearError();
-    setLocalError(null);
+    if (isSubmitting || isLoading || cooldownSeconds > 0) return;
 
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !password) {
+      showToast('Vui lòng nhập đầy đủ email và mật khẩu.', 'error', 4000);
+      return;
+    }
+
+    clearError();
+    setIsSubmitting(true);
     try {
-      await login({ email, password, rememberMe });
+      const loggedInUser = await login({ email: cleanEmail, password, rememberMe: true });
       if (onLoginSuccess) {
-        onLoginSuccess();
+        onLoginSuccess(loggedInUser);
       }
     } catch (err: unknown) {
-      setLocalError(err instanceof Error ? err.message : 'Đăng nhập không thành công');
+      if (err instanceof AuthApiError) {
+        if ((err.status === 423 || err.status === 429) && err.retryAfterSeconds) {
+          setCooldownSeconds(Math.min(err.retryAfterSeconds, 3600));
+        } else if (err.code === 'EMAIL_NOT_VERIFIED' && onNavigateToVerifyOtp) {
+          onNavigateToVerifyOtp(cleanEmail);
+        }
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleGoogleLogin = async () => {
+    if (isSubmitting || isLoading) return;
     clearError();
-    setLocalError(null);
+    setIsSubmitting(true);
     try {
-      await socialLogin('google');
-      if (onLoginSuccess) {
-        onLoginSuccess();
-      }
-    } catch (err: unknown) {
-      setLocalError(err instanceof Error ? err.message : 'Đăng nhập Google thất bại');
+      await loginWithGoogle();
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  const handleFacebookLogin = async () => {
-    clearError();
-    setLocalError(null);
-    try {
-      await socialLogin('facebook');
-      if (onLoginSuccess) {
-        onLoginSuccess();
-      }
-    } catch (err: unknown) {
-      setLocalError(err instanceof Error ? err.message : 'Đăng nhập Facebook thất bại');
-    }
-  };
-
-  const displayError = localError || error;
+  const busy = isLoading || isSubmitting || cooldownSeconds > 0;
 
   return (
     <AuthLayout>
-      {/* Card Header */}
       <div className="vfit-auth-header">
-        {/* AI Security Badge Icon */}
         <div className="vfit-security-badge-outer">
           <div className="vfit-security-badge-inner">
             <svg
@@ -95,35 +107,30 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         </p>
       </div>
 
-      {/* Error Alert Banner */}
-      {displayError && (
-        <div className="vfit-alert-banner">
-          <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="8" x2="12" y2="12" />
-            <line x1="12" y1="16" x2="12.01" y2="16" />
-          </svg>
-          <span>{displayError}</span>
+      {cooldownSeconds > 0 && (
+        <div className="vfit-cooldown-pill" data-testid="login-cooldown-badge">
+          Tạm khóa thao tác: vui lòng chờ {cooldownSeconds}s
         </div>
       )}
 
-      {/* Form Container */}
-      <form className="vfit-auth-form" onSubmit={handleSubmit}>
-        {/* Email Field */}
+      <form className="vfit-auth-form" onSubmit={handleSubmit} autoComplete="off" noValidate>
         <div className="vfit-input-group">
-          <label className="vfit-input-label" htmlFor="email">
+          <label className="vfit-input-label" htmlFor="login-email">
             Email
           </label>
           <div className="vfit-input-wrapper">
             <input
-              id="email"
-              type="email"
+              id="login-email"
+              name="vfit_field_login_account"
+              type="text"
               className="vfit-input-field"
               placeholder="example@gmail.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              autoComplete="email"
+              autoComplete="one-time-code"
+              spellCheck={false}
+              autoCapitalize="none"
             />
             <div className="vfit-input-icon">
               <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -138,59 +145,61 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           </div>
         </div>
 
-        {/* Password Field */}
         <div className="vfit-input-group">
-          <label className="vfit-input-label" htmlFor="password">
+          <label className="vfit-input-label" htmlFor="login-password">
             Mật khẩu
           </label>
           <div className="vfit-input-wrapper">
             <input
-              id="password"
-              type={showPassword ? 'text' : 'password'}
-              className="vfit-input-field"
+              id="login-password"
+              name="vfit_secret_login_key"
+              type="text"
+              className={`vfit-input-field${!showPassword ? ' vfit-password-masked' : ''}`}
               placeholder="•••••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              autoComplete="current-password"
+              autoComplete="one-time-code"
+              spellCheck={false}
+              autoCapitalize="none"
             />
             <button
               id="toggle-password"
               type="button"
               className="vfit-password-toggle"
-              onClick={() => setShowPassword(!showPassword)}
+              onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
-              {showPassword ? 'Ẩn' : 'Hiện'}
+              {showPassword ? (
+                <EyeOff className="vfit-svg-visible" size={18} strokeWidth={2} />
+              ) : (
+                <Eye className="vfit-svg-visible" size={18} strokeWidth={2} />
+              )}
+            </button>
+          </div>
+          <div className="vfit-forgot-inline-row">
+            <button
+              type="button"
+              className="vfit-link"
+              onClick={onNavigateToForgotPassword}
+              data-testid="goto-forgot-password-btn"
+            >
+              Quên mật khẩu?
             </button>
           </div>
         </div>
 
-        {/* Checkbox & Forgot Password */}
-        <div className="vfit-form-row-between">
-          <label className="vfit-checkbox-label">
-            <input
-              type="checkbox"
-              className="vfit-checkbox-input"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-            />
-            <span>Ghi nhớ đăng nhập</span>
-          </label>
-          <button
-            type="button"
-            className="vfit-link"
-            onClick={() => setIsForgotModalOpen(true)}
-          >
-            Quên mật khẩu?
-          </button>
-        </div>
-
-        {/* Primary CTA Button */}
         <div>
-          <button type="submit" className="vfit-btn-primary" disabled={isLoading}>
-            {isLoading ? (
+          <button
+            type="submit"
+            className="vfit-btn-primary"
+            disabled={busy}
+            data-testid="login-submit-btn"
+          >
+            {isLoading || isSubmitting ? (
               <div className="vfit-spinner" />
+            ) : cooldownSeconds > 0 ? (
+              <span>VUI LÒNG CHỜ ({cooldownSeconds}s)</span>
             ) : (
               <>
                 <span>ĐĂNG NHẬP</span>
@@ -208,37 +217,29 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         </div>
       </form>
 
-      {/* Minimal Divider */}
       <div className="vfit-divider-row">
         <div className="vfit-divider-line" />
         <span className="vfit-divider-text">HOẶC</span>
         <div className="vfit-divider-line" />
       </div>
 
-      {/* Social Logins */}
       <SocialLoginButtons
         onGoogleLogin={handleGoogleLogin}
-        onFacebookLogin={handleFacebookLogin}
-        isLoading={isLoading}
+        isLoading={isLoading || isSubmitting}
+        label="Đăng nhập với Google"
       />
 
-      {/* Registration Prompt */}
       <div className="vfit-switch-prompt">
         <span>Chưa có tài khoản? </span>
         <button
           type="button"
           className="vfit-link"
           onClick={onNavigateToRegister}
+          data-testid="goto-register-btn"
         >
           Đăng ký ngay
         </button>
       </div>
-
-      {/* Forgot Password Modal */}
-      <ForgotPasswordModal
-        isOpen={isForgotModalOpen}
-        onClose={() => setIsForgotModalOpen(false)}
-      />
     </AuthLayout>
   );
 };
