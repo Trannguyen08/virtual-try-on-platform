@@ -165,6 +165,47 @@ def _smooth_collision_displacement(mesh, before, active, tree, *, iterations=2,
     return moved
 
 
+def _drape_tee_hem(mesh, skin):
+    """Bridge the seat with one convex opening before detecting contacts (world m)."""
+    from math import cos, sin, tau
+
+    points = [mesh.matrix_world @ v.co for v in mesh.data.vertices]
+    hem = min(p.z for p in points if abs(p.x) < .12)
+    band = [p for p in points if p.z <= hem + .025 and abs(p.x) < .35]
+    hips = [p for p in skin if hem - .025 <= p.z <= hem + .065 and abs(p.x) < .32]
+    if len(hips) < 12 or len(band) < 12:
+        return 0
+    cx = (min(p.x for p in band) + max(p.x for p in band)) * .5
+    cy = (min(p.y for p in band) + max(p.y for p in band)) * .5
+    # Supporting lines span both buttocks, including the gap between them.
+    # Retain loose portions of the authored opening and allow for chord sag.
+    planes = []
+    for i in range(64):
+        nx, ny = cos(tau*i/64), sin(tau*i/64)
+        body_edge = max(p.x*nx + p.y*ny for p in hips)
+        fabric_edge = max(p.x*nx + p.y*ny for p in band)
+        planes.append((nx, ny, max(body_edge + .009, fabric_edge) - cx*nx - cy*ny))
+    inverse = mesh.matrix_world.inverted()
+    moved = 0
+    for vertex, p in zip(mesh.data.vertices, points):
+        h = p.z - hem
+        if h >= .17 or abs(p.x) >= .35:
+            continue
+        x, y = p.x - cx, p.y - cy
+        scale = min((edge/dot for nx, ny, edge in planes
+                     if (dot := nx*x + ny*y) > 1e-6), default=1.)
+        if scale <= 1:
+            continue
+        # Keep a small radial gradient so folded layers do not collapse.
+        blend = .94 * (1 - _smoothstep((h - .035) / .135))
+        p.x += x * (scale - 1) * blend
+        p.y += y * (scale - 1) * blend
+        vertex.co = inverse @ p
+        moved += 1
+    mesh.data.update()
+    return moved
+
+
 def correct_collection_collision(mesh, human, *, upper_torso=False,
                                  localized=False, visual_limit_m=None,
                                  forearm_limit_m=None):
@@ -179,6 +220,27 @@ def correct_collection_collision(mesh, human, *, upper_torso=False,
     # exported. Other collection products retain their prior full-body query.
     masks = [(modifier, modifier.show_viewport) for modifier in human.modifiers
              if modifier.type == 'MASK']
+    tee = (upper_torso and visual_limit_m is not None
+           and mesh.get('vto_visual_template', '').startswith('tshirt/'))
+    prepare_tee = tee and not mesh.get('vto_layering')
+    hem_regularized = draped = 0
+    if prepare_tee:
+        # Level before contact discovery. Levelling after projection could
+        # re-enter the seat and trigger rollback of the entire rim.
+        from .studio_templates import regularize_upper_hem
+        hem_regularized = regularize_upper_hem(mesh)
+        # Use the full pelvis only for the opening. Preserve the existing
+        # evaluated collision surface for sleeves, shoulders and chest.
+        try:
+            for modifier, _ in masks:
+                modifier.show_viewport = False
+            bpy.context.view_layer.update()
+            full = human.evaluated_get(bpy.context.evaluated_depsgraph_get())
+            skin = [full.matrix_world @ v.co for v in full.data.vertices]
+            draped = _drape_tee_hem(mesh, skin)
+        finally:
+            for modifier, visible in masks:
+                modifier.show_viewport = visible
     if not localized:
         for modifier, _ in masks:
             modifier.show_viewport = False
@@ -328,6 +390,17 @@ def correct_collection_collision(mesh, human, *, upper_torso=False,
             return allowance + max(0.0, forearm_limit_m - allowance) * blend
 
         before_projection = [vertex.co.copy() for vertex in mesh.data.vertices]
+        def clearance_direction(normal, local_point):
+            # Keep the untucked opening level. Nearest-body normals around
+            # the pelvis point up/down and otherwise corrugate its lower rim.
+            if upper_torso and local_point.z < hem + .10:
+                lateral = normal.copy()
+                lateral.z = 0
+                if lateral.length > .35:
+                    lateral.normalize()
+                    return lateral, max(.35, lateral.dot(normal))
+            return normal, 1.0
+
         for vertex in mesh.data.vertices:
             if vertex.index not in contact_vertices:
                 continue
@@ -353,10 +426,11 @@ def correct_collection_collision(mesh, human, *, upper_torso=False,
                 clearance = .003
                 if not (-max_penetration <= signed < clearance and distance < query_distance):
                     break
-                step = min(step_limit, clearance-signed, remaining)
+                direction, efficiency = clearance_direction(normal, vertex.co)
+                step = min(step_limit, (clearance-signed)/efficiency, remaining)
                 if step <= 0:
                     break
-                vertex.co = inverse @ (point+normal*step)
+                vertex.co = inverse @ (point+direction*step)
                 remaining-=step
             displacement = (vertex.co-original).length
             if displacement > 1e-8:
@@ -401,17 +475,17 @@ def correct_collection_collision(mesh, human, *, upper_torso=False,
                         if nearest is None or distance > vertex_allowance:
                             continue
                         signed = (point-nearest).dot(normal)
-                        delta = max(0.0, min(.015, vertex_allowance, .003-signed))
+                        direction, efficiency = clearance_direction(normal, vertex.co)
+                        delta = max(0.0, min(.015, vertex_allowance, (.003-signed)/efficiency))
                         if delta:
-                            vertex.co = inverse @ (point+normal*delta)
+                            vertex.co = inverse @ (point+direction*delta)
                             corrected += 1
                             max_displacement = max(max_displacement, delta)
                     bm.to_mesh(mesh.data)
             finally:
                 bm.free()
         mesh.data.update()
-        hem_regularized = 0
-        if upper_torso and visual_limit_m is not None:
+        if upper_torso and visual_limit_m is not None and not tee:
             # Collar/cuff openings are left alone. Only the torso hem is
             # levelled, and only if doing so does not add body crossings.
             from .studio_templates import regularize_upper_hem
@@ -419,10 +493,22 @@ def correct_collection_collision(mesh, human, *, upper_torso=False,
             before_crossings = crossing_pairs()
             hem_regularized = regularize_upper_hem(mesh)
             if hem_regularized and crossing_pairs() > before_crossings:
-                for vertex, position in zip(mesh.data.vertices, before_hem):
-                    vertex.co = position
-                mesh.data.update()
-                hem_regularized = 0
+                # Try a smaller contour correction before discarding the
+                # complete repair because of a single additional contact.
+                after_hem = [vertex.co.copy() for vertex in mesh.data.vertices]
+                accepted = False
+                for blend in (.5, .25, .125):
+                    for vertex, before, after in zip(mesh.data.vertices, before_hem, after_hem):
+                        vertex.co = before.lerp(after, blend)
+                    mesh.data.update()
+                    if crossing_pairs() <= before_crossings:
+                        accepted = True
+                        break
+                if not accepted:
+                    for vertex, position in zip(mesh.data.vertices, before_hem):
+                        vertex.co = position
+                    mesh.data.update()
+                    hem_regularized = 0
         final_points = [mesh.matrix_world @ vertex.co for vertex in mesh.data.vertices]
         final_faces = collision_faces(mesh.data.polygons, triangulate=localized)
         final_tree = BVHTree.FromPolygons(
@@ -450,6 +536,7 @@ def correct_collection_collision(mesh, human, *, upper_torso=False,
             "candidate_vertices": len(contact_vertices),
             "smoothed_vertices": smoothed,
             "hem_regularized_vertices": hem_regularized,
+            "hem_draped_vertices": draped,
             "residual_rendered_body_crossing_pairs": residual,
             "visual_hem_lift_m": round(hem_lift, 6),
             "max_displacement_m": round(max_displacement, 6),

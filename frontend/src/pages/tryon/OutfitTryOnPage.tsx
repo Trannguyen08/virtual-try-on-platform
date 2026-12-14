@@ -108,7 +108,7 @@ interface Pending { key: string; jobId: string; bodyId: string }
 type Choices = Partial<Record<Slot, Choice>>;
 type Results = Partial<Record<Slot, Applied>>;
 const SLOTS: Slot[] = ['top', 'bottom', 'dress', 'shoes', 'accessories'];
-const REFIT_CONTEXT_VERSION = 'outfit-paired-rest-v1';
+const REFIT_CONTEXT_VERSION = 'outfit-drape-hem-v5';
 
 function collectionUnderlayer(choices: Choices) {
   const bottom = choices.bottom;
