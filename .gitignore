@@ -90,3 +90,6 @@ ai/models/weights/
 
 # Local AI VTON cloned weights & repos (RTX 3060)
 /external/
+
+# MediaPipe assets installed locally for offline AR
+/frontend/public/ar-runtime/

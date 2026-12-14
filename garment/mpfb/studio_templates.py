@@ -249,6 +249,36 @@ def regularize_upper_hem(mesh, *, max_shift_m=.020):
         point = coords[index]
         tree.insert(Vector((point.x, point.y, 0)), slot)
     tree.balance()
+    # Levelling Z alone leaves the collision-created radial teeth in place.
+    # Smooth the connected rim in XY, preserving its mean radius so the
+    # operation does not tighten the opening around the trousers.
+    center = sum((coords[index] for index in rim), Vector()) / len(rim)
+    smooth = {index: coords[index].copy() for index in rim}
+    radius = sum((point-center).xy.length for point in smooth.values()) / len(rim)
+    for _ in range(8):
+        updated = {}
+        for index in rim:
+            adjacent = boundary[index] & rim
+            average = sum((smooth[other] for other in adjacent), Vector()) / len(adjacent)
+            updated[index] = smooth[index]*.5 + average*.5
+        smooth = updated
+    smooth_center = sum(smooth.values(), Vector()) / len(rim)
+    smooth_radius = sum((point-smooth_center).xy.length for point in smooth.values()) / len(rim)
+    scale = radius / max(1e-8, smooth_radius)
+    offsets = {}
+    for index in rim:
+        point = smooth[index]
+        wanted = Vector((center.x+(point.x-smooth_center.x)*scale,
+                         center.y+(point.y-smooth_center.y)*scale, target))
+        delta = wanted-coords[index]
+        # The radial smoothing budget must not truncate vertical levelling.
+        # Doing so exported a rim with ~2 cm of residual teeth even though
+        # the report counted it as regularized. Preserve median hem length.
+        horizontal = Vector((delta.x, delta.y, 0))
+        if horizontal.length > max_shift_m:
+            horizontal *= max_shift_m/horizontal.length
+        delta = Vector((horizontal.x, horizontal.y, target-coords[index].z))
+        offsets[index] = delta
     adjusted = 0
     for vertex, point in zip(mesh.data.vertices, coords):
         if abs(point.x) >= .43:
@@ -258,16 +288,22 @@ def regularize_upper_hem(mesh, *, max_shift_m=.020):
             # different heights. KDTree then picks the wrong layer and leaves
             # one edge jagged; the actual rim vertex is authoritative here.
             local_hem = point.z
+            delta = offsets[vertex.index]
         else:
-            _, slot, _ = tree.find(Vector((point.x, point.y, 0)))
-            local_hem = coords[indices[slot]].z
+            # Blend several rim samples instead of switching abruptly between
+            # nearest vertices at the seam between two correction patches.
+            samples = tree.find_n(Vector((point.x, point.y, 0)), min(4, len(indices)))
+            weights = [(indices[slot], 1/max(.002, distance)**2)
+                       for _, slot, distance in samples]
+            total = sum(weight for _, weight in weights)
+            local_hem = sum(coords[index].z*weight for index, weight in weights)/total
+            delta = sum((offsets[index]*weight for index, weight in weights), Vector())/total
         height = point.z-local_hem
-        if not -.005 <= height < .070:
+        if not -.005 <= height < .100:
             continue
-        shift = max(-max_shift_m, min(max_shift_m, target-local_hem))
-        shift *= 1-_smoothstep(height/.070)
-        if abs(shift) > 1e-6:
-            vertex.co.z += shift
+        delta *= 1-_smoothstep(height/.100)
+        if delta.length > 1e-6:
+            vertex.co += delta
             adjusted += 1
     mesh.data.update()
     return adjusted

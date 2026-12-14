@@ -1,6 +1,28 @@
 """Local clearance between an untucked outer top and a fitted pair of trousers."""
 
-from math import hypot
+from math import atan2, hypot, pi
+
+
+def smooth_layer_envelope(points, shifts, waistband, center_x, center_y):
+    """Distribute contact relief over the lower panel instead of a thin ridge."""
+    bins = 48
+    profile = [0.0] * bins
+    slots = []
+    for point, shift in zip(points, shifts):
+        slot = int((atan2(point.y-center_y, point.x-center_x)+pi)/(2*pi)*bins) % bins
+        slots.append(slot)
+        profile[slot] = max(profile[slot], shift)
+    # Periodic dilation preserves clearance while spreading isolated contacts.
+    for _ in range(4):
+        profile = [max(value, .85*profile[(i-1) % bins],
+                       .85*profile[(i+1) % bins])
+                   for i, value in enumerate(profile)]
+    result = []
+    for point, minimum, slot in zip(points, shifts, slots):
+        t = min(1.0, max(0.0, (point.z-waistband)/.18))
+        blend = 1-t*t*(3-2*t)
+        result.append(max(minimum, profile[slot]*blend))
+    return result
 
 
 def layer_top_over_pants(top, bottom, clearance_m):
@@ -29,7 +51,7 @@ def layer_top_over_pants(top, bottom, clearance_m):
     try:
         bm.from_mesh(top.data)
         band_edges = [edge for edge in bm.edges if not edge.is_boundary and all(
-            (top.matrix_world @ vertex.co).z <= waistband + .08 for vertex in edge.verts
+            (top.matrix_world @ vertex.co).z <= waistband + .18 for vertex in edge.verts
         ) and edge.calc_length() > .012]
         if band_edges:
             bmesh.ops.subdivide_edges(bm, edges=band_edges, cuts=2, use_grid_fill=True)
@@ -68,7 +90,7 @@ def layer_top_over_pants(top, bottom, clearance_m):
         return max(0.0, outside), limit
 
     for i, point in enumerate(upper):
-        if not hem-.02 <= point.z <= waistband + .08:
+        if not hem-.02 <= point.z <= waistband + .18:
             continue
         direction = Vector((point.x-center_x, point.y-center_y, 0))
         length = direction.length
@@ -111,6 +133,10 @@ def layer_top_over_pants(top, bottom, clearance_m):
             neighbors[a].append(b)
             neighbors[b].append(a)
     # Grow a narrow transition around contact without reducing clearance at a contact vertex.
+    # A coherent lower-panel offset avoids individual waistband bumps and a
+    # hard step where the old eight-centimetre correction band stopped.
+    shifts = smooth_layer_envelope(upper, shifts, waistband, center_x, center_y)
+    shifts = [shift if i in radial else 0.0 for i, shift in enumerate(shifts)]
     minimum = shifts[:]
     for _ in range(3):
         shifts = [max(minimum[i], .55 * shifts[i] + .45 * sum(shifts[n] for n in adjacent) / len(adjacent))
