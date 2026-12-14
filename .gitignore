@@ -48,6 +48,10 @@ yarn-error.log*
 # Large Data & Output Folders (KHONG commit)
 data/temp/
 data/external/
+!data/external/
+data/external/*
+!data/external/mpfb/
+!data/external/mpfb/**
 data/raw/
 data/synthetic/
 data/outputs/
