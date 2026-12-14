@@ -22,6 +22,43 @@ def refund(client, payment_id, key, amount, reason='refund request'):
     return client.post(f'/api/v1/admin/payments/{payment_id}/refunds', headers={'Idempotency-Key':key}, json={'amount':amount, 'reason':reason})
 
 
+def test_customer_refund_visibility_tc_refund5b_01(shop):
+    """TC-REFUND5B-01: only the order owner sees the pending refund, without administrative details."""
+    from uuid import uuid4
+    from tests.phase0_helpers import authenticate
+    client, uid = shop
+    order, _ = delivered_cod(client, uid)
+    pid = order['payment_id']
+    assert refund(client, pid, 'customer-visible', '100').status_code == 201
+    path = f"/api/v1/orders/{order['id']}/refunds"
+    result = client.get(path)
+    assert result.status_code == 200
+    assert result.json()['data'][0]['status'] == 'pending_external'
+    assert set(result.json()['data'][0]) == {'id', 'amount', 'currency', 'status', 'created_at'}
+    authenticate(client, 'u'+uuid4().hex)
+    assert client.get(path).status_code == 404
+
+
+def test_refund_lookup_retry_tc_critical_04(shop):
+    """TC-CRITICAL-04: lookup recovers a committed intent without another reservation."""
+    client, uid = shop
+    order, _ = delivered_cod(client, uid)
+    pid = order['payment_id']
+    path = f'/api/v1/admin/payments/{pid}/refunds/by-idempotency-key'
+    assert client.get(path, headers={'Idempotency-Key':'intent'}).status_code == 404
+    first = refund(client, pid, 'intent', '1')
+    assert first.status_code == 201
+    found = client.get(path, headers={'Idempotency-Key':'intent'})
+    assert found.status_code == 200 and found.json()['data']['id'] == first.json()['data']['id']
+    assert refund(client, pid, 'intent', '1').json()['data']['id'] == first.json()['data']['id']
+    assert refund(client, pid, 'next-valid-intent', '1').status_code == 201
+    assert client.get(path.replace(pid, 'other-payment'), headers={'Idempotency-Key':'intent'}).status_code == 404
+    with client.app.state.sessions.begin() as db: db.get(UserRecord, uid).role = 'user'
+    assert client.get(path, headers={'Idempotency-Key':'intent'}).status_code == 403
+    with client.app.state.sessions() as db:
+        assert len(list(db.scalars(select(PaymentRefundRecord).where(PaymentRefundRecord.payment_id == pid)))) == 2
+
+
 def test_refund_security_and_amount_tc_p43_01(shop):
     """TC-P43-01: only admin requests a bounded refund, no changes to stock or paid status."""
     client, uid = shop
@@ -88,7 +125,7 @@ def test_refund_retry_and_downgrade_guard_tc_p43_05(postgres_app, shop):
     assert [r.status_code for r in responses] == [201, 201]
     assert responses[0].json()['data']['id'] == responses[1].json()['data']['id']
     with client.app.state.sessions() as db: engine = db.get_bind()
-    with engine.begin() as connection:
-        config = Config('alembic.ini'); config.attributes['connection'] = connection
+    from tests.migration_helpers import rollback_migration_attempt
+    with rollback_migration_attempt(engine) as config:
         with pytest.raises(RuntimeError, match='refund requests exist'):
             command.downgrade(config, '20261210_0012')

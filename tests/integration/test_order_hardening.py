@@ -200,12 +200,16 @@ def test_variant_checkout_race_tc_order_hard_08(postgres_app, shop, change):
         db.get(UserRecord, admin_id).role = 'admin'
     admin_token = client.headers['Authorization']
     client.headers['Authorization'] = customer_token
+    preview = client.post('/api/v1/checkout/preview', json={'address_id': address})
+    assert preview.status_code == 200
+    snapshot = preview.json()['data']['cart_snapshot']
     sku = 'SKU' + uuid4().hex.upper()
     body = {'sku': sku, 'size': 'M', 'color': variant, 'price_override': '10' if change == 'price' else None, 'is_active': change != 'inactive'}
     barrier = Barrier(2) if postgres_app else None
     def checkout():
         if barrier: barrier.wait(timeout=10)
-        return submit(client, address, key='variant-race')
+        return client.post('/api/v1/orders', headers={'Authorization': customer_token, 'Idempotency-Key': 'variant-race'},
+                           json={'address_id': address, 'cart_snapshot': snapshot})
     def update():
         if barrier: barrier.wait(timeout=10)
         return client.put(f'/api/v1/admin/variants/{variant}', headers={'Authorization': admin_token}, json=body)
