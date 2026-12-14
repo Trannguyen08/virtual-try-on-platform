@@ -1,0 +1,93 @@
+{
+  "run_id": "40b9225d",
+  "cases": [
+    {
+      "case": 1,
+      "name": "Customer COD checkout (qty=2)",
+      "status": "PASS",
+      "order_number": "ORD-AED5645DE7A44C469361E0AE6742735A",
+      "stock_after": 8
+    },
+    {
+      "case": 2,
+      "name": "Admin shipment + delivered + COD confirmation",
+      "status": "PASS"
+    },
+    {
+      "case": 3,
+      "name": "Customer partial + full remaining return requests",
+      "status": "PASS",
+      "returns": [
+        "d31c8ec3-63eb-47e9-b2ae-39aee1a9c179",
+        "4d88f3ba-110d-4e38-9f7f-e9c1b96f79c7"
+      ]
+    },
+    {
+      "case": 4,
+      "name": "Admin return approval & per-item inspection (sellable=+1 stock, damaged=+0 stock)",
+      "status": "PASS"
+    },
+    {
+      "case": 5,
+      "name": "Refund reservations created (2 x 300,000 pending_external, payment=paid, stock unchanged)",
+      "status": "PASS",
+      "refunds": [
+        "4b7298f5-90b8-499a-8b8b-bb6d1f2d4f8a",
+        "34b3c461-7069-4477-85dd-0587ecf2c814"
+      ]
+    },
+    {
+      "case": 6,
+      "name": "Admin #1 approve -> processing + self-evidence blocked 403",
+      "status": "PASS",
+      "refund_id": "34b3c461-7069-4477-85dd-0587ecf2c814"
+    },
+    {
+      "case": 7,
+      "name": "Admin #2 records manual evidence via global queue",
+      "status": "PASS"
+    },
+    {
+      "case": 8,
+      "name": "Refund transitions to requires_reconciliation with hashed evidence & audit",
+      "status": "PASS"
+    },
+    {
+      "case": 9,
+      "name": "Dashboard displays paid_revenue=625.000, reserved=600.000, pending=300.000, reconciliation=1 (300.000)",
+      "status": "PASS"
+    },
+    {
+      "case": 10,
+      "name": "Customer sees safe unconfirmed statuses without internal actor leak",
+      "status": "PASS"
+    },
+    {
+      "case": 11,
+      "name": "Zero leak of raw evidence or reference_hash in DOM, storage, audit DB, or server logs",
+      "status": "PASS"
+    },
+    {
+      "case": 12,
+      "name": "Completed transition strictly blocked (no UI action + HTTP 422 on API + DB unchanged)",
+      "status": "PASS"
+    }
+  ],
+  "http_matrix": {
+    "401_unauthenticated": 401,
+    "403_non_admin": 403,
+    "404_idor_foreign_order": 404,
+    "404_unknown_refund_events": 404,
+    "409_invalid_transition": 409,
+    "422_completed_blocked": 422,
+    "pagination_page1_page2_distinct": true
+  },
+  "page_errors": [],
+  "console_errors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Warning: React does not recognize the `%s` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `%s` instead. If you accidentally passed it from a parent component, remove it from the DOM element.%s fetchPriority fetchpriority \n    at img\n    at div\n    at div\n    at div\n    at section\n    at HeroSection (http://127.0.0.1:15175/@fs/C:/6451071003/Repo%20GitHub/virtual-try-on-platform/frontend/src/components/home/HeroSection.tsx:18:31)\n    at div\n    at HomePage (http://127.0.0.1:15175/@fs/C:/6451071003/Repo%20GitHub/virtual-try-on-platform/frontend/src/pages/home/HomePage.tsx:32:3)\n    at main\n    at div\n    at MainContent (http://127.0.0.1:15175/@fs/C:/6451071003/Repo%20GitHub/virtual-try-on-platform/frontend/src/App.tsx:120:32)\n    at AuthProvider (http://127.0.0.1:15175/@fs/C:/6451071003/Repo%20GitHub/virtual-try-on-platform/frontend/src/context/AuthContext.tsx:31:32)\n    at ToastProvider (http://127.0.0.1:15175/@fs/C:/6451071003/Repo%20GitHub/virtual-try-on-platform/frontend/src/context/ToastContext.tsx:21:33)\n    at App",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ]
+}

@@ -1,0 +1,83 @@
+[
+  {
+    "action": "order:confirmed",
+    "http": 200,
+    "error": null
+  },
+  {
+    "action": "void shipment",
+    "http": 200
+  },
+  {
+    "action": "order:packing",
+    "http": 200,
+    "error": null
+  },
+  {
+    "action": "order:shipping",
+    "http": 200,
+    "error": null
+  },
+  {
+    "action": "order:cancelled",
+    "http": 409,
+    "error": {
+      "code": "SHIPMENT_NOT_RETURNED",
+      "message": "A shipped order can only be cancelled after return",
+      "details": []
+    }
+  },
+  {
+    "action": "order:delivered",
+    "http": 409,
+    "error": {
+      "code": "SHIPMENT_NOT_DELIVERED",
+      "message": "Shipment has not been marked delivered",
+      "details": []
+    }
+  },
+  {
+    "final_order": "shipping",
+    "stock": 2,
+    "movement_count": 1
+  },
+  {
+    "action": "order:confirmed",
+    "http": 200,
+    "error": null
+  },
+  {
+    "action": "order:packing",
+    "http": 200,
+    "error": null
+  },
+  {
+    "action": "order:shipping",
+    "http": 200,
+    "error": null
+  },
+  {
+    "action": "order:delivered",
+    "http": 200,
+    "error": null
+  },
+  {
+    "action": "confirm COD",
+    "http": 200
+  },
+  {
+    "action": "same refund intent / distinct key",
+    "http": 201,
+    "status": "pending_external"
+  },
+  {
+    "action": "same refund intent / distinct key",
+    "http": 201,
+    "status": "pending_external"
+  },
+  {
+    "refund_count": 2,
+    "reserved": "2000",
+    "order_payment_state": "paid"
+  }
+]

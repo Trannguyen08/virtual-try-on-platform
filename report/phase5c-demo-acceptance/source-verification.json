@@ -1,0 +1,9 @@
+{
+  "baseline_fingerprint": "b87c6c86b1ee625210687e0b926f9c10afabf8bf38a8caef3898feab786ee358",
+  "post_fingerprint": "1a72011000f04e07fd3bc1355088101ecdfcb8fdf7b1ca4b9fb0233ff436d9e8",
+  "file_count": 509,
+  "changed_files": [
+    "garment/mesh/mesh_generator.py",
+    "tests/redis_money_migration_test.py"
+  ]
+}
