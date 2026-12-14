@@ -18,7 +18,7 @@ from backend.api import (
     products,
     tryon,
 )
-from backend.api import admin_dashboard, commerce, shopping, orders
+from backend.api import admin_dashboard, commerce, shopping, orders, vouchers, shipping, returns
 from backend.core.config import Settings
 from backend.core.errors import register_error_handlers
 from backend.core.oauth_logging import configure_oauth_access_log_redaction
@@ -145,6 +145,9 @@ def create_app(
     app.include_router(orders.router, prefix="/api/v1")
     app.include_router(commerce.router, prefix="/api/v1")
     app.include_router(shopping.router, prefix="/api/v1")
+    app.include_router(vouchers.router, prefix="/api/v1")
+    app.include_router(shipping.router, prefix="/api/v1")
+    app.include_router(returns.router, prefix="/api/v1")
     app.include_router(health.router)
     for router in (auth.router, ai.router, ar_vton.router, products.router, garments.router, tryon.router, image_tryon.router,
                    jobs.router, assets.router, body_builder.router):
