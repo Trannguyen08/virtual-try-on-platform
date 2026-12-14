@@ -336,12 +336,10 @@ def test_cod_downgrade_guard_tc_payment_05(shop):
     order = submit(client, address).json()["data"]
     with client.app.state.sessions() as db:
         engine = db.get_bind()
-    with engine.begin() as connection:
-        config = Config("alembic.ini")
-        config.attributes["connection"] = connection
+    from tests.migration_helpers import rollback_migration_attempt
+    with rollback_migration_attempt(engine) as config:
         with pytest.raises(RuntimeError, match="payment data exists"):
             command.downgrade(config, "20261210_0009")
-    # SQLite DDL is not transactional: revision 0011 may already have been
-    # downgraded before revision 0010 rejects deleting this COD payment.
+    # The guard leaves the complete schema at head, not just this payment row.
     with engine.connect() as connection:
         assert connection.execute(text("SELECT id FROM payments WHERE id = :id"), {"id": order["payment_id"]}).scalar_one() == order["payment_id"]

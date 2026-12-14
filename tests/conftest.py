@@ -24,9 +24,10 @@ def isolated_main_database(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def app(isolated_main_database):
+def app(isolated_main_database, tmp_path):
     # Isolated stores and deterministic CORS regardless of the developer environment.
-    return create_app(Settings(cors_origins=("http://localhost:5173",), redis_url=""))
+    return create_app(Settings(cors_origins=("http://localhost:5173",), redis_url="",
+                               managed_asset_dir=tmp_path / "managed-assets"))
 
 
 @pytest.fixture
