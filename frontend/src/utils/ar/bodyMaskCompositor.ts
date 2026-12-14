@@ -11,12 +11,6 @@ export interface CollarMaskParams {
   shoulderSpan: number;
 }
 
-export interface HandOcclusionPoint {
-  x: number; // Normalized [0, 1] in raw (unmirrored) video coordinates
-  y: number;
-  elbow?: { x: number; y: number };
-}
-
 let _smoothedMask: Float32Array | null = null;
 let _smoothedMaskLen = 0;
 
@@ -72,17 +66,12 @@ export function updateBodyCollarMask(
   return true;
 }
 
-const occlusionBuffers = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
-
 export function compositeGarmentWithBodyMask(
   compCanvas: HTMLCanvasElement,
   threeCanvas: HTMLCanvasElement,
-  maskCanvas: HTMLCanvasElement | null,
-  hasValidMask: boolean,
-  isShirtVisible: boolean,
-  _video?: HTMLVideoElement | null,
-  handPoints: HandOcclusionPoint[] = [],
-  shoulderSpan = .38
+  foregroundMask: HTMLCanvasElement | undefined,
+  isGarmentVisible: boolean,
+  shirt?: import('./foregroundOcclusion').ShirtBounds,
 ): void {
   const compCtx = compCanvas.getContext('2d');
   if (!compCtx) return;
@@ -91,46 +80,31 @@ export function compositeGarmentWithBodyMask(
   const ch = compCanvas.height;
   compCtx.clearRect(0, 0, cw, ch);
 
-  if (!isShirtVisible) return;
+  if (!isGarmentVisible) return;
 
+  // Retain full-frame sampling coordinates; restrict writes to the actual
+  // mirrored shirt extent plus an antialias margin when it occupies little space.
+  const crop = shirt && (shirt.right - shirt.left) * (shirt.bottom - shirt.top) < .65;
+  if (crop && shirt) {
+    const pad = 2 + Math.ceil(Math.max(cw / threeCanvas.width, ch / threeCanvas.height));
+    compCtx.save();
+    compCtx.beginPath();
+    compCtx.rect(Math.floor((1 - shirt.right) * cw) - pad, Math.floor(shirt.top * ch) - pad,
+      Math.ceil((shirt.right - shirt.left) * cw) + 2 * pad + 1,
+      Math.ceil((shirt.bottom - shirt.top) * ch) + 2 * pad + 1);
+    compCtx.clip();
+  }
   compCtx.drawImage(threeCanvas, 0, 0, cw, ch);
-  if (!maskCanvas || !hasValidMask || !handPoints.length) return;
-  let layer = occlusionBuffers.get(compCanvas);
-  if (!layer) {
-    layer = document.createElement('canvas');
-    occlusionBuffers.set(compCanvas, layer);
+  if (foregroundMask) {
+    compCtx.save();
+    compCtx.globalCompositeOperation = 'destination-out';
+    // The mask is in raw camera coordinates. Match the video CSS mirror once.
+    compCtx.translate(cw, 0);
+    compCtx.scale(-1, 1);
+    compCtx.drawImage(foregroundMask, 0, 0, cw, ch);
+    compCtx.restore();
   }
-  if (layer.width !== cw) layer.width = cw;
-  if (layer.height !== ch) layer.height = ch;
-  const ctx = layer.getContext('2d');
-  if (!ctx) return;
-  ctx.clearRect(0, 0, cw, ch);
-  ctx.save();
-  const radius = Math.max(6, shoulderSpan*cw*.085);
-  ctx.lineWidth = 2*radius;
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = '#fff';
-  ctx.fillStyle = '#fff';
-  for (const {x, y, elbow} of handPoints) {
-    ctx.beginPath();
-    if (elbow) {
-      ctx.moveTo((1-elbow.x)*cw, elbow.y*ch);
-      ctx.lineTo((1-x)*cw, y*ch);
-      ctx.stroke();
-    } else {
-      ctx.arc((1-x)*cw, y*ch, radius, 0, Math.PI*2);
-      ctx.fill();
-    }
-  }
-  ctx.globalCompositeOperation = 'destination-in';
-  ctx.translate(cw, 0);
-  ctx.scale(-1, 1);
-  ctx.drawImage(maskCanvas, 0, 0, cw, ch);
-  ctx.restore();
-  compCtx.save();
-  compCtx.globalCompositeOperation = 'destination-out';
-  compCtx.drawImage(layer, 0, 0);
-  compCtx.restore();
+  if (crop) compCtx.restore();
 }
 
 /**

@@ -40,6 +40,7 @@ export class OneEuroFilter {
   private xFilter: LowPassFilter;
   private dxFilter: LowPassFilter;
   private lastTime: number | null = null;
+  private previousInput = 0;
 
   /**
    * @param minCutoff Minimum cutoff frequency in Hz (smaller = smoother when static, e.g. 1.0)
@@ -60,9 +61,12 @@ export class OneEuroFilter {
     return 1.0 / (1.0 + tau / te);
   }
 
-  filter(value: number, timestampMs: number): number {
+  filter(value: number, timestampMs: number, span?: number): number {
+    if (this.lastTime !== null && timestampMs === this.lastTime) return this.xFilter.last();
+    if (this.lastTime !== null && (timestampMs < this.lastTime || timestampMs - this.lastTime > 300)) this.reset();
     if (this.lastTime === null) {
       this.lastTime = timestampMs;
+      this.previousInput = value;
       return this.xFilter.filter(value, 1.0);
     }
 
@@ -72,11 +76,17 @@ export class OneEuroFilter {
 
     // Estimate derivative (velocity)
     const prevX = this.xFilter.last();
-    const dx = (value - prevX) * rate;
-    const edx = this.dxFilter.filter(dx, this.alpha(rate, this.dCutoff));
+    // A filtered position contains the previous frame's lag. Differentiating
+    // against it makes the response oscillate as the garment catches up.
+    const dx = (value - (span ? this.previousInput : prevX)) * rate;
+    this.previousInput = value;
+    const edx = this.dxFilter.filter(dx, this.alpha(rate, span ? 4 : this.dCutoff));
 
     // Dynamic cutoff based on velocity
-    const cutoff = this.minCutoff + this.beta * Math.abs(edx);
+    // Respond to motion in shoulder spans, not absolute screen coordinates.
+    // Saturate smoothly. Keep the static dead band for landmark noise.
+    const speed = span ? Math.max(0, Math.abs(edx) / span - .12) : 0;
+    const cutoff = this.minCutoff + this.beta * Math.abs(edx) + 9 * speed / (speed + 1.6);
     return this.xFilter.filter(value, this.alpha(rate, cutoff));
   }
 
@@ -112,10 +122,10 @@ export class Landmark3DFilter {
     this.fz = new OneEuroFilter(minCutoff, beta);
   }
 
-  filter(pt: Point3D, timestampMs: number): Point3D {
+  filter(pt: Point3D, timestampMs: number, span?: number): Point3D {
     return {
-      x: this.fx.filter(pt.x, timestampMs),
-      y: this.fy.filter(pt.y, timestampMs),
+      x: this.fx.filter(pt.x, timestampMs, span),
+      y: this.fy.filter(pt.y, timestampMs, span),
       z: this.fz.filter(pt.z, timestampMs),
     };
   }

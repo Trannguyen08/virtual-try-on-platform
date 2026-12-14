@@ -13,57 +13,52 @@ export interface PoseLandmark {
 export interface PoseDetectionResult {
   landmarks: PoseLandmark[];
   worldLandmarks?: PoseLandmark[];
-  segmentationMasks?: any[];
   timestampMs: number;
 }
 
-const VISION_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.17';
+const MEDIAPIPE_ASSETS = `${import.meta.env.BASE_URL}ar-runtime`;
 
 export class ArPoseTracker {
   private poseLandmarker: any = null;
   private isInitializing: boolean = false;
-  private lastVideoTime: number = -1;
-  private lastPose: PoseDetectionResult | null = null;
+  lastInferenceMs = 0;
+  private generation = 0;
 
   async init(): Promise<void> {
     if (this.poseLandmarker || this.isInitializing) return;
     this.isInitializing = true;
+    const generation = this.generation;
 
     try {
-      let visionModule: any;
-      try {
-        visionModule = await import('@mediapipe/tasks-vision');
-      } catch {
-        // Fallback to CDN ESM import if local npm package is not yet compiled
-        // @ts-ignore
-        visionModule = await import(/* @vite-ignore */ VISION_CDN);
-      }
+      const visionModule = await import('@mediapipe/tasks-vision');
 
       const vision = await visionModule.FilesetResolver.forVisionTasks(
-        `${VISION_CDN}/wasm`
+        `${MEDIAPIPE_ASSETS}/wasm`
       );
 
       const settings = {
         baseOptions: {
-          modelAssetPath:
-            'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+          modelAssetPath: `${MEDIAPIPE_ASSETS}/pose_landmarker_lite.task`,
         },
         runningMode: 'VIDEO',
         numPoses: 1,
         minPoseDetectionConfidence: 0.5,
         minPosePresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,
-        outputSegmentationMasks: true,
-      };
+        outputSegmentationMasks: false,
+      } as const;
+      let landmarker;
       try {
-        this.poseLandmarker = await visionModule.PoseLandmarker.createFromOptions(vision, {
+        landmarker = await visionModule.PoseLandmarker.createFromOptions(vision, {
           ...settings, baseOptions: {...settings.baseOptions, delegate: 'GPU'},
         });
       } catch {
-        this.poseLandmarker = await visionModule.PoseLandmarker.createFromOptions(vision, {
+        landmarker = await visionModule.PoseLandmarker.createFromOptions(vision, {
           ...settings, baseOptions: {...settings.baseOptions, delegate: 'CPU'},
         });
       }
+      if (generation !== this.generation) landmarker.close();
+      else this.poseLandmarker = landmarker;
 
       console.log('[ArPoseTracker] MediaPipe PoseLandmarker initialized.');
     } catch (err) {
@@ -81,34 +76,24 @@ export class ArPoseTracker {
   detectForVideo(videoEl: HTMLVideoElement, timestampMs: number): PoseDetectionResult | null {
     if (!this.poseLandmarker || !videoEl || videoEl.readyState < 2) return null;
 
-    const recent = () => this.lastPose && timestampMs - this.lastPose.timestampMs <= 120;
-    if (videoEl.currentTime !== this.lastVideoTime) {
-      this.lastVideoTime = videoEl.currentTime;
-      try {
-        const result = this.poseLandmarker.detectForVideo(videoEl, timestampMs);
-        if (result && result.landmarks && result.landmarks.length > 0) {
-          const detection = {
-            landmarks: result.landmarks[0],
-            worldLandmarks: result.worldLandmarks?.[0],
-            segmentationMasks: result.segmentationMasks,
-            timestampMs,
-          };
-          // Display frames may run faster than the source camera. Reuse only
-          // pose values, as segmentation masks are released after processing.
-          this.lastPose = { ...detection, segmentationMasks: undefined };
-          return detection;
-        }
-        result?.segmentationMasks?.forEach((mask: { close: () => void }) => mask.close());
-      } catch (err) {
-        console.warn('[ArPoseTracker] Frame detection warning:', err);
-      }
+    // The page schedules one call per presented frame. Hold the rendered mesh
+    // on loss, never feed a previous detection into filters or segmentation.
+    const start = performance.now();
+    try {
+      const result = this.poseLandmarker.detectForVideo(videoEl, timestampMs);
+      if (!result?.landmarks?.length) return null;
+      return { landmarks: result.landmarks[0], worldLandmarks: result.worldLandmarks?.[0], timestampMs };
+    } catch (err) {
+      console.warn('[ArPoseTracker] Frame detection warning:', err);
+      return null;
+    } finally {
+      this.lastInferenceMs = performance.now() - start;
     }
-    return recent() ? this.lastPose : null;
   }
 
   close(): void {
-    this.lastPose = null;
-    this.lastVideoTime = -1;
+    this.generation++;
+    this.lastInferenceMs = 0;
     if (this.poseLandmarker) {
       this.poseLandmarker.close();
       this.poseLandmarker = null;
