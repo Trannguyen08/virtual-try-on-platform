@@ -28,6 +28,24 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('TC-WEB-44 commerce UI', () => {
+  it('retains the voucher and note when retrying an uncertain order after remount', async () => {
+    vi.mocked(ordersApi.preview).mockResolvedValue({ ...preview, promotion_snapshot: { code: 'SAVE' } } as never);
+    vi.mocked(ordersApi.create).mockRejectedValueOnce(new TypeError('network')).mockResolvedValueOnce(order as never);
+    const first = render(<CommercePage mode="checkout" navigate={vi.fn()} />);
+    fireEvent.change(await screen.findByLabelText('Mã giảm giá'), { target: { value: 'save' } });
+    fireEvent.change(screen.getByLabelText(/Ghi chú giao hàng/), { target: { value: 'Please call' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Xem lại đơn hàng' }));
+    await screen.findByText(/Tổng cộng:/);
+    expect(ordersApi.preview).toHaveBeenCalledWith({ address_id: 'a1', voucher_code: 'SAVE' });
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đặt hàng' }));
+    await screen.findByRole('alert');
+    first.unmount();
+    render(<CommercePage mode="checkout" navigate={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Thử lại yêu cầu đặt hàng' }));
+    await screen.findByText(/Đặt hàng thành công/);
+    expect(vi.mocked(ordersApi.create).mock.calls[0]).toEqual(vi.mocked(ordersApi.create).mock.calls[1]);
+    expect(vi.mocked(ordersApi.create).mock.calls[1][0]).toMatchObject({ voucher_code: 'SAVE', customer_note: 'Please call' });
+  });
   it('shows price warning and requires explicit acknowledgement before checkout', async () => {
     vi.mocked(cartApi.get).mockResolvedValue({ ...cart, items:[{ ...item, warnings:['PRICE_CHANGED'] }] } as never);
     vi.mocked(cartApi.update).mockResolvedValue(cart as never);

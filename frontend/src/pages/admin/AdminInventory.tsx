@@ -10,7 +10,7 @@ import {
 import { formatMoney } from '../../api/money';
 import { useToast } from '../../context/ToastContext';
 
-export const AdminInventory: React.FC = () => {
+export const AdminInventory: React.FC<{ canEditSku?: boolean; canAdjust?: boolean }> = ({ canEditSku = false, canAdjust = false }) => {
   const { showToast } = useToast();
   const [items, setItems] = useState<AdminInventoryItem[]>([]);
   const [products, setProducts] = useState<AdminProduct[]>([]);
@@ -205,10 +205,10 @@ export const AdminInventory: React.FC = () => {
             <RefreshCw size={14} aria-hidden="true" />
             <span>Làm mới</span>
           </button>
-          <button type="button" className="ds-btn ds-btn--primary ds-btn--sm" onClick={openCreateVariant}>
+          {canEditSku && <button type="button" className="ds-btn ds-btn--primary ds-btn--sm" onClick={openCreateVariant}>
             <Plus size={14} aria-hidden="true" />
             <span>Thêm SKU</span>
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -297,7 +297,7 @@ export const AdminInventory: React.FC = () => {
                     </td>
                     <td>
                       <div className="adm-actions">
-                        <button
+                        {canAdjust && <button
                           type="button"
                           className="adm-icon-btn success"
                           onClick={() => {
@@ -309,7 +309,7 @@ export const AdminInventory: React.FC = () => {
                           aria-label={`Điều chỉnh kho ${it.sku}`}
                         >
                           <ArrowDownUp className="vfit-svg-visible" size={15} />
-                        </button>
+                        </button>}
                         <button
                           type="button"
                           className="adm-icon-btn"
@@ -319,7 +319,7 @@ export const AdminInventory: React.FC = () => {
                         >
                           <History className="vfit-svg-visible" size={15} />
                         </button>
-                        <button
+                        {canEditSku && <button
                           type="button"
                           className="adm-icon-btn"
                           onClick={() => openEditVariant(it)}
@@ -327,7 +327,7 @@ export const AdminInventory: React.FC = () => {
                           aria-label={`Sửa ${it.sku}`}
                         >
                           <Edit3 className="vfit-svg-visible" size={15} />
-                        </button>
+                        </button>}
                       </div>
                     </td>
                   </tr>
