@@ -139,7 +139,7 @@ def create_app(
     )
     register_error_handlers(app)
     app.include_router(health.router)   
-    for router in (fit.router, fit_v2.rououter,auth.router, ai.router, ar_vton.router, products.router, garments.router, tryon.router, image_tryon.router,
+    for router in (fit.router, fit_v2.router, auth.router, ai.router, ar_vton.router, products.router, garments.router, tryon.router, image_tryon.router,
                    jobs.router, assets.router, body_builder.router):
         app.include_router(router, prefix="/api")
     app.include_router(ai.router, prefix="/api/v1")

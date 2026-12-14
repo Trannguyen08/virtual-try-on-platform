@@ -170,7 +170,6 @@ class ProductRecord(Base):
     )
 
 
-<<<<<<< HEAD
 class FitAssessmentRecord(Base):
     """Immutable inputs and outputs for one fit assessment."""
 
@@ -185,7 +184,7 @@ class FitAssessmentRecord(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     __table_args__ = (Index("ix_fit_assessments_body_created", "body_id", "created_at"),)
-=======
+
 class UserRecord(Base):
     """Registered platform user with local bcrypt or Google OAuth identity."""
 
@@ -292,4 +291,3 @@ class AuthAuditLogRecord(Base):
     __table_args__ = (
         Index("ix_auth_audit_logs_event_created", "event_type", "created_at"),
     )
->>>>>>> origin/feature/auth

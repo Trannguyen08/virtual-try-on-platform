@@ -127,6 +127,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       const stored = authService.getStoredSession();
+      // A guest has no local session to restore. Avoid a refresh request that
+      // can only return 401 when there is no refresh cookie. Google OAuth is
+      // the exception because its callback supplies the HttpOnly cookie.
+      if (!stored.token && googleStatus !== 'google_success') {
+        if (active) setIsLoading(false);
+        return;
+      }
       if (stored.token) {
         try {
           const freshUser = await authService.fetchMe(stored.token);
