@@ -15,7 +15,8 @@ import { Product } from '../../data/mockProducts';
 import { useGarmentProducts } from '../../hooks/useGarmentProducts';
 import { evaluateStylePairing, StylePairingResult } from '../../utils/stylePairing';
 import { favoriteStorage } from '../../services/favoriteStorage';
-import { DockState, dockSlotOf, outfitDockStorage } from '../../services/outfitDockStorage';
+import { setProductImageFallback } from '../../data/garmentPresentation';
+import { DockState, outfitDockStorage, dockSlotOf } from '../../services/outfitDockStorage';
 import { OutfitDockBar } from '../../components/catalog/OutfitDockBar';
 import { OutfitConfirmationModal } from '../../components/catalog/OutfitConfirmationModal';
 import { VirtualShowroomRail } from '../../components/catalog/VirtualShowroomRail';
@@ -71,6 +72,17 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   const [anchorProduct, setAnchorProduct] = useState<Product | null>(null);
   const [enableAiPairing, setEnableAiPairing] = useState<boolean>(true);
   const [filterOnlyRecommended, setFilterOnlyRecommended] = useState<boolean>(false);
+
+  // Chế độ xem: 3D Virtual Showroom Rail (Giá treo đồ 3D) vs Lưới Grid truyền thống
+  const [displayMode, setDisplayMode] = useState<'showroom' | 'grid'>('showroom');
+  const catalogGridRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    catalogGridRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+  }, [selectedCategory, selectedGender, selectedSize, selectedColor, maxPrice, searchQuery,
+    sortBy, catalogViewTab, displayMode, filterOnlyRecommended]);
+
+  // Khay trang bị đồ & Modal xác nhận thử 3D
   const [dock, setDock] = useState<DockState>(() => outfitDockStorage.getDock());
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState<boolean>(false);
 
@@ -335,33 +347,53 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
               ) : null}
             </div>
 
-            <div className="cat-controls-right">
-              <div className="cat-search-box">
-                <Search size={15} strokeWidth={1.75} aria-hidden="true" />
-                <input
-                  type="search"
-                  placeholder="Tìm sản phẩm, chất liệu, hãng…"
-                  aria-label="Tìm kiếm trong danh mục"
-                  value={searchQuery}
-                  onChange={(event) => {
-                    setSearchQuery(event.target.value);
-                    setPage(1);
-                  }}
-                />
-                {searchQuery ? (
-                  <button
-                    type="button"
-                    className="cat-search-clear"
-                    aria-label="Xóa từ khóa tìm kiếm"
-                    onClick={() => {
-                      setSearchQuery('');
-                      setPage(1);
-                    }}
-                  >
-                    <X size={14} strokeWidth={1.75} aria-hidden="true" />
-                  </button>
-                ) : null}
-              </div>
+      <div role="note" style={{ padding: '0.45rem 1.25rem', fontSize: '.78rem', color: '#475569', background: '#eef2f5' }}>
+        Bộ sưu tập trải nghiệm · Ảnh chụp tham khảo, 3D mô phỏng kiểu dáng. Giá và bảng size dùng cho demo.
+      </div>
+      {/* ====================================================================
+          TOP HORIZONTAL TASKBAR (BỘ LỌC DẠNG TASKBAR NGANG GỌN GÀNG)
+          ==================================================================== */}
+      <header
+        style={{
+          height: '52px',
+          backgroundColor: '#ffffff',
+          borderBottom: '1px solid #e2e8f0',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '0 1.25rem',
+          gap: '0.75rem',
+          flexShrink: 0,
+          zIndex: 40,
+          boxShadow: '0 1px 4px rgba(0, 0, 0, 0.03)',
+        }}
+      >
+        {/* Left Section: View Tabs & Quick Category Filter Pills */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', overflowX: 'auto' }}>
+          {/* View Tab Buttons: 3 mục Tất cả, Yêu thích, Sản phẩm của tôi */}
+          <div style={{ display: 'flex', gap: '0.25rem', backgroundColor: '#f1f5f9', padding: '0.2rem', borderRadius: '10px' }}>
+            <button
+              type="button"
+              onClick={() => setCatalogViewTab('all')}
+              style={{
+                padding: '0.3rem 0.7rem',
+                borderRadius: '8px',
+                border: 'none',
+                backgroundColor: catalogViewTab === 'all' ? '#1e1b4b' : 'transparent',
+                color: catalogViewTab === 'all' ? '#ffffff' : '#64748b',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+                transition: 'all 0.15s ease',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <span>🏷️ Tất cả</span>
+              <span style={{ fontSize: '0.7rem', opacity: 0.85 }}>({systemProducts.length})</span>
+            </button>
 
               <select
                 className="cat-sort-select"
@@ -460,22 +492,414 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
         </div>
       </div>
 
-      {displayMode === 'showroom' ? (
-        <div className="cat-showroom-stage">
-          <VirtualShowroomRail
-            products={filteredProducts.map((entry) => entry.product)}
-            anchorProduct={anchorProduct}
-            enableAiPairing={enableAiPairing}
-            hasDockItems={Boolean(dock.top || dock.bottom || dock.shoes || dock.accessories)}
-            onViewProductDetail={onViewProductDetail}
-            onSelectProductForTryOn={onSelectProductForTryOn}
-            onToggleDockItem={handleToggleDockItem}
-            isInDock={isInDock}
-            isFavorite={(productId) => favorites.includes(productId)}
-            onToggleFavorite={(productId) => favoriteStorage.toggleFavorite(productId)}
-            onSetAnchorProduct={(product) => {
-              setAnchorProduct(product);
-              setEnableAiPairing(true);
+      {/* ====================================================================
+          MAIN VIEWPORT CONTENT (100% FOCUS VÀO SẢN PHẨM 3D, KHÔNG CUỘN)
+          ==================================================================== */}
+      <main
+        style={{
+          flex: 1,
+          height: 'calc(100% - 52px)',
+          position: 'relative',
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        {filteredProducts.length === 0 ? (
+          <div
+            style={{
+              margin: 'auto',
+              textAlign: 'center',
+              padding: '3rem 2rem',
+              backgroundColor: '#ffffff',
+              borderRadius: '20px',
+              maxWidth: '460px',
+              boxShadow: '0 8px 30px rgba(0, 0, 0, 0.05)',
+            }}
+          >
+            {catalogViewTab === 'favorites' ? (
+              <>
+                <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🤍</div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#1e293b' }}>
+                  Hàng đợi thử đồ đang trống
+                </h3>
+                <p style={{ color: '#64748b', fontSize: '0.85rem', margin: '0.5rem 0 1.25rem 0' }}>
+                  Hãy bấm biểu tượng ❤️ trên các sản phẩm bạn thích để lưu vào hàng đợi và dễ dàng chọn phối áo - quần!
+                </p>
+                <button
+                  type="button"
+                  className="vfit-btn-primary"
+                  style={{ width: 'auto', display: 'inline-flex', padding: '0 1.5rem', height: '40px', fontSize: '0.85rem' }}
+                  onClick={() => setCatalogViewTab('all')}
+                >
+                  Khám phá tất cả sản phẩm
+                </button>
+              </>
+            ) : (
+              <>
+                <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🔍</div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#1e293b' }}>
+                  Không tìm thấy trang phục phù hợp
+                </h3>
+                <p style={{ color: '#64748b', fontSize: '0.85rem', margin: '0.5rem 0 1.25rem 0' }}>
+                  Thử điều chỉnh lại các tiêu chí lọc danh mục, mức giá hoặc kích cỡ của bạn.
+                </p>
+                <button
+                  type="button"
+                  className="vfit-btn-primary"
+                  style={{ width: 'auto', display: 'inline-flex', padding: '0 1.5rem', height: '40px', fontSize: '0.85rem' }}
+                  onClick={handleResetFilters}
+                >
+                  Đặt lại bộ lọc
+                </button>
+              </>
+            )}
+          </div>
+        ) : displayMode === 'showroom' ? (
+          /* Chế độ Giá treo 3D Immersive Fullscreen */
+          <>
+            {/* Banner Quét Radar AI Phân tích Uy tín */}
+            {isAiAnalyzing && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '4.2rem',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  zIndex: 45,
+                  background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 27, 75, 0.95) 100%)',
+                  border: '1.5px solid #a855f7',
+                  boxShadow: '0 8px 32px rgba(124, 58, 237, 0.45)',
+                  borderRadius: '9999px',
+                  padding: '0.45rem 1.4rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.65rem',
+                  color: '#ffffff',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  backdropFilter: 'blur(10px)',
+                  animation: 'pillPop 0.25s ease',
+                  pointerEvents: 'none',
+                }}
+              >
+                <span style={{ fontSize: '1.05rem', color: '#c084fc' }}>✨</span>
+                <span>AI Stylist đang quét và phân tích phom dáng, màu sắc & chất liệu...</span>
+              </div>
+            )}
+
+            <VirtualShowroomRail
+              products={showroomProducts}
+              anchorProduct={anchorProduct}
+              enableAiPairing={enableAiPairing}
+              hasDockItems={!!(dock.top || dock.bottom || dock.shoes || dock.accessories)}
+              onSelectProductForTryOn={onSelectProductForTryOn}
+              onViewProductDetail={onViewProductDetail}
+              onToggleDockItem={handleToggleDockItem}
+              isInDock={(p) =>
+                dock.top?.product.id === p.id ||
+                dock.bottom?.product.id === p.id ||
+                dock.shoes?.product.id === p.id ||
+                dock.accessories?.product.id === p.id
+              }
+              isFavorite={(id) => favorites.includes(id)}
+              onToggleFavorite={(id) => favoriteStorage.toggleFavorite(id)}
+              onSetAnchorProduct={(p) => {
+                triggerAiPairingWithAnalysis(anchorProduct?.id === p?.id ? null : p);
+              }}
+            />
+          </>
+        ) : (
+          /* Chế độ Lưới Grid Cuộn nội bộ */
+          <div
+            ref={catalogGridRef}
+            style={{
+              height: '100%',
+              overflowY: 'auto',
+              padding: '1.5rem 2rem 6rem 2rem',
+              boxSizing: 'border-box',
+              position: 'relative',
+            }}
+          >
+            {/* Banner Quét Radar AI Phân tích trong Lưới */}
+            {isAiAnalyzing && (
+              <div
+                style={{
+                  position: 'sticky',
+                  top: '0.5rem',
+                  margin: '0 auto 1rem auto',
+                  width: 'fit-content',
+                  zIndex: 35,
+                  background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 27, 75, 0.95) 100%)',
+                  border: '1.5px solid #a855f7',
+                  boxShadow: '0 8px 32px rgba(124, 58, 237, 0.45)',
+                  borderRadius: '9999px',
+                  padding: '0.45rem 1.4rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.65rem',
+                  color: '#ffffff',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  backdropFilter: 'blur(10px)',
+                  animation: 'pillPop 0.25s ease',
+                }}
+              >
+                <span style={{ fontSize: '1.05rem', color: '#c084fc' }}>✨</span>
+                <span>AI Stylist đang quét và phân tích phom dáng, màu sắc & chất liệu...</span>
+              </div>
+            )}
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+                gap: '1.5rem',
+                maxWidth: '1440px',
+                margin: '0 auto',
+              }}
+            >
+              {filteredProducts.map(({ product, pairing, isAnchor }) => {
+                const isFav = favorites.includes(product.id);
+                const isInDock =
+                  dock.top?.product.id === product.id ||
+                  dock.bottom?.product.id === product.id ||
+                  dock.shoes?.product.id === product.id ||
+                  dock.accessories?.product.id === product.id;
+                const isBottom = product.category === 'pants';
+                const hasAnchorTop = anchorProduct && anchorProduct.category !== 'pants';
+
+                return (
+                  <div
+                    key={product.id}
+                    className={`vfit-product-card ${pairing?.isRecommended ? 'ai-recommended' : ''} ${isAnchor ? 'is-lead-anchor' : ''}`}
+                    style={
+                      isAnchor
+                        ? {
+                            border: '2.5px solid #7c3aed',
+                            boxShadow: '0 0 0 2px #fbbf24, 0 14px 32px rgba(124, 58, 237, 0.4)',
+                            transform: 'translateY(-2px)',
+                          }
+                        : isInDock
+                        ? { border: '2px solid #059669', boxShadow: '0 0 0 1px #059669' }
+                        : undefined
+                    }
+                  >
+                    {/* Image Thumb */}
+                    <div
+                      className="vfit-product-thumb"
+                      style={{ cursor: onViewProductDetail ? 'pointer' : 'default', position: 'relative' }}
+                      onClick={() => onViewProductDetail && onViewProductDetail(product)}
+                    >
+                      <img src={product.imageUrl} alt={product.name}
+                        onError={(event) => setProductImageFallback(event.currentTarget, product)} />
+
+                      {/* Favorite Button */}
+                      <button
+                        type="button"
+                        className={`vfit-favorite-btn ${isFav ? 'active' : ''}`}
+                        title={isFav ? 'Bỏ lưu khỏi hàng đợi' : 'Lưu vào hàng đợi để phối đồ'}
+                        style={{
+                          position: 'absolute',
+                          top: '10px',
+                          right: '10px',
+                          zIndex: 5,
+                          background: isFav ? '#ffffff' : 'rgba(255, 255, 255, 0.85)',
+                          border: isFav ? '1.5px solid #e11d48' : '1px solid #cbd5e1',
+                          borderRadius: '50%',
+                          width: '32px',
+                          height: '32px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                          fontSize: '0.85rem',
+                          color: isFav ? '#e11d48' : '#64748b',
+                          boxShadow: '0 2px 6px rgba(0,0,0,0.1)',
+                        }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          favoriteStorage.toggleFavorite(product.id);
+                        }}
+                      >
+                        {isFav ? '❤️' : '🤍'}
+                      </button>
+
+                      {/* Badge Món chủ đạo đang chọn (Nổi bật vượt trội không bị che khuất) */}
+                      {isAnchor ? (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            top: '10px',
+                            left: '10px',
+                            background: 'linear-gradient(135deg, #1e1b4b 0%, #7c3aed 100%)',
+                            border: '1.5px solid #fbbf24',
+                            color: '#fef08a',
+                            padding: '0.25rem 0.65rem',
+                            borderRadius: '6px',
+                            fontSize: '0.72rem',
+                            fontWeight: 900,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.3rem',
+                            boxShadow: '0 4px 14px rgba(124, 58, 237, 0.55), 0 0 10px rgba(251, 191, 36, 0.6)',
+                            zIndex: 10,
+                          }}
+                        >
+                          <span>👑 ĐANG CHỌN PHỐI</span>
+                        </div>
+                      ) : (
+                        pairing?.isRecommended && (
+                          <div
+                            style={{
+                              position: 'absolute',
+                              top: '10px',
+                              left: '10px',
+                              background: 'linear-gradient(135deg, #7c3aed 0%, #db2777 100%)',
+                              color: '#ffffff',
+                              padding: '0.2rem 0.5rem',
+                              borderRadius: '6px',
+                              fontSize: '0.7rem',
+                              fontWeight: 800,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '0.25rem',
+                              boxShadow: '0 2px 8px rgba(124, 58, 237, 0.35)',
+                              zIndex: 8,
+                            }}
+                          >
+                            <span>✨ {pairing.score}%</span>
+                          </div>
+                        )
+                      )}
+                    </div>
+
+                    {/* Card Content */}
+                    <div className="vfit-product-info">
+                      <div className="vfit-product-meta" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span className="vfit-product-category">{product.categoryLabel}</span>
+                        <span style={{ fontSize: '0.72rem', color: '#059669', fontWeight: 700 }}>
+                          {product.sizes.join(' · ')}
+                        </span>
+                      </div>
+
+                      <h3
+                        className="vfit-product-name"
+                        style={{ cursor: onViewProductDetail ? 'pointer' : 'default' }}
+                        onClick={() => onViewProductDetail && onViewProductDetail(product)}
+                      >
+                        {product.name}
+                      </h3>
+
+                      <div className="vfit-product-price">
+                        {product.fittingMode ? 'Có sẵn để thử 3D' : `${product.price.toLocaleString('vi-VN')}₫`}
+                      </div>
+
+                      {/* Nút thao tác trực tiếp */}
+                      <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.75rem', alignItems: 'center' }}>
+                        <button
+                          type="button"
+                          className="vfit-btn-primary"
+                          style={{
+                            flex: 1,
+                            fontSize: '0.78rem',
+                            height: '2.4rem',
+                            background: isInDock
+                              ? '#059669'
+                              : isBottom && hasAnchorTop
+                              ? 'linear-gradient(135deg, #7c3aed 0%, #db2777 100%)'
+                              : 'var(--vfit-primary-container)',
+                            border: 'none',
+                            padding: '0 0.5rem',
+                          }}
+                          onClick={() => handleToggleDockItem(product)}
+                          title={isInDock ? 'Bấm để bỏ khỏi khay phối đồ' : 'Đưa món này vào khay để ghép set và thử 3D'}
+                        >
+                          {isInDock ? (
+                            <span>✓ Đã trong khay</span>
+                          ) : isBottom && hasAnchorTop ? (
+                            <span>+ Ghép với Áo</span>
+                          ) : (
+                            <span>+ Khay đồ</span>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          title="Chọn làm món chủ đạo để AI gợi ý đồ đi cùng"
+                          style={{
+                            height: '2.4rem',
+                            padding: '0 0.6rem',
+                            background: isAnchor ? '#7c3aed' : '#f8fafc',
+                            color: isAnchor ? '#ffffff' : '#475569',
+                            border: `1px solid ${isAnchor ? '#7c3aed' : '#cbd5e1'}`,
+                            borderRadius: 'var(--vfit-radius-md)',
+                            fontSize: '0.75rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.2rem',
+                          }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setAnchorProduct(isAnchor ? null : product);
+                            setEnableAiPairing(true);
+                          }}
+                        >
+                          <span>{isAnchor ? '🎯 Đang phối' : '🎯 Gợi ý'}</span>
+                        </button>
+
+                        {onViewProductDetail && (
+                          <button
+                            type="button"
+                            title="Xem chi tiết & AI Gợi ý size"
+                            style={{
+                              height: '2.4rem',
+                              padding: '0 0.6rem',
+                              background: 'linear-gradient(135deg, #4f46e5, #7c3aed)',
+                              color: '#ffffff',
+                              border: 'none',
+                              borderRadius: 'var(--vfit-radius-md)',
+                              fontSize: '0.75rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '0.2rem',
+                            }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onViewProductDetail(product);
+                            }}
+                          >
+                            <span>✨ Size</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* ====================================================================
+          MODAL DRAWER BỘ LỌC CHI TIẾT (SLIDING FLYOUT)
+          ==================================================================== */}
+      {isFilterDrawerOpen && (
+        <>
+          {/* Backdrop */}
+          <div
+            onClick={() => setIsFilterDrawerOpen(false)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 1000,
+              backgroundColor: 'rgba(15, 23, 42, 0.4)',
+              backdropFilter: 'blur(3px)',
             }}
           />
         </div>

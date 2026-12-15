@@ -1,6 +1,7 @@
 import { formatMoney } from '../../api/money';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Product } from '../../data/mockProducts';
+import { setProductImageFallback } from '../../data/garmentPresentation';
 import { evaluateStylePairing, StylePairingResult } from '../../utils/stylePairing';
 import '../../styles/showroomRail.css';
 
@@ -421,6 +422,7 @@ export const VirtualShowroomRail: React.FC<VirtualShowroomRailProps> = ({
                 <img
                   src={product.imageUrl}
                   alt={product.name}
+                  onError={(event) => setProductImageFallback(event.currentTarget, product)}
                   draggable={false}
                   className="vfit-garment-img"
                   style={{

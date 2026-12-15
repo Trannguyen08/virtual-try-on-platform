@@ -56,6 +56,10 @@ yarn-error.log*
 # Large Data & Output Folders (KHONG commit)
 data/temp/
 data/external/
+!data/external/
+data/external/*
+!data/external/mpfb/
+!data/external/mpfb/**
 data/raw/
 data/synthetic/
 data/outputs/
@@ -81,6 +85,7 @@ docs/plan/
 tmp/
 ai/models/weights/
 *.joblib
+!/data/fashion_fit/hybrid_fit.joblib
 *.pkl
 *.pt
 *.pth
@@ -98,5 +103,5 @@ ai/models/weights/
 # Local AI VTON cloned weights & repos (RTX 3060)
 /external/
 
-# Host-local GPU process locks
-data/locks/
+# MediaPipe assets installed locally for offline AR
+/frontend/public/ar-runtime/

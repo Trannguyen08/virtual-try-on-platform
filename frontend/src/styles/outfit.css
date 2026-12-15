@@ -4,6 +4,39 @@
 .outfit-page.neo-fit-mode button { background: transparent; border: none; border-radius: 0; padding: 0; color: inherit; cursor: pointer; box-shadow: none; font: inherit; }
 .outfit-page button:hover:not(:disabled), .outfit-file-button:hover { border-color: #8e80d5; background: #f5f2ff; }
 .outfit-page.neo-fit-mode button:hover:not(:disabled) { border-color: inherit; background: transparent; }
+.fit-size-advisor__ranked-sizes > li { margin: .55rem 0; }
+.fit-size-advisor__apply,
+.outfit-page.neo-fit-mode .fit-size-advisor .fit-size-advisor__apply {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: .25rem .4rem;
+  padding: .55rem .85rem;
+  border: 1px solid #5142bd;
+  border-radius: 9px;
+  background: #5142bd;
+  color: #fff;
+  font: inherit;
+  font-size: .82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fit-size-advisor__apply:hover:not(:disabled),
+.outfit-page.neo-fit-mode .fit-size-advisor .fit-size-advisor__apply:hover:not(:disabled) {
+  border-color: #3f32a2;
+  background: #3f32a2;
+  color: #fff;
+}
+.fit-size-advisor__apply:disabled { opacity: .55; cursor: not-allowed; }
+.fit-size-advisor__close,
+.outfit-page.neo-fit-mode .fit-size-advisor .fit-size-advisor__close {
+  padding: .4rem .65rem;
+  border: 1px solid #d6d9e2;
+  border-radius: 8px;
+  background: #fff;
+  color: #202339;
+  cursor: pointer;
+}
 .outfit-page button:disabled { opacity: .5; cursor: not-allowed; }
 .outfit-page button:focus-visible, .outfit-file-button:focus-within, .outfit-page input:focus-visible, .outfit-page select:focus-visible { outline: 3px solid #9c8ae9; outline-offset: 3px; }
 .outfit-page h1, .outfit-page h2, .outfit-page h3 { letter-spacing: -.035em; line-height: 1.2; }
@@ -977,6 +1010,58 @@
   color: #94a3b8;
   margin: 0.2rem 0 0;
   line-height: 1.4;
+}
+
+.vfit-fit-summary {
+  margin: 0.65rem 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgba(0, 240, 255, 0.18);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.58);
+  color: #cbd5e1;
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+.vfit-fit-summary-size {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+}
+
+.vfit-fit-summary-size strong {
+  color: #fff;
+}
+
+.vfit-fit-summary p {
+  margin: 0.35rem 0 0;
+}
+
+.vfit-fit-summary button {
+  margin-top: 0.5rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  border-radius: 8px;
+  background: rgba(0, 240, 255, 0.08);
+  color: #a5f3fc;
+  cursor: pointer;
+}
+
+.vfit-fit-summary button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.vfit-fit-details {
+  margin: 0.45rem 0 0.65rem;
+  color: #cbd5e1;
+  font-size: 0.74rem;
+}
+
+.vfit-fit-details > summary {
+  padding: 0.45rem 0;
+  color: #94a3b8;
+  cursor: pointer;
 }
 
 /* Zone Matrix Table */

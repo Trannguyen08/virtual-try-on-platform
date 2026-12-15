@@ -42,7 +42,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({ item, onClose, onReT
                 SO SÁNH KẾT QUẢ AI VÀ ẢNH GỐC
               </span>
               <span className="vfit-badge-fit">
-                {item.fitScore}% Fit
+                {item.fitScore == null ? 'Chưa có đánh giá' : item.fitScore + '% Fit'}
               </span>
             </div>
             <h2 style={{ margin: '0.25rem 0 0 0', fontSize: '1.25rem', fontWeight: 800, color: 'var(--vfit-primary-container)' }}>
@@ -184,7 +184,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({ item, onClose, onReT
                     >
                       <div style={{ fontSize: '0.75rem', color: 'var(--vfit-secondary)' }}>{z.key}</div>
                       <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--vfit-primary-container)', marginTop: '0.1rem' }}>
-                        {z.data.text} ({z.data.score}%)
+                        {z.data?.text || 'Chưa có đánh giá'} {z.data?.score == null ? '' : '(' + z.data?.score + '%)'}
                       </div>
                     </div>
                   ))}

@@ -81,7 +81,15 @@ def test_local_api_generates_downloadable_body_ready_assets_tc_garment_int_01(
 
         glb = client.get(generation["assets"]["glb_url"])
         metadata = client.get(generation["assets"]["metadata_url"])
+        thumbnail = client.get(generation["assets"]["thumbnail_url"])
+        front = client.get(
+            generation["assets"]["glb_url"].replace("/model.glb", "/front.png")
+        )
         assert glb.status_code == 200
         assert glb.content[:4] == b"glTF"
         assert metadata.status_code == 200
         assert metadata.json()["schema_version"] == "garment-fit-ready/1.0"
+        assert thumbnail.status_code == 200
+        assert Image.open(BytesIO(thumbnail.content)).getchannel("A").getextrema()[0] == 0
+        assert front.status_code == 200
+        assert Image.open(BytesIO(front.content)).getpixel((256, 256))[:3] == (195, 55, 80)

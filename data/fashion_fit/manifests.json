@@ -1,0 +1,1742 @@
+[
+  {
+    "category": "pants",
+    "product_id": null,
+    "catalog_id": "v4-offscript-mb0001",
+    "source_sku": null,
+    "source_url": "https://retailstoreau.com/products/men-s-barrel-leg-pants?variant=48811258249441",
+    "market": "AU",
+    "gender": "men",
+    "size_system": "alpha",
+    "validation_evidence": "Source explicitly identifies garment half-width, mid-rise, waistband and widest hip. Supplier code MB0001 is not labeled SKU; confirm accepted source identity and selected color/variant, plus local product_id and reviewer. Tolerance 1–3 cm.",
+    "sizes": {
+      "S": {
+        "waist": {
+          "value": 38,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Retailer documented laid-flat width",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 54,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Retailer documented laid-flat width",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      },
+      "M": {
+        "waist": {
+          "value": 40,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Retailer documented laid-flat width",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 56,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Retailer documented laid-flat width",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      },
+      "L": {
+        "waist": {
+          "value": 42,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Retailer documented laid-flat width",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 58,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Retailer documented laid-flat width",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      },
+      "XL": {
+        "waist": {
+          "value": 44,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Retailer documented laid-flat width",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 60,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Retailer documented laid-flat width",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      },
+      "2XL": {
+        "waist": {
+          "value": 46,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Retailer documented laid-flat width",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 62,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Retailer documented laid-flat width",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      }
+    }
+  },
+  {
+    "category": "pants",
+    "product_id": null,
+    "catalog_id": "v5-kotn-memphis-light-wash",
+    "source_sku": null,
+    "source_url": "https://kotn.com/products/men-s-memphis-denim-in-light-wash?variant=41901188415571",
+    "reviewed_by": null,
+    "verification_evidence": "Mid-rise; waist measured flat at waistband top; source labels Low Hip but explicitly defines it as widest hip, hence canonical hip mapping; chart cm and flat half-width. Front rise and inseam linear. Fabric & Care composition used (85/15); marketing description says organic cotton. Product variant chart has 81 cm inseam, product describes 32 inch, compatible rounding. Confirm local binding.",
+    "market": "US",
+    "gender": "men",
+    "size_system": "numeric",
+    "sizes": {
+      "28": {
+        "waist": {
+          "value": 37,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Flat across top waistband",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 51,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Flat across widest hip",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      },
+      "29": {
+        "waist": {
+          "value": 38.5,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Flat across top waistband",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 52.5,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Flat across widest hip",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      },
+      "30": {
+        "waist": {
+          "value": 40,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Flat across top waistband",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 54,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Flat across widest hip",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      },
+      "32": {
+        "waist": {
+          "value": 43,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Flat across top waistband",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 57,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Flat across widest hip",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      },
+      "34": {
+        "waist": {
+          "value": 46,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Flat across top waistband",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 60,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Flat across widest hip",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      },
+      "36": {
+        "waist": {
+          "value": 49,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Flat across top waistband",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 63,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Flat across widest hip",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      },
+      "38": {
+        "waist": {
+          "value": 52,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Flat across top waistband",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 66,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Flat across widest hip",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      },
+      "40": {
+        "waist": {
+          "value": 55,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Flat across top waistband",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 69,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Flat across widest hip",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      }
+    }
+  },
+  {
+    "category": "pants",
+    "product_id": null,
+    "catalog_id": "v5-true-sideburn-brown",
+    "source_sku": null,
+    "source_url": "https://trueshop.us/collections/sale/products/sideburn-mid-rise-pants-brown",
+    "reviewed_by": null,
+    "verification_evidence": "Product-specific chart; mid-rise; source identifies flat half-circumferences and doubling; waistband edge-to-edge unstretched; widest hip (approximately 8 cm above crotch). cm table. Body must use compatible landmarks. US storefront.",
+    "market": "US",
+    "gender": "women",
+    "size_system": "alpha",
+    "sizes": {
+      "XS": {
+        "waist": {
+          "value": 37.5,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Flat across top waistband",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 55,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Flat across widest hip",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      },
+      "S": {
+        "waist": {
+          "value": 39.5,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Flat across top waistband",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 57,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Flat across widest hip",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      },
+      "M": {
+        "waist": {
+          "value": 41.5,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Flat across top waistband",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 59,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Flat across widest hip",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      },
+      "L": {
+        "waist": {
+          "value": 45.5,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Flat across top waistband",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 63,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Flat across widest hip",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      },
+      "XL": {
+        "waist": {
+          "value": 47.5,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Flat across top waistband",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 65,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Flat across widest hip",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      },
+      "XXL": {
+        "waist": {
+          "value": 49.5,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Flat across top waistband",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 67,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Flat across widest hip",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      }
+    }
+  },
+  {
+    "category": "pants",
+    "product_id": null,
+    "catalog_id": "v5-true-sportline-washed-black",
+    "source_sku": null,
+    "source_url": "https://trueshop.us/collections/new/products/sportline-wide-leg-jeans-washed-black",
+    "reviewed_by": null,
+    "verification_evidence": "Product-specific chart; mid-rise; source identifies flat half-circumferences and doubling; waistband edge-to-edge unstretched; widest hip (approximately 8 cm above crotch). cm table. Body must use compatible landmarks. US storefront. Women classification from product description; size guide shows both male and female models.",
+    "market": "US",
+    "gender": "women",
+    "size_system": "alpha",
+    "sizes": {
+      "XS": {
+        "waist": {
+          "value": 35,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Flat across top waistband",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 53,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Flat across widest hip",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      },
+      "S": {
+        "waist": {
+          "value": 37,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Flat across top waistband",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 55,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Flat across widest hip",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      },
+      "M": {
+        "waist": {
+          "value": 39,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Flat across top waistband",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 57,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Flat across widest hip",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      },
+      "L": {
+        "waist": {
+          "value": 43,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Flat across top waistband",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 61,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Flat across widest hip",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      },
+      "XL": {
+        "waist": {
+          "value": 45,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Flat across top waistband",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 63,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Flat across widest hip",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      },
+      "XXL": {
+        "waist": {
+          "value": 47,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "waistband_mid_rise",
+          "method": "Flat across top waistband",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        },
+        "hip": {
+          "value": 65,
+          "unit": "cm",
+          "kind": "flat_width",
+          "position": "full_hip",
+          "method": "Flat across widest hip",
+          "provenance": "retailer_published",
+          "flat_conversion_confirmed": true
+        }
+      }
+    }
+  },
+  {
+    "category": "shirt",
+    "product_id": null,
+    "catalog_id": "demo-v4-docas-sm001-1",
+    "source_sku": null,
+    "source_url": "https://example.invalid/fit-demo/demo-v4-docas-sm001-1",
+    "reviewed_by": null,
+    "verification_evidence": "Synthetic demo fixture; measurement positions assumed for functional test; not manufacturer verification. Original catalog: v4-docas-sm001-1",
+    "market": "VN",
+    "gender": "men",
+    "size_system": "alpha",
+    "sizes": {
+      "S": {
+        "bust": {
+          "value": 96.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 42.0,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 91.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "M": {
+        "bust": {
+          "value": 99.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 43.0,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 94.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "L": {
+        "bust": {
+          "value": 102.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 44.0,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 97.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "XL": {
+        "bust": {
+          "value": 105.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 45.0,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 100.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      }
+    }
+  },
+  {
+    "category": "jacket",
+    "product_id": null,
+    "catalog_id": "demo-v4-docas-jk013-1",
+    "source_sku": null,
+    "source_url": "https://example.invalid/fit-demo/demo-v4-docas-jk013-1",
+    "reviewed_by": null,
+    "verification_evidence": "Synthetic demo fixture; measurement positions assumed for functional test; not manufacturer verification. Original catalog: v4-docas-jk013-1",
+    "market": "VN",
+    "gender": "men",
+    "size_system": "alpha",
+    "sizes": {
+      "M": {
+        "bust": {
+          "value": 101.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 42.0,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 90.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "L": {
+        "bust": {
+          "value": 105.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 43.0,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 93.5,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "XL": {
+        "bust": {
+          "value": 109.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 44.0,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 97.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      }
+    }
+  },
+  {
+    "category": "tshirt",
+    "product_id": null,
+    "catalog_id": "demo-v4-aylora-striped-tee",
+    "source_sku": null,
+    "source_url": "https://example.invalid/fit-demo/demo-v4-aylora-striped-tee",
+    "reviewed_by": null,
+    "verification_evidence": "Synthetic demo fixture; measurement positions assumed for functional test; not manufacturer verification. Original catalog: v4-aylora-striped-tee",
+    "market": "DEMO",
+    "gender": "women",
+    "size_system": "alpha",
+    "sizes": {
+      "S": {
+        "bust": {
+          "value": 79.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 36.0,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 65.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "M": {
+        "bust": {
+          "value": 83.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 37.0,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 69.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "L": {
+        "bust": {
+          "value": 89.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 38.0,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 75.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "XL": {
+        "bust": {
+          "value": 95.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 39.0,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 81.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      }
+    }
+  },
+  {
+    "category": "shirt",
+    "product_id": null,
+    "catalog_id": "demo-v4-albino-ksh1017",
+    "source_sku": null,
+    "source_url": "https://example.invalid/fit-demo/demo-v4-albino-ksh1017",
+    "reviewed_by": null,
+    "verification_evidence": "Synthetic demo fixture; measurement positions assumed for functional test; not manufacturer verification. Original catalog: v4-albino-ksh1017",
+    "market": "IN",
+    "gender": "men",
+    "size_system": "source_label",
+    "sizes": {
+      "S(36)": {
+        "bust": {
+          "value": 101.6,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 44.45,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 96.52,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "M(38)": {
+        "bust": {
+          "value": 106.68,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 45.72,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 101.6,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "L(40)": {
+        "bust": {
+          "value": 111.76,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 46.99,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 106.68,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "XL(42)": {
+        "bust": {
+          "value": 116.84,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 48.26,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 111.76,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "XXL(44)": {
+        "bust": {
+          "value": 121.92,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 49.53,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 116.84,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "XXXL(46)": {
+        "bust": {
+          "value": 127.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 50.8,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 121.92,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "4XL(48)": {
+        "bust": {
+          "value": 132.08,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 52.07,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 127.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "5XL(50)": {
+        "bust": {
+          "value": 137.16,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 53.34,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 132.08,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      }
+    }
+  },
+  {
+    "category": "jacket",
+    "product_id": null,
+    "catalog_id": "demo-v4-propercloth-j0040",
+    "source_sku": null,
+    "source_url": "https://example.invalid/fit-demo/demo-v4-propercloth-j0040",
+    "reviewed_by": null,
+    "verification_evidence": "Synthetic demo fixture; measurement positions assumed for functional test; not manufacturer verification. Original catalog: v4-propercloth-j0040",
+    "market": "US",
+    "gender": "men",
+    "size_system": "source_label",
+    "sizes": {
+      "36R": {
+        "bust": {
+          "value": 102.87,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 44.45,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 90.17,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "38R": {
+        "bust": {
+          "value": 106.68,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 45.09,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 93.98,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "40R": {
+        "bust": {
+          "value": 109.22,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 45.72,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 97.79,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "42R": {
+        "bust": {
+          "value": 113.03,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 46.99,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 101.6,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "44R": {
+        "bust": {
+          "value": 116.84,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 48.26,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 105.41,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "46R": {
+        "bust": {
+          "value": 121.92,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 49.53,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 109.22,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      }
+    }
+  },
+  {
+    "category": "tshirt",
+    "product_id": null,
+    "catalog_id": "demo-v4-docas-pl01",
+    "source_sku": null,
+    "source_url": "https://example.invalid/fit-demo/demo-v4-docas-pl01",
+    "reviewed_by": null,
+    "verification_evidence": "Synthetic demo fixture; measurement positions assumed for functional test; not manufacturer verification. Original catalog: v4-docas-pl01",
+    "market": "VN",
+    "gender": "men",
+    "size_system": "alpha",
+    "sizes": {
+      "M": {
+        "bust": {
+          "value": 100.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 44.0,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 96.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "L": {
+        "bust": {
+          "value": 104.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 45.0,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 100.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "XL": {
+        "bust": {
+          "value": 108.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 46.0,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 104.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "XXL": {
+        "bust": {
+          "value": 112.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 47.0,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 108.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      }
+    }
+  },
+  {
+    "category": "jacket",
+    "product_id": null,
+    "catalog_id": "demo-v4-serathinan-kl7523403",
+    "source_sku": null,
+    "source_url": "https://example.invalid/fit-demo/demo-v4-serathinan-kl7523403",
+    "reviewed_by": null,
+    "verification_evidence": "Synthetic demo fixture; measurement positions assumed for functional test; not manufacturer verification. Original catalog: v4-serathinan-kl7523403",
+    "market": "US",
+    "gender": "women",
+    "size_system": "alpha",
+    "sizes": {
+      "S": {
+        "bust": {
+          "value": 103.99,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 42.01,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 92.99,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "M": {
+        "bust": {
+          "value": 108.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 43.0,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 97.0,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "L": {
+        "bust": {
+          "value": 111.99,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 43.99,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 100.99,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      }
+    }
+  },
+  {
+    "category": "tshirt",
+    "product_id": null,
+    "catalog_id": "demo-TSZ709",
+    "source_sku": null,
+    "source_url": "https://example.invalid/fit-demo/demo-TSZ709",
+    "reviewed_by": null,
+    "verification_evidence": "Synthetic demo fixture; measurement positions assumed for functional test; not manufacturer verification. Original catalog: TSZ709",
+    "market": "VN",
+    "gender": "men",
+    "size_system": "alpha",
+    "sizes": {
+      "S": {
+        "bust": {
+          "value": 96,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 42,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 90,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "M": {
+        "bust": {
+          "value": 100,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 43,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 94,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "L": {
+        "bust": {
+          "value": 104,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 44,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 98,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "XL": {
+        "bust": {
+          "value": 108,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 45,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 102,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      },
+      "XXL": {
+        "bust": {
+          "value": 112,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "full_bust",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "shoulder": {
+          "value": 46,
+          "unit": "cm",
+          "kind": "linear_length",
+          "position": "across_shoulder",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        },
+        "waist": {
+          "value": 106,
+          "unit": "cm",
+          "kind": "circumference",
+          "position": "natural_waist",
+          "method": "Demo fixture: assumed canonical measurement position",
+          "provenance": "user_entered",
+          "flat_conversion_confirmed": false
+        }
+      }
+    }
+  }
+]

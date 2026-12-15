@@ -3,7 +3,7 @@ import { API_BASE_URL } from '../api/config';
 import { bodyBuilderApi } from '../api/bodyBuilderApi';
 import { Product } from '../data/mockProducts';
 import { customGarmentStorage } from '../services/customGarmentStorage';
-import { parseMoney } from '../api/money';
+import { demoProductIllustration, PRODUCT_PRESENTATION, shouldIllustrateMissingDemoImage } from '../data/garmentPresentation';
 
 const labels: Record<Product['category'], string> = {
   t_shirt: 'Áo thun',
@@ -78,46 +78,69 @@ async function fetchCatalogDeduped(): Promise<CatalogResult> {
   if (cachedCatalog) return cachedCatalog;
   if (inflightCatalogPromise) return inflightCatalogPromise;
 
-  inflightCatalogPromise = (async () => {
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/products`);
-      if (res.ok) {
-        const json = await res.json();
-        if (json.data && Array.isArray(json.data) && json.data.length > 0) {
-          const mapped: Product[] = json.data.map((item: any): Product => {
-            parseMoney(item.price);
-            if (item.original_price !== null && item.original_price !== undefined) {
-              parseMoney(item.original_price);
-            }
-            return {
-              id: item.id,
-              name: item.name,
-              brand: item.brand,
-              category: item.category,
-              categoryLabel: labels[item.category as Product['category']] || 'Trang phục',
-              tagline: `${item.brand} • ${item.material}`,
-              price: item.price ?? '0',
-              originalPrice: item.original_price,
-              material: item.material || 'Cotton',
-              stretchFactor: item.stretch_factor || 1.0,
-              sizeChart: item.size_chart,
-              imageUrl: item.image_url || '/images/mpfb-tshirt.svg',
-              gender: item.gender || 'unisex',
-              sizes: item.available_sizes || ['S', 'M', 'L'],
-              colors: item.colors?.length ? item.colors : [{ name: 'Mặc định', hex: '#ffffff' }],
-              fittingMode: item.fitting_mode || 'body_refit',
-              asset3dId: item.asset_3d_id,
-              garmentId: item.asset_3d_id || item.id,
-              isNew: true,
-              collection: item.brand,
-            };
-          });
-          const result: CatalogResult = {
-            items: mapped,
-            status: `Đã nạp ${mapped.length} sản phẩm thương mại từ Database kèm bảng Size Chart.`,
-          };
-          cachedCatalog = result;
-          return result;
+    async function loadCatalog() {
+      try {
+        // 1. Ưu tiên nạp danh mục sản phẩm thương mại thực tế từ PostgreSQL
+        const res = await fetch(`${API_BASE_URL}/api/v1/products`);
+        const credits: Record<string, { author?: string; license?: string; source_url?: string; preview_3d_url?: string; view?: string }> = await fetch('/images/fashion-fit/photo-credits.json')
+          .then((response) => response.ok ? response.json() : {})
+          .catch(() => ({}));
+        if (res.ok) {
+          const json = await res.json();
+          if (json.data && Array.isArray(json.data) && json.data.length > 0) {
+            if (cancelled) return;
+            const mapped: Product[] = json.data.map((item: any): Product => {
+              const presentation = PRODUCT_PRESENTATION[item.id];
+              const photo = credits[item.id];
+              const asset3dId = presentation?.disable3dAsset
+                ? undefined : presentation?.asset3dId || item.asset_3d_id;
+              const category = item.category === 'tshirt' ? 't_shirt' : item.category;
+              const illustrativeProductImage = shouldIllustrateMissingDemoImage(item.name, String(item.id), item.image_url);
+              return {
+                id: item.id,
+                name: item.name,
+                brand: item.brand,
+                category,
+                categoryLabel: labels[category as Product['category']] || 'Trang phục',
+                tagline: String(item.id).startsWith('studio-')
+                  ? `${item.brand} • ${item.material} • ${photo ? 'Ảnh chụp tham khảo' : 'Bản thiết kế 3D'}`
+                  : presentation?.disable3dAsset
+                  ? `${item.brand} • Chưa có mô hình 3D váy`
+                  : `${item.brand} • ${item.material}${item.name?.startsWith('[DEMO] ')
+                    ? ' • Hình minh họa demo · Mẫu 3D đại diện'
+                    : illustrativeProductImage ? ' • Hình minh họa sản phẩm · Mẫu 3D đại diện'
+                    : presentation ? ' • Mẫu 3D đại diện' : ''}`,
+                price: item.price || 0,
+                originalPrice: item.original_price,
+                material: item.material || 'Cotton',
+                stretchFactor: item.stretch_factor || 1.0,
+                sizeChart: item.size_chart,
+                imageUrl: illustrativeProductImage
+                  ? demoProductIllustration({ id: item.id, name: item.name, category,
+                    colors: item.colors?.length ? item.colors : [{ name: 'Demo', hex: '#54788a' }] } as Product)
+                  : item.image_url || presentation?.imageUrl || '/images/mpfb-tshirt.svg',
+                gender: item.gender || 'unisex',
+                sizes: item.available_sizes || ['S', 'M', 'L'],
+                colors: item.colors?.length ? item.colors : [{ name: 'Mặc định', hex: '#ffffff' }],
+                fittingMode: item.fitting_mode || 'body_refit',
+                asset3dId,
+                garmentId: asset3dId || undefined,
+                isNew: true,
+                collection: item.brand,
+                description: item.description,
+                author: photo?.author,
+                license: photo?.license,
+                sourceUrl: photo?.source_url,
+                photoReference: Boolean(photo),
+                photoView: photo?.view,
+                preview3dUrl: photo?.preview_3d_url || (String(item.id).startsWith('studio-') ? `/images/fashion-fit/collection/${item.id}.png` : undefined),
+              };
+            });
+            setBaseProducts(mapped);
+            setCatalogLoaded(true);
+            setRefitStatus(`Đã nạp ${mapped.length} sản phẩm thương mại từ Database kèm bảng Size Chart.`);
+            return;
+          }
         }
       }
     } catch (err) {

@@ -315,94 +315,16 @@ async def cross_garment_size(payload: CrossGarmentRequest) -> CrossGarmentRespon
 # ==============================================================================
 # 7. DIRECT FIT EVALUATION ENDPOINT
 # ==============================================================================
-@router.post(
-    "/evaluate-fit",
-    response_model=FitEvaluationResponse,
-    summary="Đánh giá độ vừa vặn và điểm Fit Score giữa cơ thể và trang phục",
-)
-async def evaluate_fit(payload: FitEvaluationRequest) -> FitEvaluationResponse:
-    """Đánh giá chênh lệch kích thước và xếp loại độ vừa (Too Tight, Good, Too Loose)."""
+@router.post("/evaluate-fit", response_model=FitEvaluationResponse)
+def evaluate_fit(payload: FitEvaluationRequest) -> FitEvaluationResponse:
+    from fit.product_fit import evaluate_measurements
     try:
-        body = payload.body_measurements
-        garment = payload.garment_specs
-        cat = payload.garment_category.lower()
-
-        # Tính độ cử động từng vùng
-        bust_ease = garment.get("bust", 0.0) - body.get("bust", 0.0) if ("bust" in garment and "bust" in body) else 0.0
-        waist_ease = garment.get("waist", 0.0) - body.get("waist", 0.0) if ("waist" in garment and "waist" in body) else 0.0
-        shoulder_ease = garment.get("shoulder", 0.0) - body.get("shoulder", 0.0) if ("shoulder" in garment and "shoulder" in body) else 0.0
-        hip_ease = garment.get("hip", 0.0) - body.get("hip", 0.0) if ("hip" in garment and "hip" in body) else 0.0
-
-        # Phân lớp từng vùng
-        def classify_ease(ease: float, min_ok: float, max_ok: float) -> str:
-            if ease < min_ok:
-                return "Too Tight"
-            elif ease > max_ok:
-                return "Too Loose"
-            return "Good"
-
-        is_pants = cat in ["pants", "pant", "trousers", "bottom", "jeans", "shorts"]
-        is_knit = cat in ["tshirt", "t_shirt"]
-
-        if is_pants:
-            # Quần tập trung vào Vòng eo và Vòng hông
-            region_evals = {
-                "waist": classify_ease(waist_ease, 1.0, 8.0),
-                "hip": classify_ease(hip_ease, 2.0, 10.0),
-            }
-            # Giữ trường chest nếu client yêu cầu đồng nhất
-            region_evals["chest"] = "Good"
-
-            primary_ease = min(waist_ease, hip_ease) if ("hip" in garment and "hip" in body) else waist_ease
-            pen_score = 100.0 if primary_ease >= 1.0 else max(0.0, 100.0 - abs(1.0 - primary_ease) * 15.0)
-            dist_score = max(0.0, 100.0 - abs(primary_ease - 4.0) * 8.0)
-            cov_score = 92.0
-        else:
-            min_bust = 2.0 if is_knit else 4.0
-            max_bust = 14.0 if is_knit else 12.0
-
-            region_evals = {
-                "chest": classify_ease(bust_ease, min_bust, max_bust),
-                "waist": classify_ease(waist_ease, 2.0, 16.0),
-                "shoulder": classify_ease(shoulder_ease, -1.0, 4.0),
-            }
-            if "hip" in garment and "hip" in body:
-                region_evals["hip"] = classify_ease(hip_ease, 2.0, 12.0)
-
-            pen_score = 100.0 if bust_ease >= min_bust else max(0.0, 100.0 - abs(min_bust - bust_ease) * 15.0)
-            dist_score = max(0.0, 100.0 - abs(bust_ease - (min_bust + 3.0)) * 6.0)
-            cov_score = 92.0
-
-        overall_score = compute_fit_score(pen_score, dist_score, cov_score)
-
-        if overall_score >= 80.0 and all(v == "Good" for v in region_evals.values()):
-            fit_class = "Good"
-        elif any(v == "Too Tight" for v in region_evals.values()) or (bust_ease < 0 and not is_pants) or (is_pants and waist_ease < 0):
-            fit_class = "Too Tight"
-        else:
-            fit_class = "Too Loose"
-
-        diagnostics_dict = {
-            "bust_ease_cm": round(bust_ease, 2),
-            "waist_ease_cm": round(waist_ease, 2),
-            "shoulder_ease_cm": round(shoulder_ease, 2),
-        }
-        if "hip" in garment and "hip" in body:
-            diagnostics_dict["hip_ease_cm"] = round(hip_ease, 2)
-
-        return FitEvaluationResponse(
-            status="success",
-            fit_score=overall_score,
-            fit_class=fit_class,
-            region_evaluations=region_evals,
-            diagnostics=diagnostics_dict,
-        )
-    except Exception as exc:
-        logger.exception("Lỗi khi đánh giá độ vừa vặn: %s", exc)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Lỗi tính toán độ vừa vặn: {str(exc)}",
-        ) from exc
+        return FitEvaluationResponse(**evaluate_measurements(
+            payload.body_measurements, payload.garment_specs, payload.garment_category,
+            payload.fit_preference, payload.stretch_factor,
+        ))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 # ==============================================================================

@@ -400,3 +400,34 @@ Các thay đổi dưới đã có code; chưa chạy acceptance với Blender/as
 
 Chi tiết catalog, cài asset và quy trình vận hành:
 [mpfb-refit-milestone-a.md](../development/mpfb-refit-milestone-a.md).
+
+
+## Tích hợp fit sản phẩm — 2026-12-04
+
+- POST /api/fit/evaluate nhận body_id, product_id, size và garment_job_id tùy chọn. Backend đọc body measurements từ bản ghi MPFB và bảng size từ products. Dữ liệu thiếu trả 422, sản phẩm ngoài database chưa được đánh giá theo số đo.
+- Response data chứa fit_score, fit_class, body_measurements, garment_specs, region_evaluations, diagnostics, source=module, method=product_measurements và notes. Điểm số đo dùng độ dôi và độ co giãn, không có coverage giả định.
+- garment_job_id phải là clothing job thuộc đúng body và source=module. geometry chứa kết quả GeometryFitEvaluator trên các primitive VTO_GARMENT_ đã xuất với transform thế giới. Khi geometry chưa khả dụng, geometry_unavailable giải thích trạng thái và kết quả số đo vẫn được trả.
+- POST /api/fit/geometry nhận body_id và asset_name của image try-on đã đăng ký thuộc body đó. Trả đánh giá hình học cảnh xuất cùng heatmap theo đỉnh. Primitive mapping gồm node, offset, vertex_count. Cảnh cũ thiếu định danh cần được tạo lại.
+- Body/garment dùng mét, Y-up, +Z forward. Số đo API dùng cm. Đánh giá geometry áp dụng tư thế xuất model. Body-refit chưa xác nhận kích thước thương mại theo size hoặc lực căng vải.
+- /api/v1/ai/evaluate-fit chỉ còn một route, dùng chung bộ đánh giá số đo có validation. /api/tryon/analyze và /api/tryon/fit là legacy mock. Phòng thử đồ chính gọi /api/fit.
+- Frontend lưu fitMethod và điểm backend vào lịch sử. Điểm cũ thiếu provenance bị loại bỏ khi đọc. Bề mặt heatmap chỉ nhận dữ liệu khoảng cách khớp số đỉnh, pin vùng thể hiện so sánh số đo.
+
+
+## Fit cho trang phục khách cung cấp — 2026-12-04
+
+- POST /api/fit/external nhận body_id, category, size, size_chart tùy chọn và stretch_factor tùy chọn. Số đo body đọc từ bản ghi body.
+- Khi có size_chart dùng đúng chart khách cung cấp và size đã chọn; chart rỗng hoặc thiếu size trả 422. Khi không có chart, dùng file chart của M2 theo category, gồm tshirt/t_shirt, shirt và pants/trousers. Category hoặc size chưa có chart trả 422. API chưa tự nhận diện brand để chọn chart.
+- Body áo cần ngực, eo, rộng vai; chart áo cần cùng trường. Body quần và chart quần cần eo, hông. Dữ liệu dùng cm và kích thước thành phẩm. Ưu tiên fit số đo; geometry là kết quả bổ sung nếu asset sẵn sàng.
+- Response chart.source là customer, category_default hoặc product. Chart mặc định có SHA-256 trong chart.version. Product verified=null cho biết nguồn chart trong DB chưa được đối chiếu. Khi khách chưa cung cấp stretch_factor, phép tính dùng 1.0 và công bố giả định.
+- Trang tạo garment cho phép nhập số đo của size đang chọn hoặc để trống để dùng chart chung. Số đo do khách cung cấp hiện lưu trong dữ liệu garment tại trình duyệt, chưa lưu thành bản ghi trong DB.
+
+
+## Snapshot kết quả fit
+
+- Các API /api/fit/evaluate và /api/fit/external lưu mỗi lần đánh giá thành công vào fit_assessments. Response có assessment_id. GET /api/fit/assessments/{assessment_id} trả snapshot input và kết quả, cùng version measurement_rules_v1.
+- Snapshot gồm số đo body, bảng size đã dùng, category, size, stretch đầu vào và nguồn chart. Geometry/heatmap không lưu trong snapshot.
+- /api/fit/external nhận chart_product_id để chọn chart sản phẩm DB làm tham khảo. chart_product_id và size_chart không được gửi cùng lúc; category phải khớp. Source là product_reference và tình trạng xác minh chưa xác định.
+- Trang garment hỗ trợ nhập số đo cho nhiều size hoặc chọn sản phẩm catalog. Kết quả theo chart tham khảo không khẳng định ảnh được tải lên chính là sản phẩm đó.
+- Database hiện không có cơ chế xác thực người dùng thật, vì vậy quyền truy cập assessment kế thừa mô hình truy cập hiện tại của backend.
+
+- Startup seed thêm sản phẩm chưa có, giữ nguyên dữ liệu sản phẩm đã tồn tại. Lệnh seed trực tiếp vẫn có thể cập nhật bản ghi hiện có.

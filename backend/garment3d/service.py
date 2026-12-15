@@ -285,6 +285,8 @@ class Garment3DService:
             value = record.artifact_path
         elif kind == "thumbnail":
             value = record.thumbnail_path
+        elif kind == "front":
+            value = str(self.output_dir / generation_id / "normalized" / "front.png")
         elif kind == "metadata":
             value = str(self.output_dir / generation_id / "garment-metadata.json")
         else:

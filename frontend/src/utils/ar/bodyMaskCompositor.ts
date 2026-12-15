@@ -11,11 +11,6 @@ export interface CollarMaskParams {
   shoulderSpan: number;
 }
 
-export interface HandOcclusionPoint {
-  x: number; // Normalized [0, 1] in raw (unmirrored) video coordinates
-  y: number;
-}
-
 let _smoothedMask: Float32Array | null = null;
 let _smoothedMaskLen = 0;
 
@@ -71,19 +66,12 @@ export function updateBodyCollarMask(
   return true;
 }
 
-/**
- * Composites the WebGL 3D garment onto the visible canvas using the smoothed body mask.
- * Hand occlusion is intentionally omitted for stability and artifact-free garment rendering.
- */
 export function compositeGarmentWithBodyMask(
   compCanvas: HTMLCanvasElement,
   threeCanvas: HTMLCanvasElement,
-  _maskCanvas: HTMLCanvasElement | null,
-  _hasValidMask: boolean,
-  isShirtVisible: boolean,
-  _video?: HTMLVideoElement | null,
-  _handPoints?: HandOcclusionPoint[],
-  _shoulderSpan?: number
+  foregroundMask: HTMLCanvasElement | undefined,
+  isGarmentVisible: boolean,
+  shirt?: import('./foregroundOcclusion').ShirtBounds,
 ): void {
   const compCtx = compCanvas.getContext('2d');
   if (!compCtx) return;
@@ -92,11 +80,31 @@ export function compositeGarmentWithBodyMask(
   const ch = compCanvas.height;
   compCtx.clearRect(0, 0, cw, ch);
 
-  if (!isShirtVisible) return;
+  if (!isGarmentVisible) return;
 
-  // Draw crisp anti-aliased WebGL studio garment directly without segMask edge clipping
-  // (immune to backlight noise on shoulders & sleeves).
+  // Retain full-frame sampling coordinates; restrict writes to the actual
+  // mirrored shirt extent plus an antialias margin when it occupies little space.
+  const crop = shirt && (shirt.right - shirt.left) * (shirt.bottom - shirt.top) < .65;
+  if (crop && shirt) {
+    const pad = 2 + Math.ceil(Math.max(cw / threeCanvas.width, ch / threeCanvas.height));
+    compCtx.save();
+    compCtx.beginPath();
+    compCtx.rect(Math.floor((1 - shirt.right) * cw) - pad, Math.floor(shirt.top * ch) - pad,
+      Math.ceil((shirt.right - shirt.left) * cw) + 2 * pad + 1,
+      Math.ceil((shirt.bottom - shirt.top) * ch) + 2 * pad + 1);
+    compCtx.clip();
+  }
   compCtx.drawImage(threeCanvas, 0, 0, cw, ch);
+  if (foregroundMask) {
+    compCtx.save();
+    compCtx.globalCompositeOperation = 'destination-out';
+    // The mask is in raw camera coordinates. Match the video CSS mirror once.
+    compCtx.translate(cw, 0);
+    compCtx.scale(-1, 1);
+    compCtx.drawImage(foregroundMask, 0, 0, cw, ch);
+    compCtx.restore();
+  }
+  if (crop) compCtx.restore();
 }
 
 /**

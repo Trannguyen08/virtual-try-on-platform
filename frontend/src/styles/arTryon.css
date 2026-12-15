@@ -105,6 +105,7 @@
 
 /* ── AR Mirror Stage (The Screen) ── */
 .vfit-ar-stage-card {
+  container-type: size;
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
@@ -121,8 +122,6 @@
 /* Đồng bộ kích thước & tỷ lệ zoom cho cả 3 lớp Video, Three.js và Skeleton */
 .vfit-ar-mirror-viewport {
   position: absolute;
-  top: 0;
-  left: 0;
   width: 100%;
   height: 100%;
   display: flex;
@@ -160,6 +159,10 @@
   height: 100%;
   z-index: 3;
   pointer-events: none;
+}
+
+.vfit-ar-cloth-contact {
+  filter: drop-shadow(0 1px 1.5px rgb(18 24 34 / 24%));
 }
 
 .vfit-ar-skeleton-canvas {

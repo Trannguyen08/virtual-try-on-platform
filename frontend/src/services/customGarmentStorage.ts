@@ -21,12 +21,27 @@ export const customGarmentStorage = {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return [];
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.map((product) => ({ ...product,
-        price: normalizeLegacyMoney(product.price),
-        originalPrice: product.originalPrice == null ? undefined : normalizeLegacyMoney(product.originalPrice),
-      })) : [];
-    } catch (error) {
-      console.error('Invalid stored garment price', error);
+      if (!Array.isArray(parsed)) return [];
+      // Older uploads may point at an opaque front image, a persistent data URL,
+      // or an expired blob: URL. The generated thumbnail is the alpha cutout.
+      let repaired = false;
+      const products = parsed.map((product: Product) => {
+        const thumbnail = product.customGlbUrl?.replace(/\/model\.glb(?:\?.*)?$/, '/thumbnail.png');
+        if (!thumbnail || thumbnail === product.customGlbUrl) return product;
+        const generatedPreview = (url: string | undefined) => Boolean(
+          url?.startsWith('blob:') || url?.startsWith('data:image/')
+          || /\/garment3d\/artifacts\/[^/]+\/(front|thumbnail)\.png$/.test(url || ''),
+        );
+        const imageUrl = generatedPreview(product.imageUrl) ? thumbnail : product.imageUrl;
+        const customTextureUrl = generatedPreview(product.customTextureUrl)
+          ? thumbnail : product.customTextureUrl;
+        if (imageUrl === product.imageUrl && customTextureUrl === product.customTextureUrl) return product;
+        repaired = true;
+        return { ...product, imageUrl, customTextureUrl };
+      });
+      if (repaired) localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
+      return products;
+    } catch {
       return [];
     }
   },

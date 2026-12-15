@@ -8,6 +8,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.api import (
     ai,
     ar_vton,
+    fit,
+    fit_v2,
     assets,
     auth,
     body_builder,
@@ -78,8 +80,8 @@ def create_app(
             startup_logger.info("Startup: seeding real brand products into PostgreSQL")
             from backend.db.seed_products import seed_products
             with sessions() as session:
-                seeded_count = seed_products(session)
-            startup_logger.info("Startup: seed result %s in %.2fs", seeded_count, perf_counter() - step_started)
+                seeded_count = seed_products(session, update_existing=False)
+            startup_logger.info("Startup: seeded %d products in %.2fs", seeded_count, perf_counter() - step_started)
 
             step_started = perf_counter()
             startup_logger.info("Startup: initializing Garment 3D")
@@ -141,15 +143,8 @@ def create_app(
         allow_headers=["Content-Type", "Authorization", "Idempotency-Key"],
     )
     register_error_handlers(app)
-    app.include_router(admin_dashboard.router, prefix="/api/v1")
-    app.include_router(orders.router, prefix="/api/v1")
-    app.include_router(commerce.router, prefix="/api/v1")
-    app.include_router(shopping.router, prefix="/api/v1")
-    app.include_router(vouchers.router, prefix="/api/v1")
-    app.include_router(shipping.router, prefix="/api/v1")
-    app.include_router(returns.router, prefix="/api/v1")
-    app.include_router(health.router)
-    for router in (auth.router, ai.router, ar_vton.router, products.router, garments.router, tryon.router, image_tryon.router,
+    app.include_router(health.router)   
+    for router in (fit.router, fit_v2.router, auth.router, ai.router, ar_vton.router, products.router, garments.router, tryon.router, image_tryon.router,
                    jobs.router, assets.router, body_builder.router):
         app.include_router(router, prefix="/api")
     app.include_router(ai.router, prefix="/api/v1")

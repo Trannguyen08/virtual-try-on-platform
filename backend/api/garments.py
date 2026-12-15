@@ -14,4 +14,5 @@ router = APIRouter(prefix='/garments', tags=['garments'])
 def list_garments(
     service: Annotated[TryOnOrchestrator, Depends(get_orchestrator)],
 ) -> SuccessResponse[list[GarmentSchema]]:
+    service.require_demo_access()
     return SuccessResponse(data=service.provider.garments())

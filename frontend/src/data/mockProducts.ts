@@ -11,6 +11,7 @@ export interface Product {
   material: string;
   stretchFactor?: number;
   sizeChart?: Record<string, Record<string, number>>;
+  chartProductId?: string;
   imageUrl: string;
   gender: 'womenswear' | 'menswear' | 'unisex';
   sizes: string[];
@@ -24,6 +25,10 @@ export interface Product {
   author?: string;
   license?: string;
   sourceUrl?: string;
+  description?: string;
+  preview3dUrl?: string;
+  photoReference?: boolean;
+  photoView?: string;
   collection?: string;
   customGlbUrl?: string;
   customTextureUrl?: string;

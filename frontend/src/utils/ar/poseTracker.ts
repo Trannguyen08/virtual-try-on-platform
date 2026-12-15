@@ -13,48 +13,54 @@ export interface PoseLandmark {
 export interface PoseDetectionResult {
   landmarks: PoseLandmark[];
   worldLandmarks?: PoseLandmark[];
-  segmentationMasks?: any[];
   timestampMs: number;
 }
+
+const MEDIAPIPE_ASSETS = `${import.meta.env.BASE_URL}ar-runtime`;
 
 export class ArPoseTracker {
   private poseLandmarker: any = null;
   private isInitializing: boolean = false;
-  private lastVideoTime: number = -1;
+  lastInferenceMs = 0;
+  private generation = 0;
 
   async init(): Promise<void> {
     if (this.poseLandmarker || this.isInitializing) return;
     this.isInitializing = true;
+    const generation = this.generation;
 
     try {
-      let visionModule: any;
-      try {
-        visionModule = await import('@mediapipe/tasks-vision');
-      } catch {
-        // Fallback to CDN ESM import if local npm package is not yet compiled
-        // @ts-ignore
-        visionModule = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest');
-      }
+      const visionModule = await import('@mediapipe/tasks-vision');
 
       const vision = await visionModule.FilesetResolver.forVisionTasks(
-        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm'
+        `${MEDIAPIPE_ASSETS}/wasm`
       );
 
-      this.poseLandmarker = await visionModule.PoseLandmarker.createFromOptions(vision, {
+      const settings = {
         baseOptions: {
-          modelAssetPath:
-            'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
-          delegate: 'GPU',
+          modelAssetPath: `${MEDIAPIPE_ASSETS}/pose_landmarker_lite.task`,
         },
         runningMode: 'VIDEO',
         numPoses: 1,
         minPoseDetectionConfidence: 0.5,
         minPosePresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,
-        outputSegmentationMasks: true,
-      });
+        outputSegmentationMasks: false,
+      } as const;
+      let landmarker;
+      try {
+        landmarker = await visionModule.PoseLandmarker.createFromOptions(vision, {
+          ...settings, baseOptions: {...settings.baseOptions, delegate: 'GPU'},
+        });
+      } catch {
+        landmarker = await visionModule.PoseLandmarker.createFromOptions(vision, {
+          ...settings, baseOptions: {...settings.baseOptions, delegate: 'CPU'},
+        });
+      }
+      if (generation !== this.generation) landmarker.close();
+      else this.poseLandmarker = landmarker;
 
-      console.log('[ArPoseTracker] MediaPipe PoseLandmarker initialized on GPU successfully.');
+      console.log('[ArPoseTracker] MediaPipe PoseLandmarker initialized.');
     } catch (err) {
       console.error('[ArPoseTracker] Failed to initialize MediaPipe PoseLandmarker:', err);
       throw err;
@@ -70,26 +76,24 @@ export class ArPoseTracker {
   detectForVideo(videoEl: HTMLVideoElement, timestampMs: number): PoseDetectionResult | null {
     if (!this.poseLandmarker || !videoEl || videoEl.readyState < 2) return null;
 
-    if (videoEl.currentTime !== this.lastVideoTime) {
-      this.lastVideoTime = videoEl.currentTime;
-      try {
-        const result = this.poseLandmarker.detectForVideo(videoEl, timestampMs);
-        if (result && result.landmarks && result.landmarks.length > 0) {
-          return {
-            landmarks: result.landmarks[0],
-            worldLandmarks: result.worldLandmarks?.[0],
-            segmentationMasks: result.segmentationMasks,
-            timestampMs,
-          };
-        }
-      } catch (err) {
-        console.warn('[ArPoseTracker] Frame detection warning:', err);
-      }
+    // The page schedules one call per presented frame. Hold the rendered mesh
+    // on loss, never feed a previous detection into filters or segmentation.
+    const start = performance.now();
+    try {
+      const result = this.poseLandmarker.detectForVideo(videoEl, timestampMs);
+      if (!result?.landmarks?.length) return null;
+      return { landmarks: result.landmarks[0], worldLandmarks: result.worldLandmarks?.[0], timestampMs };
+    } catch (err) {
+      console.warn('[ArPoseTracker] Frame detection warning:', err);
+      return null;
+    } finally {
+      this.lastInferenceMs = performance.now() - start;
     }
-    return null;
   }
 
   close(): void {
+    this.generation++;
+    this.lastInferenceMs = 0;
     if (this.poseLandmarker) {
       this.poseLandmarker.close();
       this.poseLandmarker = null;

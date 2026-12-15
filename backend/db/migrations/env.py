@@ -24,14 +24,16 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    supplied = config.attributes.get("connection")
-    if supplied is not None:
-        context.configure(connection=supplied, target_metadata=target_metadata)
+    supplied_connection = config.attributes.get("connection")
+    if supplied_connection is not None:
+        context.configure(connection=supplied_connection, target_metadata=target_metadata)
         with context.begin_transaction():
             context.run_migrations()
         return
+    url = config.get_main_option("sqlalchemy.url")
+    connection_args = {"connect_timeout": 5} if url.startswith("postgresql") else {}
     engine = engine_from_config(config.get_section(config.config_ini_section),
-                                prefix="sqlalchemy.", poolclass=pool.NullPool)
+                                prefix="sqlalchemy.", poolclass=pool.NullPool, connect_args=connection_args)
     with engine.connect() as connection:
         context.configure(connection=connection, target_metadata=target_metadata)
         with context.begin_transaction():

@@ -15,6 +15,8 @@ REPO = Path(__file__).resolve().parents[2]
 DEFAULT_CATALOG = Path(__file__).with_name("catalog.json")
 CATEGORIES = {"t_shirt", "shirt", "pants", "dress", "jacket"}
 SIZES = {"XS", "S", "M", "L", "XL", "XXL"}
+PANTS_SILHOUETTES = {"straight", "tailored", "wide_leg", "barrel"}
+JACKET_SILHOUETTES = {"jacket_slim", "jacket_relaxed", "blazer_long"}
 
 
 class GarmentConfigError(ValueError):
@@ -63,6 +65,11 @@ def load_catalog(path=None):
         engine = item.get("engine", "mhclo")
         if engine not in ("mhclo", "gltf_reference"):
             raise GarmentConfigError("MHCLO_CATALOG_INVALID", "Engine trang phục không được hỗ trợ.")
+        silhouette = item.get("silhouette_profile")
+        allowed_silhouettes = (PANTS_SILHOUETTES if item["category"] == "pants" else
+                               JACKET_SILHOUETTES if item["category"] == "jacket" else set())
+        if silhouette is not None and silhouette not in allowed_silhouettes:
+            raise GarmentConfigError("MHCLO_CATALOG_INVALID", "Kiểu dáng MHCLO không hợp lệ.")
         if engine == "gltf_reference":
             height = item.get("reference_height_cm")
             offset = item.get("offset_m", [0, 0, 0])
@@ -178,6 +185,8 @@ def resolve_assets(entry, root=None):
     for name in entry["assets"]:
         matches = [p.resolve() for p in paths if p.stem == name or p.parent.name == name]
         if not matches:
+            if entry.get("strict_assets"):
+                raise GarmentConfigError("MHCLO_ASSET_MISSING", f"Thiếu asset thiết kế {name}; cần tạo asset trước khi thử đồ.")
             category = entry.get("category", "")
             fallbacks = ["cortu_cargo_pants", "toigo_wool_pants"] if category == "pants" else [
                 "toigo_basic_tucked_t-shirt", "namuhekam_male_polo_shirt"

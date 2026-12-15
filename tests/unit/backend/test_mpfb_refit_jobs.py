@@ -130,6 +130,12 @@ def test_completed_asset_survives_job_memory_restart_tc_api_03(native_jobs):
     # while completed GLB outputs remain on disk for URLs already saved by clients.
     restarted_jobs = blender_body.BlenderBodyJobs()
     assert restarted_jobs.asset(job_id) == artifact
+    artifact.with_suffix('.refit.json').write_text(json.dumps({
+        'method': 'blender_mpfb_refit', 'body_job_id': '0123456789abcdef0123456789abcdef'
+    }), encoding='utf8')
+    restored = restarted_jobs.get(job_id)
+    assert restored['action'] == 'clothing' and restored['body_id'] is None
+    assert restored['asset_url'] == f'/api/body-builder/assets/{job_id}.glb'
 
     with pytest.raises(AppException) as error:
         restarted_jobs.asset("not-a-job-id")
