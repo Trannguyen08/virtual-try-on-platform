@@ -6,6 +6,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from backend.core.errors import AppException
+from backend.core.permissions import ADMIN_PERMISSIONS, permissions_for_role
 from backend.core.security import decode_token, ensure_utc, utc_now
 from backend.db.auth_repository import AuthRepository
 from backend.db.models import UserRecord
@@ -69,3 +70,16 @@ def require_admin(current_user: UserRecord = Depends(get_current_user)) -> UserR
     if current_user.role != "admin":
         raise AppException(403, "FORBIDDEN", "Bạn không có quyền truy cập tài nguyên quản trị.")
     return current_user
+
+
+def require_permission(permission: str):
+    """Authorize a named action using the current authoritative DB role."""
+    if permission not in ADMIN_PERMISSIONS:
+        raise ValueError("Unknown permission")
+
+    def check(current_user: UserRecord = Depends(get_current_user)) -> UserRecord:
+        if permission not in permissions_for_role(current_user.role):
+            raise AppException(403, "FORBIDDEN", "Bạn không có quyền thực hiện thao tác này.")
+        return current_user
+
+    return check

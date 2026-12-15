@@ -1,0 +1,125 @@
+[
+  {
+    "scenario": "G",
+    "quantity": 1,
+    "actions": [
+      {
+        "path": "/api/v1/orders/b7f2d9c4-5c8e-483a-a8db-15ada84181cb/returns",
+        "http": 201,
+        "state": "requested",
+        "error": null
+      },
+      {
+        "path": "/api/v1/admin/returns/415a2b38-f5e3-4589-b0e4-7d685e9e6f71/decision",
+        "http": 200,
+        "state": "approved",
+        "error": null
+      },
+      {
+        "path": "/api/v1/admin/returns/415a2b38-f5e3-4589-b0e4-7d685e9e6f71/receive",
+        "http": 200,
+        "state": "received",
+        "error": null
+      },
+      {
+        "path": "/api/v1/admin/returns/415a2b38-f5e3-4589-b0e4-7d685e9e6f71/refund",
+        "http": 200,
+        "state": "refund_requested",
+        "error": null
+      }
+    ],
+    "stock_before_purchase": 4,
+    "stock_after_purchase": 2,
+    "order_status": "delivered",
+    "payment_status": "paid",
+    "stock_final": 3,
+    "movements": [
+      -2,
+      1
+    ],
+    "refunds": [
+      {
+        "amount": "199000",
+        "status": "pending_external"
+      }
+    ],
+    "return_state": "refund_requested",
+    "audit_count": 9
+  },
+  {
+    "scenario": "H",
+    "quantity": 2,
+    "actions": [
+      {
+        "path": "/api/v1/orders/7aaff533-7661-4dbc-8df9-ec0fc7a9bf1e/returns",
+        "http": 201,
+        "state": "requested",
+        "error": null
+      },
+      {
+        "path": "/api/v1/admin/returns/c8bcc161-62c1-428b-8a28-25e8b9d7f7fa/decision",
+        "http": 200,
+        "state": "approved",
+        "error": null
+      },
+      {
+        "path": "/api/v1/admin/returns/c8bcc161-62c1-428b-8a28-25e8b9d7f7fa/receive",
+        "http": 200,
+        "state": "received",
+        "error": null
+      },
+      {
+        "path": "/api/v1/admin/returns/c8bcc161-62c1-428b-8a28-25e8b9d7f7fa/refund",
+        "http": 200,
+        "state": "refund_requested",
+        "error": null
+      }
+    ],
+    "stock_before_purchase": 4,
+    "stock_after_purchase": 2,
+    "order_status": "delivered",
+    "payment_status": "paid",
+    "stock_final": 4,
+    "movements": [
+      -2,
+      2
+    ],
+    "refunds": [
+      {
+        "amount": "398000",
+        "status": "pending_external"
+      }
+    ],
+    "return_state": "refund_requested",
+    "audit_count": 9
+  },
+  {
+    "scenario": "I",
+    "quantity": 1,
+    "actions": [
+      {
+        "path": "/api/v1/orders/42896408-975f-48c7-b8f7-c21819aec11b/returns",
+        "http": 201,
+        "state": "requested",
+        "error": null
+      },
+      {
+        "path": "/api/v1/admin/returns/54eaea58-19d5-4d81-bf14-f07ade6e2a5d/decision",
+        "http": 200,
+        "state": "rejected",
+        "error": null
+      }
+    ],
+    "stock_before_purchase": 4,
+    "stock_after_purchase": 2,
+    "order_status": "delivered",
+    "payment_status": "paid",
+    "stock_final": 2,
+    "movements": [
+      -2
+    ],
+    "refunds": [],
+    "return_state": "rejected",
+    "audit_count": 7
+  }
+]

@@ -27,6 +27,7 @@ def _env_bool(name: str, default: bool) -> bool:
 
 @dataclass(frozen=True)
 class Settings:
+    return_window_days: int = field(default_factory=lambda: _env_int("RETURN_WINDOW_DAYS", 30))
     payment_attempt_expiration_minutes: int = field(default_factory=lambda: _env_int("PAYMENT_ATTEMPT_EXPIRATION_MINUTES", 15))
     # Vite dev and the existing Docker frontend mapping, explicitly allowlisted.
     cors_origins: tuple[str, ...] = field(default_factory=lambda: tuple(
@@ -119,6 +120,8 @@ class Settings:
     )
 
     def __post_init__(self) -> None:
+        if type(self.return_window_days) is not int or not 1 <= self.return_window_days <= 3650:
+            raise ValueError("RETURN_WINDOW_DAYS must be an integer between 1 and 3650")
         if self.oauth_state_store not in {"redis", "memory"}:
             raise ValueError("OAUTH_STATE_STORE must be redis or memory")
         if self.oauth_state_store == "memory" and self.app_env.strip().lower() not in {"development", "test"}:

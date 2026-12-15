@@ -165,9 +165,8 @@ def test_attempt_downgrade_guard_tc_p41_08(shop):
     order, _ = online_order(client)
     payment = attempt(client, order, 'one').json()['data']
     with client.app.state.sessions() as db: engine = db.get_bind()
-    with engine.begin() as connection:
-        config = Config('alembic.ini')
-        config.attributes['connection'] = connection
+    from tests.migration_helpers import rollback_migration_attempt
+    with rollback_migration_attempt(engine) as config:
         with pytest.raises(RuntimeError, match='payment attempts or events would be lost|provider events have no local actor'):
             command.downgrade(config, '20261210_0010')
     with client.app.state.sessions() as db: assert db.get(PaymentRecord, payment['id']) is not None
@@ -235,8 +234,8 @@ def test_provider_event_downgrade_guard_tc_p42_03(shop):
     evidence = ProviderEvidence(payment['provider'], payment['transaction_reference'], 'transaction-guard', int(payment['amount']), 'VND')
     apply_provider_result(client.app.state.sessions, payment['id'], 'succeeded', 'guard-event', evidence)
     with client.app.state.sessions() as db: engine = db.get_bind()
-    with engine.begin() as connection:
-        config = Config('alembic.ini'); config.attributes['connection'] = connection
+    from tests.migration_helpers import rollback_migration_attempt
+    with rollback_migration_attempt(engine) as config:
         with pytest.raises(RuntimeError, match='provider events have no local actor'):
             command.downgrade(config, '20261210_0011')
     with client.app.state.sessions() as db:

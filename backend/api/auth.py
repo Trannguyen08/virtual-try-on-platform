@@ -16,8 +16,10 @@ from backend.api.dependencies import (
     get_current_user,
     get_db,
     require_admin,
+    require_permission,
 )
 from backend.core.errors import AppException
+from backend.core.permissions import permissions_for_role
 from backend.core.rate_limit import enforce_rate_limit, extract_client_ip
 from backend.db.auth_repository import AuthRepository
 from backend.db.models import UserRecord
@@ -374,6 +376,12 @@ def get_me(current_user: UserRecord = Depends(get_current_user)) -> SuccessRespo
     return SuccessResponse(data=to_public_user(current_user))
 
 
+@router.get("/permissions")
+def get_permissions(current_user: UserRecord = Depends(get_current_user)):
+    """Return effective permissions from the current database role."""
+    return SuccessResponse(data={"permissions": sorted(permissions_for_role(current_user.role))})
+
+
 @router.put("/me", response_model=SuccessResponse[UserPublicResponse])
 def update_me(
     payload: UpdateProfileRequest,
@@ -417,7 +425,8 @@ def change_password(
 
 @router.get("/admin/overview", response_model=SuccessResponse[AdminOverviewStatsResponse])
 def admin_overview(
-    _: UserRecord = Depends(require_admin),
+    _: UserRecord = Depends(require_permission("dashboard.read")),
+    _audit: UserRecord = Depends(require_permission("audit.read")),
     auth_service: AuthService = Depends(get_auth_service),
 ) -> SuccessResponse[AdminOverviewStatsResponse]:
     return SuccessResponse(data=auth_service.admin_get_overview())
@@ -431,7 +440,7 @@ def admin_list_users(
     role: str | None = Query(default=None, pattern=r"^(user|admin)$"),
     is_active: bool | None = Query(default=None),
     locked_only: bool = Query(default=False),
-    _: UserRecord = Depends(require_admin),
+    _: UserRecord = Depends(require_permission("users.read")),
     auth_service: AuthService = Depends(get_auth_service),
 ) -> SuccessResponse[PaginatedResponse[AdminUserResponse]]:
     result = auth_service.admin_list_users_paginated(
@@ -450,7 +459,7 @@ def admin_update_user_status(
     user_id: str,
     payload: AdminUpdateUserStatusRequest,
     request: Request,
-    admin_user: UserRecord = Depends(require_admin),
+    admin_user: UserRecord = Depends(require_permission("users.write")),
     auth_service: AuthService = Depends(get_auth_service),
 ) -> SuccessResponse[AdminUserResponse]:
     updated = auth_service.admin_update_user_status(
@@ -467,7 +476,7 @@ def admin_update_user_status(
 def admin_unlock_user(
     user_id: str,
     request: Request,
-    admin_user: UserRecord = Depends(require_admin),
+    admin_user: UserRecord = Depends(require_permission("users.write")),
     auth_service: AuthService = Depends(get_auth_service),
 ) -> SuccessResponse[AdminUserResponse]:
     updated = auth_service.admin_unlock_user(
@@ -488,7 +497,7 @@ def admin_list_audit_logs(
     email: str | None = Query(default=None, max_length=255),
     success: bool | None = Query(default=None),
     risk_only: bool = Query(default=False),
-    _: UserRecord = Depends(require_admin),
+    _: UserRecord = Depends(require_permission("audit.read")),
     auth_service: AuthService = Depends(get_auth_service),
 ) -> SuccessResponse[PaginatedResponse[AuditLogResponse]]:
     result = auth_service.admin_list_audit_logs_paginated(

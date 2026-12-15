@@ -8,16 +8,18 @@ from backend.core.money import MAX_MONEY, money_string
 from backend.db.models import (OrderRecord, OrderItemRecord, OrderHistoryRecord, CartRecord, CartItemRecord,
     ProductVariantRecord, ProductRecord, UserAddressRecord, InventoryMovementRecord, AuthAuditLogRecord, PaymentRecord, PaymentEventRecord, utc_now)
 from backend.services.shopping import lock_user, price
+from backend.services.vouchers import quote_voucher
+from backend.db.models import VoucherRedemptionRecord, ShipmentRecord
 
 TRANSITIONS = {"pending": {"confirmed", "cancelled"}, "confirmed": {"packing", "cancelled"},
-               "packing": {"shipping", "cancelled"}, "shipping": {"delivered"}}
+               "packing": {"shipping", "cancelled"}, "shipping": {"delivered", "cancelled"}}
 
 
 def fail(code, message, status=409):
     raise AppException(status, code, message)
 
 
-def cart_snapshot(db, user_id, address_id, shipping_fee):
+def cart_snapshot(db, user_id, address_id, shipping_fee, promotion=None):
     """Fingerprint server-owned cart and delivery snapshot while the user row is locked."""
     cart = db.scalar(select(CartRecord).where(CartRecord.user_id == user_id, CartRecord.status == 'active'))
     if cart is None:
@@ -36,6 +38,8 @@ def cart_snapshot(db, user_id, address_id, shipping_fee):
             'variants': [[variant.id, variant.sku, variant.size, variant.color,
                           variant.is_active, product.id, product.name, product.is_active, price(variant, product)]
                          for variant, product in variants]}
+    if promotion is not None:
+        data['promotion'] = promotion
     return hashlib.sha256(json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
 
 
@@ -47,6 +51,7 @@ def order_view(db, order):
         return {key: money_string(getattr(row, key)) if key in monetary else getattr(row, key) for key in keys}
     payment = db.scalar(select(PaymentRecord).where(PaymentRecord.order_id == order.id).order_by(PaymentRecord.created_at.desc(), PaymentRecord.id.desc()).limit(1))
     return fields(order, ("id", "order_number", "order_status", "payment_status", "payment_method", "subtotal", "shipping_fee", "discount_amount", "total_amount", "shipping_address_snapshot", "customer_note", "created_at", "updated_at")) | {
+        "promotion_snapshot": order.promotion_snapshot,
         "payment_id": payment.id if payment else None,
         "items": [fields(item, ("id", "variant_id", "product_name_snapshot", "sku_snapshot", "size_snapshot", "color_snapshot", "unit_price", "quantity", "subtotal")) for item in items],
         "history": [{key: getattr(item, key) for key in ("old_status", "new_status", "changed_by", "note", "created_at")} for item in histories]}
@@ -97,17 +102,22 @@ def preview(sessions, uid, payload, fee):
     with sessions.begin() as db:
         lock_user(db, uid)
         cart, rows, address, subtotal, warnings = build_checkout(db, uid, payload, fee)
+        _, promotion = quote_voucher(db, payload.voucher_code, uid, subtotal)
+        discount = int(promotion['discount_amount']) if promotion else 0
         return {"items": [{"product_name": p.name, "sku": v.sku, "size": v.size, "color": v.color,
             "quantity": i.quantity, "unit_price": money_string(unit), "subtotal": money_string(i.quantity * unit)} for i, v, p, unit in rows],
-            "shipping_address": address, "subtotal": money_string(subtotal), "shipping_fee": money_string(fee), "discount_amount": "0",
-            "total_amount": money_string(subtotal + fee), "warnings": warnings, "checkout_valid": True,
-            "cart_snapshot": cart_snapshot(db, uid, payload.address_id, fee)}
+            "shipping_address": address, "subtotal": money_string(subtotal), "shipping_fee": money_string(fee), "discount_amount": money_string(discount),
+            "total_amount": money_string(subtotal + fee - discount), "warnings": warnings, "checkout_valid": True,
+            "promotion_snapshot": promotion,
+            "cart_snapshot": cart_snapshot(db, uid, payload.address_id, fee, promotion)}
 
 
 def create_order(sessions, uid, payload, key, fee):
     data = payload.model_dump()
     if data.get('cart_snapshot') is None:
         data.pop('cart_snapshot', None)  # Preserve idempotency of orders created before this contract.
+    if data.get('voucher_code') is None:
+        data.pop('voucher_code', None)  # Preserve hashes for all orders before voucher support.
     digest = hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
     with sessions.begin() as db:
         lock_user(db, uid)
@@ -118,20 +128,30 @@ def create_order(sessions, uid, payload, key, fee):
             return order_view(db, existing)
         if not payload.cart_snapshot:
             fail('CART_SNAPSHOT_REQUIRED', 'Review checkout before placing an order', 422)
-        if cart_snapshot(db, uid, payload.address_id, fee) != payload.cart_snapshot:
+        promotion = None
+        if payload.voucher_code:
+            _, _, _, subtotal_before, _ = build_checkout(db, uid, payload, fee)
+            _, promotion = quote_voucher(db, payload.voucher_code, uid, subtotal_before)
+        if cart_snapshot(db, uid, payload.address_id, fee, promotion) != payload.cart_snapshot:
             fail('CART_CHANGED', 'Cart or delivery details changed; review checkout again')
         cart, rows, address, subtotal, warnings = build_checkout(db, uid, payload, fee, lock=True)
-        if cart_snapshot(db, uid, payload.address_id, fee) != payload.cart_snapshot:
+        voucher, promotion = quote_voucher(db, payload.voucher_code, uid, subtotal, lock=True)
+        if cart_snapshot(db, uid, payload.address_id, fee, promotion) != payload.cart_snapshot:
             fail('CART_CHANGED', 'Cart or product details changed; review checkout again')
         if any(w["code"] == "PRICE_CHANGED" for w in warnings):
             fail("PRICE_CHANGED", "Cart price changed; review and update the cart before ordering")
         identifier = str(uuid4())
+        discount = int(promotion['discount_amount']) if promotion else 0
         order = OrderRecord(id=identifier, order_number="ORD-" + uuid4().hex.upper(), user_id=uid,
-            idempotency_key=key, request_hash=digest, subtotal=subtotal, shipping_fee=fee, discount_amount=0,
-            total_amount=subtotal + fee, order_status="pending", payment_status="unpaid", payment_method="cod",
-            shipping_address_snapshot=address, customer_note=payload.customer_note)
+            idempotency_key=key, request_hash=digest, subtotal=subtotal, shipping_fee=fee, discount_amount=discount,
+            total_amount=subtotal + fee - discount, order_status="pending", payment_status="unpaid", payment_method="cod",
+            promotion_snapshot=promotion, shipping_address_snapshot=address, customer_note=payload.customer_note)
         db.add(order)
         db.flush()
+        if voucher is not None:
+            voucher.usage_count += 1
+            db.add(VoucherRedemptionRecord(id=str(uuid4()), voucher_id=voucher.id, user_id=uid,
+                                          order_id=identifier, discount_amount=discount))
         db.add(PaymentRecord(id=str(uuid4()), order_id=identifier, payment_method="cod", amount=order.total_amount, currency="VND", status="unpaid"))
         for item, variant, product, unit in rows:
             variant.stock_quantity -= item.quantity
@@ -162,6 +182,16 @@ def transition_in_transaction(db, uid, identifier, target, note, admin=False):
     old = order.order_status
     if target not in TRANSITIONS.get(old, set()) or (not admin and (target != "cancelled" or old != "pending")):
         fail("INVALID_ORDER_TRANSITION", "Order transition is not permitted")
+    shipment = db.scalar(select(ShipmentRecord).where(ShipmentRecord.order_id == identifier).with_for_update())
+    if target == "shipping" and shipment and shipment.status in ("voided", "returning", "returned"):
+        fail("SHIPMENT_NOT_DISPATCHABLE", "Shipment has been voided or is being returned")
+    # Also recover rows that the previous version allowed into shipping after void.
+    if old == "shipping" and target == "cancelled" and (not shipment or shipment.status not in ("returned", "voided")):
+        fail("SHIPMENT_NOT_RETURNED", "A shipped order can only be cancelled after return")
+    if shipment and target == "cancelled" and shipment.status not in ("returned", "voided"):
+        fail("SHIPMENT_ACTIVE", "Shipment must be returned or voided before cancelling the order")
+    if shipment and target == "delivered" and shipment.status != "delivered":
+        fail("SHIPMENT_NOT_DELIVERED", "Shipment has not been marked delivered")
     if target == "cancelled":
         if order.payment_status == "paid":
             fail("PAYMENT_ALREADY_PAID", "Paid orders cannot be cancelled without an adjustment workflow")

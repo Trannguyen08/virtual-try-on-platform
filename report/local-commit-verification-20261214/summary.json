@@ -1,0 +1,53 @@
+{
+  "date": "2026-12-14",
+  "branch": "feature/phase-1-ecommerce-core",
+  "baseline_head": "c42a06e653334aea1f4915c3e21d966f0ba0ad64",
+  "source_fingerprint": "1a72011000f04e07fd3bc1355088101ecdfcb8fdf7b1ca4b9fb0233ff436d9e8",
+  "source_files_checked": 509,
+  "source_drift": 0,
+  "initial_sqlite_runner": {
+    "cases": 562,
+    "passed": 551,
+    "failed": 1,
+    "skipped": 10
+  },
+  "jwt_runner_configuration_retry": {
+    "cases": 4,
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0
+  },
+  "full_postgres_runner": {
+    "cases": 562,
+    "passed": 559,
+    "failed": 3,
+    "skipped": 0
+  },
+  "fresh_process_migration_retry": {
+    "cases": 5,
+    "passed": 5,
+    "failed": 0,
+    "skipped": 0
+  },
+  "successful_regression_case_ids_across_runs": 562,
+  "successful_commerce_migration_case_ids_across_runs": 144,
+  "single_clean_full_regression_run": false,
+  "frontend_vitest": {
+    "passed": 50,
+    "test_files": 11
+  },
+  "frontend_build": "PASS; chunk size warning",
+  "ci_ruff": "PASS",
+  "isolated_containers_removed": true,
+  "production_database_touched": false,
+  "provider_calls": false,
+  "new_browser_e2e_run": false,
+  "new_secret_pattern_findings": 0,
+  "machine_snapshot_txt_intentionally_untracked": 15,
+  "limitations": [
+    "Initial OAuth memory override was incompatible with production configuration test.",
+    "Repeated pytest.main in a single process retained a closed Alembic stdout; all three affected cases passed in a fresh process.",
+    "No fresh single all-green full regression run; successful coverage reconciled by exact test IDs across runs.",
+    "No remote fetch, push, merge, deploy or live migration."
+  ]
+}

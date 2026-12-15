@@ -17,11 +17,13 @@ from urllib.parse import urlencode
 import httpx
 import jwt
 from fastapi import BackgroundTasks
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.exc import IntegrityError
 
 from backend.core.config import Settings
 from backend.core.errors import AppException
+from backend.core.permissions import permissions_for_role
 from backend.core.security import (
     create_access_token,
     create_refresh_token,
@@ -50,6 +52,7 @@ from backend.schemas.auth import (
     UserPublicResponse,
 )
 from backend.services.cache_service import CacheService
+from backend.services.admin_guard import lock_and_recheck_admin
 from backend.services.email_service import EmailService
 
 logger = logging.getLogger(__name__)
@@ -1126,9 +1129,22 @@ class AuthService:
             raise AppException(400, "CANNOT_DISABLE_SELF", "Không thể tự vô hiệu hóa tài khoản quản trị đang đăng nhập.")
 
         with self.sessions.begin() as session:
+            actor = lock_and_recheck_admin(session, admin_user_id)
             target = self.repo.get_user_by_id(session, target_user_id)
             if target is None:
                 raise AppException(404, "USER_NOT_FOUND", "Không tìm thấy người dùng.")
+
+            if "users.write" not in permissions_for_role(actor.role) or (
+                target.role == "admin" and "roles.write" not in permissions_for_role(actor.role)
+            ):
+                raise AppException(403, "FORBIDDEN", "Quyền quản trị không còn hợp lệ.")
+
+            if not is_active and target.is_active and target.role == "admin":
+                other_admins = session.scalar(select(func.count(UserRecord.id)).where(
+                    UserRecord.role == "admin", UserRecord.is_active.is_(True), UserRecord.id != target.id,
+                ))
+                if not other_admins:
+                    raise AppException(400, "LAST_ADMIN_FORBIDDEN", "Hệ thống phải giữ lại quản trị viên đang hoạt động.")
 
             target.is_active = is_active
             target.updated_at = utc_now()
@@ -1157,9 +1173,15 @@ class AuthService:
         user_agent: str | None = None,
     ) -> AdminUserResponse:
         with self.sessions.begin() as session:
+            actor = lock_and_recheck_admin(session, admin_user_id)
             target = self.repo.get_user_by_id(session, target_user_id)
             if target is None:
                 raise AppException(404, "USER_NOT_FOUND", "Không tìm thấy người dùng.")
+
+            if "users.write" not in permissions_for_role(actor.role) or (
+                target.role == "admin" and "roles.write" not in permissions_for_role(actor.role)
+            ):
+                raise AppException(403, "FORBIDDEN", "Quyền quản trị không còn hợp lệ.")
 
             target.locked_until = None
             target.failed_login_attempts = 0

@@ -141,7 +141,7 @@ function formatColorsText(colors: AdminProductColor[]): string {
   return colors.map((c) => `${c.name}:${c.hex}`).join(', ');
 }
 
-export const AdminProducts: React.FC = () => {
+export const AdminProducts: React.FC<{ canWrite?: boolean }> = ({ canWrite = false }) => {
   const { showToast } = useToast();
   const [items, setItems] = useState<AdminProduct[]>([]);
   const [total, setTotal] = useState(0);
@@ -371,10 +371,10 @@ export const AdminProducts: React.FC = () => {
             <RefreshCw size={14} aria-hidden="true" />
             <span>Làm mới</span>
           </button>
-          <button type="button" className="ds-btn ds-btn--primary ds-btn--sm" onClick={openCreate}>
+          {canWrite && <button type="button" className="ds-btn ds-btn--primary ds-btn--sm" onClick={openCreate}>
             <Plus size={14} aria-hidden="true" />
             <span>Thêm sản phẩm</span>
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -496,7 +496,7 @@ export const AdminProducts: React.FC = () => {
                   </td>
                   <td>
                     <div className="adm-actions">
-                      <button
+                      {canWrite && <button
                         type="button"
                         className="adm-icon-btn"
                         onClick={() => openEdit(p)}
@@ -504,8 +504,8 @@ export const AdminProducts: React.FC = () => {
                         aria-label={`Sửa ${p.name}`}
                       >
                         <Edit3 className="vfit-svg-visible" size={15} />
-                      </button>
-                      <button
+                      </button>}
+                      {canWrite && <button
                         type="button"
                         className={`adm-icon-btn ${p.is_active ? 'warn' : 'success'}`}
                         disabled={busyId === p.id}
@@ -518,7 +518,7 @@ export const AdminProducts: React.FC = () => {
                         ) : (
                           <Eye className="vfit-svg-visible" size={15} />
                         )}
-                      </button>
+                      </button>}
                     </div>
                   </td>
                 </tr>

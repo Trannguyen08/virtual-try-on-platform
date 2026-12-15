@@ -25,11 +25,14 @@ import { useAuth } from '../../hooks/useAuth';
 import { emitCartUpdated } from '../../services/cartEvents';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { ShipmentPanel } from '../../components/commerce/ShipmentPanel';
+import { ReturnPanel } from '../../components/commerce/ReturnPanel';
+import { CustomerRefunds } from '../../components/commerce/CustomerRefunds';
 import '../../styles/commerce.css';
 
 type Mode = 'cart' | 'checkout' | 'orders';
 type Props = { mode: Mode; navigate: (mode: Mode | 'catalog' | 'auth') => void };
-type Pending = { userId: string; addressId: string; key: string; cartSnapshot?: string };
+type Pending = { userId: string; addressId: string; key: string; cartSnapshot?: string; voucherCode?: string; customerNote?: string };
 
 const pendingKey = 'vfit-checkout-pending-v1';
 const emptyAddress: AddressInput = {
@@ -110,6 +113,7 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
   const [editing, setEditing] = useState<string | null>(null);
   const [showAddressForm, setShowAddressForm] = useState(false);
   const [customerNote, setCustomerNote] = useState('');
+  const [voucherCode, setVoucherCode] = useState('');
   const [preview, setPreview] = useState<CheckoutPreviewResponse | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [orders, setOrders] = useState<OrderDetail[]>([]);
@@ -251,7 +255,8 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
   const getPreview = () =>
     run(async () => {
       if (!addressId) throw new Error('Vui lòng chọn địa chỉ giao hàng.');
-      const data = await ordersApi.preview({ address_id: addressId });
+      const normalizedVoucher = voucherCode.trim().toUpperCase();
+      const data = await ordersApi.preview({ address_id: addressId, ...(normalizedVoucher ? { voucher_code: normalizedVoucher } : {}) });
       setPreview(data);
     });
 
@@ -273,6 +278,8 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
           addressId,
           key: crypto.randomUUID(),
           cartSnapshot: preview.cart_snapshot,
+          voucherCode: preview.promotion_snapshot?.code,
+          customerNote: customerNote.trim(),
         };
         // Persist before the network request: a lost response must retry with the same key.
         sessionStorage.setItem(`${pendingKey}:${user.id}`, JSON.stringify(request));
@@ -293,11 +300,12 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
           }
         }
       }
-      const trimmedNote = customerNote.trim();
+      const trimmedNote = request.customerNote ?? customerNote.trim();
       const result = await ordersApi.create(
         {
           address_id: request.addressId,
           ...(request.cartSnapshot ? { cart_snapshot: request.cartSnapshot } : {}),
+          ...(request.voucherCode ? { voucher_code: request.voucherCode } : {}),
           ...(trimmedNote ? { customer_note: trimmedNote } : {}),
         },
         request.key
@@ -319,6 +327,12 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
           /* Keep the original checkout error visible. */
         }
         setError('Giỏ hàng đã thay đổi. Vui lòng xem lại trước khi đặt hàng.');
+      } else if (e instanceof OrderApiError && ['VOUCHER_UNAVAILABLE', 'VOUCHER_MINIMUM', 'VOUCHER_ALREADY_USED'].includes(e.code)) {
+        // These responses confirm the order transaction was rejected; allow a new preview.
+        sessionStorage.removeItem(`${pendingKey}:${user.id}`);
+        setPending(null);
+        setPreview(null);
+        setError(errorText(e));
       } else {
         setError(
           `${errorText(e)} Nếu chưa rõ kết quả, hãy thử lại bằng nút bên dưới; hệ thống giữ cùng mã yêu cầu.`
@@ -910,6 +924,12 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
                 ))}
               </div>
 
+              {!pending && <div className="ds-field" style={{ marginBottom: '1rem' }}>
+                <label htmlFor="checkout-voucher" className="ds-label">Mã giảm giá</label>
+                <input id="checkout-voucher" className="ds-input" value={voucherCode} maxLength={50}
+                  onChange={(event) => { setVoucherCode(event.target.value); setPreview(null); }} />
+              </div>}
+
               {pending ? (
                 <div className="ds-alert ds-alert--warning" style={{ marginBottom: '0.875rem' }}>
                   <span>
@@ -1192,6 +1212,9 @@ function OrderDetails({
   const a = order.shipping_address_snapshot;
   return (
     <div className="cm-main-col">
+      <ShipmentPanel key={order.id} orderId={order.id} orderStatus={order.order_status} />
+      <ReturnPanel key={`return-${order.id}`} order={order} />
+      <CustomerRefunds key={`refund-${order.id}`} orderId={order.id} />
       <div>
         <button type="button" className="ds-btn ds-btn--ghost ds-btn--sm" onClick={onBack}>
           <ArrowLeft size={15} strokeWidth={1.75} aria-hidden="true" />

@@ -34,6 +34,14 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
+# Logs and XML output
+*.log
+*.xml
+
+# Local Git status and diff snapshots from reports
+/report/**/git-status*.txt
+/report/**/git-diff-stat*.txt
+
 # Environment Variables
 .env
 .env.local

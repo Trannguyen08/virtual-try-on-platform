@@ -3,7 +3,7 @@ import { privateFetch } from './privateClient';
 import { Money, parseMoney } from './money';
 
 export type OrderStatus = 'pending' | 'confirmed' | 'packing' | 'shipping' | 'delivered' | 'cancelled';
-export interface CheckoutPreviewRequest { address_id: string; customer_note?: string | null }
+export interface CheckoutPreviewRequest { address_id: string; customer_note?: string | null; voucher_code?: string }
 export interface CreateOrderRequest extends CheckoutPreviewRequest { cart_snapshot?: string }
 export interface ShippingSnapshot {
   recipient_name: string; phone: string; province: string; district: string; ward: string; address_detail: string;
@@ -12,6 +12,7 @@ export interface CheckoutPreviewResponse {
   items: { product_name: string; sku: string; size: string; color: string; quantity: number; unit_price: Money; subtotal: Money }[];
   shipping_address: ShippingSnapshot; subtotal: Money; shipping_fee: Money; discount_amount: Money;
   total_amount: Money; warnings: { variant_id: string; code: 'PRICE_CHANGED' | 'STOCK_CHANGED' }[]; checkout_valid: boolean; cart_snapshot: string;
+  promotion_snapshot?: { code: string; discount_amount: Money } | null;
 }
 export interface OrderItemSnapshot {
   id: string; variant_id: string; product_name_snapshot: string; sku_snapshot: string; size_snapshot: string;

@@ -30,8 +30,10 @@ import {
   X,
 } from 'lucide-react';
 import { adminApi, AdminAnalyticsResponse, AdminUserSummary, downloadCsv } from '../../api/adminApi';
+import { API_BASE_URL } from '../../api/config';
+import { privateFetch } from '../../api/privateClient';
 import { authService } from '../../api/authService';
-import { formatMoney } from '../../api/money';
+import { formatMoney, parseMoney } from '../../api/money';
 import {
   AdminOverviewStats,
   AdminUser,
@@ -45,16 +47,7 @@ import { AdminJobs } from './AdminJobs';
 import { AdminPayments } from './AdminPayments';
 import { AdminProducts } from './AdminProducts';
 import { Avatar } from '../../components/ui/Avatar';
-
-type AdminSection =
-  | 'overview'
-  | 'products'
-  | 'inventory'
-  | 'payments'
-  | 'jobs'
-  | 'users'
-  | 'logs'
-  | 'security';
+import { AdminSection, canAccessAdminSection } from './adminPermissions';
 
 const PAGE_SIZE = 10;
 
@@ -473,6 +466,23 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
 
   const isAdmin = isAuthenticated && user?.role === 'admin';
+  const [permissions, setPermissions] = useState<string[] | null>(null);
+  useEffect(() => {
+    let active = true;
+    setPermissions(null);
+    if (isAdmin) {
+      privateFetch(`${API_BASE_URL}/api/auth/permissions`)
+        .then(async (response) => {
+          if (!response.ok) throw new Error('Permission lookup failed');
+          const payload = await response.json();
+          if (!Array.isArray(payload?.data?.permissions)) throw new Error('Invalid permission response');
+          if (active) setPermissions(payload.data.permissions);
+        })
+        .catch(() => { if (active) setPermissions([]); });
+    }
+    return () => { active = false; };
+  }, [isAdmin, user?.id, token]);
+  const canAccess = (item: AdminSection) => canAccessAdminSection(item, permissions);
 
   // Normalize bare /admin to /admin/overview on mount & handle browser Back/Forward
   useEffect(() => {
@@ -717,7 +727,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const nowMs = Date.now();
   const uniqueEvents = overview?.event_types ?? [];
 
-  if (!isAdmin) {
+  if (isAdmin && permissions === null) {
+    return <div className="adm-shell" role="status">Đang kiểm tra quyền truy cập…</div>;
+  }
+
+  if (!isAdmin || !canAccess(section)) {
     return (
       <div className="adm-shell" style={{ alignItems: 'center', justifyContent: 'center', padding: '2rem' }}>
         <div className="adm-panel" style={{ textAlign: 'center', maxWidth: 460, width: '100%' }}>
@@ -908,6 +922,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           <nav className="adm-nav-group">
             <div className="adm-nav-label">Kinh doanh & 3D</div>
 
+            {canAccess('overview') && (
             <button
               type="button"
               className={`adm-nav-item ${section === 'overview' ? 'active' : ''}`}
@@ -919,7 +934,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 <span>Tổng quan</span>
               </span>
             </button>
+            )}
 
+            {canAccess('products') && (
             <button
               type="button"
               className={`adm-nav-item ${section === 'products' ? 'active' : ''}`}
@@ -932,7 +949,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </span>
               {analytics ? <span className="adm-nav-count">{analytics.catalog.total_products}</span> : null}
             </button>
+            )}
 
+            {canAccess('inventory') && (
             <button
               type="button"
               className={`adm-nav-item ${section === 'inventory' ? 'active' : ''}`}
@@ -949,7 +968,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 </span>
               ) : null}
             </button>
+            )}
 
+            {canAccess('payments') && (
             <button
               type="button"
               className={`adm-nav-item ${section === 'payments' ? 'active' : ''}`}
@@ -962,7 +983,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </span>
               {analytics ? <span className="adm-nav-count">{analytics.commerce.total_orders}</span> : null}
             </button>
+            )}
 
+            {canAccess('jobs') && (
             <button
               type="button"
               className={`adm-nav-item ${section === 'jobs' ? 'active' : ''}`}
@@ -974,9 +997,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 <span>Giám sát 3D / AI</span>
               </span>
             </button>
+            )}
 
             <div className="adm-nav-label" style={{ marginTop: '0.85rem' }}>Hệ thống & Bảo mật</div>
 
+            {canAccess('users') && (
             <button
               type="button"
               className={`adm-nav-item ${section === 'users' ? 'active' : ''}`}
@@ -989,7 +1014,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </span>
               <span className="adm-nav-count">{totalUsers}</span>
             </button>
+            )}
 
+            {canAccess('logs') && (
             <button
               type="button"
               className={`adm-nav-item ${section === 'logs' ? 'active' : ''}`}
@@ -1002,7 +1029,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </span>
               <span className="adm-nav-count">{totalLogsCount}</span>
             </button>
+            )}
 
+            {canAccess('security') && (
             <button
               type="button"
               className={`adm-nav-item ${section === 'security' ? 'active' : ''}`}
@@ -1017,6 +1046,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 {lockedCount}
               </span>
             </button>
+            )}
           </nav>
         </div>
 
@@ -1142,10 +1172,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             </div>
           </div>
 
-          {section === 'products' && <AdminProducts />}
-          {section === 'inventory' && <AdminInventory />}
-          {section === 'payments' && <AdminPayments />}
-          {section === 'jobs' && <AdminJobs />}
+          {section === 'products' && <AdminProducts canWrite={permissions?.includes('catalog.write')} />}
+          {section === 'inventory' && <AdminInventory canEditSku={permissions?.includes('catalog.write')} canAdjust={permissions?.includes('inventory.write')} />}
+          {section === 'payments' && <AdminPayments canWriteOrders={permissions?.includes('orders.write')} canWritePayments={permissions?.includes('payments.write')} canReceiveReturns={permissions?.includes('inventory.write')} refundPermissions={permissions ?? []} />}
+          {section === 'jobs' && <AdminJobs canWrite={permissions?.includes('jobs.write')} />}
           {/* SECTION 1: OVERVIEW */}
           {section === 'overview' && (
             <>
@@ -1154,7 +1184,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   <div className="adm-kpi-grid" style={{ marginBottom: '1.15rem' }}>
                     <div className="adm-kpi-card">
                       <div>
-                        <div className="adm-kpi-label">Doanh thu đã thu</div>
+                        <div className="adm-kpi-label">Đã ghi nhận thanh toán</div>
                         <div className="adm-kpi-value" style={{ fontSize: '1.25rem' }}>
                           {formatMoney(analytics.commerce.paid_revenue)}
                         </div>
@@ -1203,20 +1233,60 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     <div className="adm-panel">
                       <div className="adm-panel-head">
                         <div>
-                          <h2 className="adm-panel-title">Doanh thu {analytics.days} ngày gần nhất</h2>
+                          <h2 className="adm-panel-title">GMV theo ngày tạo đơn ({analytics.days} ngày)</h2>
                           <p className="adm-panel-sub">Tổng GMV (không tính đơn hủy): {formatMoney(analytics.commerce.gmv_non_cancelled)}</p>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '0.5rem', marginTop: '0.625rem' }}>
+                            <div style={{ padding: '0.5rem 0.65rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', backgroundColor: 'var(--color-bg)' }}>
+                              <div style={{ fontSize: '0.72rem', color: 'var(--color-text-secondary)' }}>COD đã xác nhận thủ công</div>
+                              <strong className="tabular-nums" style={{ fontSize: '0.9rem' }}>{formatMoney(analytics.commerce.cod_confirmed_amount)}</strong>
+                            </div>
+                            <div style={{ padding: '0.5rem 0.65rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', backgroundColor: 'var(--color-bg)' }}>
+                              <div style={{ fontSize: '0.72rem', color: 'var(--color-text-secondary)' }}>COD đã giao chưa xác nhận thu</div>
+                              <strong className="tabular-nums" style={{ fontSize: '0.9rem' }}>{formatMoney(analytics.commerce.cod_delivered_unpaid_amount)}</strong>
+                            </div>
+                            <div style={{ padding: '0.5rem 0.65rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', backgroundColor: '#fffbeb' }}>
+                              <div style={{ fontSize: '0.72rem', color: 'var(--color-text-secondary)' }}>Hạn mức hoàn đang giữ (Reserved)</div>
+                              <strong className="tabular-nums" style={{ fontSize: '0.9rem' }}>
+                                {formatMoney(analytics.commerce.refund_reserved_amount ?? analytics.commerce.pending_refund_request_amount)}
+                              </strong>
+                            </div>
+                            <div style={{ padding: '0.5rem 0.65rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', backgroundColor: 'var(--color-bg)' }}>
+                              <div style={{ fontSize: '0.72rem', color: 'var(--color-text-secondary)' }}>Hoàn tiền chờ duyệt ban đầu</div>
+                              <strong className="tabular-nums" style={{ fontSize: '0.9rem' }}>{formatMoney(analytics.commerce.pending_refund_request_amount)}</strong>
+                            </div>
+                            <div style={{ padding: '0.5rem 0.65rem', borderRadius: 'var(--radius-md)', border: '1px solid #fde68a', backgroundColor: '#fffbeb' }}>
+                              <div style={{ fontSize: '0.72rem', color: 'var(--color-text-secondary)' }}>Hoàn tiền cần đối soát</div>
+                              <strong className="tabular-nums" style={{ fontSize: '0.9rem' }}>
+                                {analytics.commerce.refund_requires_reconciliation_count ?? 0} yêu cầu · {formatMoney(analytics.commerce.refund_requires_reconciliation_amount ?? '0')}
+                              </strong>
+                            </div>
+                          </div>
+                          {analytics.commerce.refund_by_status && (
+                            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
+                              {Object.entries(analytics.commerce.refund_by_status)
+                                .filter(([, bucket]) => bucket.count > 0)
+                                .map(([st, bucket]) => (
+                                  <span key={st} className="adm-tag neutral tabular-nums">
+                                    {st}: {bucket.count} ({formatMoney(bucket.amount)})
+                                  </span>
+                                ))}
+                            </div>
+                          )}
+                          <p className="adm-panel-sub" style={{ marginTop: '0.5rem' }}>
+                            Hạn mức hoàn đang giữ (Reserved) cộng toàn bộ yêu cầu hoàn tiền trừ trạng thái bị từ chối, và không được trừ vào Đã ghi nhận thanh toán. Chưa hiển thị Hoàn tiền hoàn tất hoặc Doanh thu ròng khi chưa có xác minh độc lập và đối soát ngân hàng. COD xác nhận thủ công chưa chứng minh đối soát với hãng giao hàng.
+                          </p>
                         </div>
                       </div>
                       {(() => {
-                        const maxRev = Math.max(
-                          1,
-                          ...analytics.commerce.daily_series.map((d) => Number(d.revenue) || 0),
-                        );
+                        const maxRev = analytics.commerce.daily_series.reduce((max, d) => {
+                          const amount = parseMoney(d.revenue);
+                          return amount > max ? amount : max;
+                        }, 1n);
                         return (
-                          <div className="adm-chart-bars" aria-label="Biểu đồ doanh thu theo ngày">
+                          <div className="adm-chart-bars" aria-label="Biểu đồ GMV theo ngày tạo đơn">
                             {analytics.commerce.daily_series.map((d) => {
-                              const val = Number(d.revenue) || 0;
-                              const hPct = val > 0 ? Math.max(8, Math.round((val / maxRev) * 100)) : 3;
+                              const val = parseMoney(d.revenue);
+                              const hPct = val > 0n ? Math.max(8, Number((val * 100n) / maxRev)) : 3;
                               return (
                                 <div
                                   key={d.date}
@@ -1253,7 +1323,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               <tr>
                                 <th>Sản phẩm</th>
                                 <th>SL bán</th>
-                                <th>Doanh thu</th>
+                                <th>Giá trị sản phẩm trong đơn chưa hủy</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -1420,7 +1490,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     <option value="active">Đang hoạt động</option>
                     <option value="disabled">Đã vô hiệu hóa</option>
                   </select>
-                  <button
+                  {permissions?.includes('users.write') && <button
                     type="button"
                     className="ds-btn ds-btn--primary ds-btn--sm"
                     onClick={() => {
@@ -1430,7 +1500,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   >
                     <UserPlus size={14} aria-hidden="true" />
                     <span>Tạo tài khoản</span>
-                  </button>
+                  </button>}
                 </div>
               </div>
 
@@ -1491,7 +1561,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                           </td>
                           <td>
                             <div className="adm-actions">
-                              <button
+                              {permissions?.includes('users.sensitive') && permissions?.includes('orders.read') && <button
                                 type="button"
                                 className="adm-icon-btn"
                                 disabled={loadingUserSummary}
@@ -1500,8 +1570,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                 aria-label={`Chi tiết ${u.email}`}
                               >
                                 <Eye className="vfit-svg-visible" size={16} />
-                              </button>
-                              <button
+                              </button>}
+                              {permissions?.includes('roles.write') && <button
                                 type="button"
                                 className="adm-icon-btn"
                                 disabled={busyUserId === u.id || isSelf}
@@ -1516,8 +1586,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                 aria-label={`Đổi quyền ${u.email}`}
                               >
                                 <Shield className="vfit-svg-visible" size={16} />
-                              </button>
-                              {isLocked && (
+                              </button>}
+                              {permissions?.includes('users.write') && (u.role !== 'admin' || permissions?.includes('roles.write')) && isLocked && (
                                 <button
                                   type="button"
                                   className="adm-icon-btn warn"
@@ -1529,7 +1599,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                   <LockOpen className="vfit-svg-visible" size={16} />
                                 </button>
                               )}
-                              <button
+                              {permissions?.includes('users.write') && (u.role !== 'admin' || permissions?.includes('roles.write')) && <button
                                 type="button"
                                 className={`adm-icon-btn ${u.isActive ? 'danger' : 'success'}`}
                                 disabled={busyUserId === u.id || isSelf}
@@ -1548,7 +1618,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                 ) : (
                                   <UserCheck className="vfit-svg-visible" size={16} />
                                 )}
-                              </button>
+                              </button>}
                             </div>
                           </td>
                         </tr>
@@ -1722,7 +1792,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               <td>{u.failedLoginAttempts} lần</td>
                               <td>
                                 <div className="adm-actions">
-                                  <button
+                                  {permissions?.includes('users.write') && (u.role !== 'admin' || permissions?.includes('roles.write')) && <button
                                     type="button"
                                     className="adm-icon-btn warn"
                                     disabled={busyUserId === u.id}
@@ -1731,7 +1801,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                     aria-label={`Mở khóa ${u.email}`}
                                   >
                                     <LockOpen className="vfit-svg-visible" size={16} />
-                                  </button>
+                                  </button>}
                                 </div>
                               </td>
                             </tr>
@@ -1865,7 +1935,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   onChange={(e) => setNewUserRole(e.target.value as 'user' | 'admin')}
                 >
                   <option value="user">Thành viên (User)</option>
-                  <option value="admin">Quản trị viên (Admin)</option>
+                  {permissions?.includes('roles.write') && <option value="admin">Quản trị viên (Admin)</option>}
                 </select>
               </div>
 
@@ -1905,7 +1975,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 <div><strong>Email:</strong> {userSummary.email}</div>
                 <div><strong>Vai trò:</strong> {formatRoleLabel(userSummary.role)}</div>
                 <div><strong>Số đơn hàng:</strong> {userSummary.orders_count}</div>
-                <div><strong>Tổng chi tiêu:</strong> {formatMoney(userSummary.total_spent)}</div>
+                <div><strong>Đã ghi nhận thanh toán (chưa trừ yêu cầu hoàn):</strong> {formatMoney(userSummary.total_spent)}</div>
                 <div><strong>Ngày tạo:</strong> {new Date(userSummary.created_at).toLocaleString('vi-VN')}</div>
                 <div><strong>Đăng nhập cuối:</strong> {userSummary.last_login_at ? new Date(userSummary.last_login_at).toLocaleString('vi-VN') : '—'}</div>
               </div>

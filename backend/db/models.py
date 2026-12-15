@@ -402,6 +402,7 @@ class OrderRecord(Base):
     payment_status: Mapped[str] = mapped_column(String(16), nullable=False)
     payment_method: Mapped[str | None] = mapped_column(String(16))
     payment_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    promotion_snapshot: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     shipping_address_snapshot: Mapped[dict] = mapped_column(JSON, nullable=False)
     customer_note: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
@@ -411,6 +412,76 @@ class OrderRecord(Base):
         CheckConstraint("order_status IN ('pending','confirmed','packing','shipping','delivered','cancelled')", name="ck_order_status"),
         CheckConstraint("payment_status IN ('unpaid','pending','paid')", name="ck_order_payment_status"),
         CheckConstraint("payment_method IS NULL OR payment_method IN ('cod','online')", name="ck_order_payment_method"))
+
+
+class ShipmentRecord(Base):
+    __tablename__ = "shipments"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id"), nullable=False, unique=True)
+    carrier: Mapped[str] = mapped_column(String(120), nullable=False)
+    tracking_number: Mapped[str] = mapped_column(String(120), nullable=False)
+    shipping_fee: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="created")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    __table_args__ = (UniqueConstraint("carrier", "tracking_number", name="uq_shipment_carrier_tracking"),
+        CheckConstraint("shipping_fee >= 0", name="ck_shipment_fee"),
+        CheckConstraint("status IN ('created','in_transit','delivery_failed','delivered','returning','returned','voided')", name="ck_shipment_status"))
+
+
+class ShipmentEventRecord(Base):
+    __tablename__ = "shipment_events"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    shipment_id: Mapped[str] = mapped_column(ForeignKey("shipments.id"), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    note: Mapped[str | None] = mapped_column(String(255))
+    actor_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class CarrierCODReconciliationRecord(Base):
+    __tablename__ = "carrier_cod_reconciliations"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    shipment_id: Mapped[str] = mapped_column(ForeignKey("shipments.id"), nullable=False, unique=True)
+    payment_id: Mapped[str] = mapped_column(ForeignKey("payments.id"), nullable=False, unique=True)
+    reference: Mapped[str] = mapped_column(String(120), nullable=False, unique=True)
+    amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    actor_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    __table_args__ = (CheckConstraint("amount >= 0", name="ck_carrier_cod_amount"),)
+
+
+class VoucherRecord(Base):
+    __tablename__ = "vouchers"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    code: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    value: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    minimum_subtotal: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    maximum_discount: Mapped[int | None] = mapped_column(BigInteger)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    usage_limit: Mapped[int] = mapped_column(Integer, nullable=False)
+    usage_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    __table_args__ = (
+        CheckConstraint("kind IN ('fixed','percent') AND value > 0 AND (kind != 'percent' OR value <= 100)", name="ck_voucher_kind_value"),
+        CheckConstraint("minimum_subtotal >= 0 AND (maximum_discount IS NULL OR maximum_discount >= 0)", name="ck_voucher_amounts"),
+        CheckConstraint("usage_limit > 0 AND usage_count >= 0 AND usage_count <= usage_limit", name="ck_voucher_usage"),
+        CheckConstraint("ends_at > starts_at", name="ck_voucher_dates"),
+    )
+
+
+class VoucherRedemptionRecord(Base):
+    __tablename__ = "voucher_redemptions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    voucher_id: Mapped[str] = mapped_column(ForeignKey("vouchers.id"), nullable=False)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id"), nullable=False, unique=True)
+    discount_amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    __table_args__ = (UniqueConstraint("voucher_id", "user_id", name="uq_voucher_redemption_user"),
+                      CheckConstraint("discount_amount >= 0", name="ck_voucher_redemption_amount"))
 
 
 class OrderItemRecord(Base):
@@ -427,6 +498,46 @@ class OrderItemRecord(Base):
     subtotal: Mapped[int] = mapped_column(BigInteger, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
     __table_args__ = (UniqueConstraint("order_id", "variant_id", name="uq_order_item_variant"), CheckConstraint("unit_price >= 0 AND quantity > 0 AND subtotal = unit_price * quantity", name="ck_order_item_amounts"),)
+
+
+class ReturnRequestRecord(Base):
+    __tablename__ = "return_requests"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id"), nullable=False, index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    policy_snapshot: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="requested")
+    reason: Mapped[str] = mapped_column(String(255), nullable=False)
+    decision_reason: Mapped[str | None] = mapped_column(String(255))
+    tracking_carrier: Mapped[str | None] = mapped_column(String(120))
+    tracking_number: Mapped[str | None] = mapped_column(String(120))
+    refund_id: Mapped[str | None] = mapped_column(ForeignKey("payment_refunds.id"), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    __table_args__ = (UniqueConstraint("user_id", "idempotency_key", name="uq_return_user_key"),
+        CheckConstraint("status IN ('requested','approved','rejected','cancelled','received','inspected','refund_requested')", name="ck_return_status"))
+
+
+class ReturnItemRecord(Base):
+    __tablename__ = "return_items"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    return_id: Mapped[str] = mapped_column(ForeignKey("return_requests.id"), nullable=False, index=True)
+    order_item_id: Mapped[str] = mapped_column(ForeignKey("order_items.id"), nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    refund_amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    restocked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    sellable_quantity: Mapped[int | None] = mapped_column(Integer)
+    damaged_quantity: Mapped[int | None] = mapped_column(Integer)
+    rejected_quantity: Mapped[int | None] = mapped_column(Integer)
+    inspected_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+    inspected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    inspection_note: Mapped[str | None] = mapped_column(String(255))
+    inspection_source: Mapped[str | None] = mapped_column(String(24))
+    __table_args__ = (UniqueConstraint("return_id", "order_item_id", name="uq_return_order_item"),
+        CheckConstraint("quantity > 0 AND refund_amount >= 0", name="ck_return_item_amount"),
+        CheckConstraint("(inspection_source IS NULL AND sellable_quantity IS NULL AND damaged_quantity IS NULL AND rejected_quantity IS NULL) OR (inspection_source IS NOT NULL AND inspection_source IN ('manual','legacy_restock') AND sellable_quantity IS NOT NULL AND damaged_quantity IS NOT NULL AND rejected_quantity IS NOT NULL AND sellable_quantity >= 0 AND damaged_quantity >= 0 AND rejected_quantity >= 0 AND sellable_quantity + damaged_quantity + rejected_quantity = quantity AND (inspection_source = 'legacy_restock' OR (inspected_by IS NOT NULL AND inspected_at IS NOT NULL)))", name="ck_return_item_inspection"))
 
 
 class OrderHistoryRecord(Base):
@@ -493,5 +604,31 @@ class PaymentRefundRecord(Base):
     __table_args__ = (
         UniqueConstraint("payment_id", "idempotency_key", name="uq_refund_payment_key"),
         CheckConstraint("amount > 0 AND currency = 'VND'", name="ck_refund_amount_currency"),
-        CheckConstraint("status = 'pending_external'", name="ck_refund_status"),
+        CheckConstraint("status IN ('pending_external','approved','rejected','processing','requires_reconciliation','failed')", name="ck_refund_status"),
     )
+
+
+class RefundWorkflowEventRecord(Base):
+    __tablename__ = 'refund_workflow_events'
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    refund_id: Mapped[str] = mapped_column(ForeignKey('payment_refunds.id'), nullable=False, index=True)
+    actor_id: Mapped[str] = mapped_column(ForeignKey('users.id'), nullable=False)
+    operation_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    old_status: Mapped[str] = mapped_column(String(32), nullable=False)
+    new_status: Mapped[str] = mapped_column(String(32), nullable=False)
+    note: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    __table_args__ = (UniqueConstraint('refund_id', 'operation_key', name='uq_refund_workflow_operation'),)
+
+
+class RefundEvidenceRecord(Base):
+    __tablename__ = 'refund_evidence'
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    refund_id: Mapped[str] = mapped_column(ForeignKey('payment_refunds.id'), nullable=False, unique=True)
+    recorded_by: Mapped[str] = mapped_column(ForeignKey('users.id'), nullable=False)
+    reference_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    transfer_recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    operation_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    request_hash: Mapped[str] = mapped_column(String(64), nullable=False)

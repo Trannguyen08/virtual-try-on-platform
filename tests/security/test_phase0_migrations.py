@@ -16,7 +16,13 @@ def test_migration_clean_and_adopt_tc_p0_08(tmp_path, legacy):
     config = Config("alembic.ini")
     if legacy:
         # Reproduce exactly the old create_all deployment, with no owner assigned.
-        Base.metadata.create_all(engine, tables=[table for table in Base.metadata.sorted_tables if table.name not in {"resource_owners", "product_variants", "inventory_movements", "carts", "cart_items", "user_addresses", "orders", "order_items", "order_status_history", "payments", "payment_events", "payment_refunds"}])
+        # Freeze the legacy table set; later commerce tables must never leak into it.
+        legacy_tables = {'bodies', 'tryon_jobs', 'image_tryon_jobs', 'assets', 'job_steps',
+                         'products', 'users', 'otp_codes', 'refresh_tokens',
+                         'revoked_access_tokens', 'auth_audit_logs'}
+        Base.metadata.create_all(engine, tables=[table for table in Base.metadata.sorted_tables if table.name in legacy_tables])
+        from sqlalchemy import inspect
+        assert set(inspect(engine).get_table_names()) == legacy_tables
     with engine.begin() as connection:
         config.attributes["connection"] = connection
         if legacy:

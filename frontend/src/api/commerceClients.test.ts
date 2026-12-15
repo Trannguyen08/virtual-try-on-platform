@@ -2,11 +2,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cartApi } from './shoppingApi';
 import { OrderApiError, ordersApi } from './ordersApi';
+import { PaymentApiError, paymentsApi } from './paymentsApi';
 
 vi.mock('./authService', () => ({ authService: { getStoredSession: () => ({ token: 'test-session' }) } }));
 
 afterEach(() => vi.unstubAllGlobals());
 describe('TC-CLIENT-32: commerce API requests', () => {
+  it('TC-CRITICAL-CLIENT-01 looks up a refund using a private header and validates money', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ data:{ id:'r1', amount:'9007199254740993' }, error:null }), { status:200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data:null, error:{ code:'REFUND_NOT_FOUND', message:'Not found' } }), { status:404 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data:{ id:'r2', amount:1000 }, error:null }), { status:200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    expect((await paymentsApi.refundByKey('p1', 'intent-private')).amount).toBe('9007199254740993');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).not.toContain('intent-private');
+    expect(new Headers(init.headers).get('Idempotency-Key')).toBe('intent-private');
+    await expect(paymentsApi.refundByKey('p1', 'missing')).rejects.toBeInstanceOf(PaymentApiError);
+    await expect(paymentsApi.refundByKey('p1', 'bad')).rejects.toThrow();
+  });
   it('sends authenticated cart item without client price', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: { items: [], total: '0' }, error: null }), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);

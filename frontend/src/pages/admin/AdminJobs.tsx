@@ -16,7 +16,7 @@ function jobStatusClass(status: string): string {
   return 'warn';
 }
 
-export const AdminJobs: React.FC = () => {
+export const AdminJobs: React.FC<{ canWrite?: boolean }> = ({ canWrite = false }) => {
   const { showToast } = useToast();
   const [kind, setKind] = useState<AdminJobKind>('image_tryon');
   const [statusFilter, setStatusFilter] = useState('');
@@ -208,7 +208,7 @@ export const AdminJobs: React.FC = () => {
                   {kind === 'image_tryon' ? (
                     <td>
                       <div className="adm-actions">
-                        {job.status === 'failed' ? (
+                        {canWrite && job.status === 'failed' ? (
                           <button
                             type="button"
                             className="adm-icon-btn success"
@@ -220,7 +220,7 @@ export const AdminJobs: React.FC = () => {
                             <RotateCcw className="vfit-svg-visible" size={15} />
                           </button>
                         ) : null}
-                        {job.status === 'pending' || job.status === 'running' ? (
+                        {canWrite && (job.status === 'pending' || job.status === 'running') ? (
                           <button
                             type="button"
                             className="adm-icon-btn danger"

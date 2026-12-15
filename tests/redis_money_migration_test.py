@@ -1,14 +1,14 @@
 """Standalone PostgreSQL migration verification; requires a phase3_ test database."""
 import os
 from uuid import uuid4
-import pytest
+
 from alembic import command
 from alembic.config import Config
+import pytest
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
-from backend.db.session import make_engine, make_session_factory
-from backend.db.seed_products import seed_products
-from backend.db.models import ProductRecord, ProductVariantRecord, UserRecord, CartRecord, CartItemRecord, OrderRecord
+
+from backend.db.session import make_engine
 
 
 def test_money_migration_safe_tc_money32a_02():
@@ -21,23 +21,59 @@ def test_money_migration_safe_tc_money32a_02():
         db.execute(text(f'CREATE SCHEMA "{schema}"'))
     scoped = make_engine(parsed.update_query_dict({'options': f'-csearch_path={schema}'}).render_as_string(hide_password=False))
     cfg = Config('alembic.ini')
+
     def migration(action, version):
         with scoped.begin() as db:
             cfg.attributes['connection'] = db
             getattr(command, action)(cfg, version)
+
     try:
         migration('upgrade', '20261210_0008')
-        sessions = make_session_factory(scoped)
-        with sessions() as db:
-            seed_products(db)
-        with sessions.begin() as db:
-            db.add(UserRecord(id='money-user', email='money@example.test', full_name='Test', is_verified=True))
-            db.flush()
-            db.add(ProductVariantRecord(id='money-var', product_id='coolmate-compact-tee', sku='MONEY-TEST', size='M', color='Test', price_override=123, stock_quantity=3))
-            db.add(CartRecord(id='money-cart', user_id='money-user'))
-            db.flush()
-            db.add(CartItemRecord(id='money-item', cart_id='money-cart', variant_id='money-var', quantity=1, added_unit_price=123, observed_stock_quantity=3))
-            db.add(OrderRecord(id='money-order', order_number='MONEY-ORDER', user_id='money-user', idempotency_key='key', request_hash='x'*64, subtotal=123, shipping_fee=0, discount_amount=0, total_amount=123, order_status='pending', payment_status='unpaid', shipping_address_snapshot={}))
+        # Seed strictly with revision 20261210_0008 SQL DDL — never use HEAD ORM models on older revisions.
+        with scoped.begin() as db:
+            db.execute(
+                text(
+                    "INSERT INTO products (id, name, brand, category, gender, price, original_price, material, "
+                    "stretch_factor, size_chart, available_sizes, colors, image_url, fitting_mode, is_active, created_at, updated_at) "
+                    "VALUES ('coolmate-compact-tee', 'Coolmate Compact Tee', 'Coolmate', 't_shirt', 'unisex', 299000, 350000, "
+                    "'Cotton', 1.0, '{}', '[\"M\"]', '[{\"name\":\"Black\",\"hex\":\"#111111\"}]', '/images/mpfb-tshirt.svg', "
+                    "'body_refit', true, NOW(), NOW())"
+                )
+            )
+            db.execute(
+                text(
+                    "INSERT INTO users (id, email, full_name, role, provider, is_verified, is_active, "
+                    "failed_login_attempts, lockout_count, created_at, updated_at) "
+                    "VALUES ('money-user', 'money@example.test', 'Test', 'user', 'local', true, true, 0, 0, NOW(), NOW())"
+                )
+            )
+            db.execute(
+                text(
+                    "INSERT INTO product_variants (id, product_id, sku, size, color, price_override, stock_quantity, is_active, created_at, updated_at) "
+                    "VALUES ('money-var', 'coolmate-compact-tee', 'MONEY-TEST', 'M', 'Test', 123, 3, true, NOW(), NOW())"
+                )
+            )
+            db.execute(
+                text(
+                    "INSERT INTO carts (id, user_id, status, created_at, updated_at) "
+                    "VALUES ('money-cart', 'money-user', 'active', NOW(), NOW())"
+                )
+            )
+            db.execute(
+                text(
+                    "INSERT INTO cart_items (id, cart_id, variant_id, quantity, added_unit_price, observed_stock_quantity, created_at, updated_at) "
+                    "VALUES ('money-item', 'money-cart', 'money-var', 1, 123, 3, NOW(), NOW())"
+                )
+            )
+            db.execute(
+                text(
+                    "INSERT INTO orders (id, order_number, user_id, idempotency_key, request_hash, subtotal, shipping_fee, "
+                    "discount_amount, total_amount, order_status, payment_status, shipping_address_snapshot, created_at, updated_at) "
+                    "VALUES ('money-order', 'MONEY-ORDER', 'money-user', 'key', :rhash, 123, 0, 0, 123, 'pending', 'unpaid', '{}', NOW(), NOW())"
+                ),
+                {'rhash': 'x' * 64},
+            )
+
         def snapshot():
             with scoped.connect() as db:
                 return tuple(db.execute(text(q)).scalar_one() for q in [
@@ -45,12 +81,16 @@ def test_money_migration_safe_tc_money32a_02():
                     "SELECT price_override FROM product_variants WHERE id='money-var'",
                     "SELECT added_unit_price FROM cart_items WHERE id='money-item'",
                     "SELECT total_amount FROM orders WHERE id='money-order'"])
+
         before = snapshot()
         migration('upgrade', 'head')
         assert snapshot() == before
         with scoped.begin() as db:
             cfg.attributes['connection'] = db
             command.check(cfg)
+
+        # Position at 20261210_0009 to exercise the 0009 -> 0008 BIGINT overflow downgrade guard directly.
+        migration('downgrade', '20261210_0009')
         for table, column, identifier in [
             ('products', 'price', 'coolmate-compact-tee'),
             ('products', 'original_price', 'coolmate-compact-tee'),
