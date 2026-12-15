@@ -3,9 +3,9 @@
   min-height: 100vh;
   width: 100%;
   display: flex;
-  background-color: #f8fafc;
-  color: #0f172a;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--color-bg);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
 }
 
 .adm-shell svg.vfit-svg-visible {
@@ -765,7 +765,26 @@
   display: none;
 }
 
+.adm-payments-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.adm-sidebar-backdrop {
+  display: none;
+}
+
 @media (max-width: 900px) {
+  .adm-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+    background-color: rgba(15, 23, 42, 0.5);
+    backdrop-filter: blur(2px);
+  }
+
   .adm-sidebar {
     position: fixed;
     left: -268px;
@@ -785,4 +804,185 @@
     padding-left: 1rem;
     padding-right: 1rem;
   }
+}
+
+@media (max-width: 480px) {
+  .adm-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Extended Admin UI: Modals, Forms, Subtabs, Charts, Thumbnails */
+.adm-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  flex-shrink: 0;
+}
+
+.adm-subtabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.adm-subtab {
+  padding: 0.42rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  color: #475569;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.adm-subtab:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+.adm-subtab.active {
+  background-color: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+}
+
+.adm-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background-color: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.adm-modal {
+  width: 100%;
+  max-width: 540px;
+  max-height: 90vh;
+  background-color: #ffffff;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.adm-modal--wide {
+  max-width: 780px;
+}
+
+.adm-modal-head {
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.adm-modal-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.adm-modal-body {
+  padding: 1.15rem 1.25rem;
+  overflow-y: auto;
+}
+
+.adm-modal-foot {
+  margin-top: 1.15rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+.adm-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.75rem;
+}
+
+.adm-code-area {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.adm-code-pre {
+  margin: 0;
+  padding: 0.75rem;
+  border-radius: 8px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 0.78rem;
+  overflow-x: auto;
+}
+
+.adm-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.55rem 1rem;
+  font-size: 0.85rem;
+  color: #334155;
+  padding: 0.85rem;
+  border-radius: 8px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.adm-chart-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.35rem;
+  height: 168px;
+  padding-top: 0.75rem;
+}
+
+.adm-chart-col {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.adm-chart-bar-track {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background-color: #f1f5f9;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.adm-chart-bar-fill {
+  width: 100%;
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  border-radius: 6px 6px 0 0;
+  transition: height 0.25s ease;
+}
+
+.adm-chart-label {
+  font-size: 0.66rem;
+  color: #64748b;
+  white-space: nowrap;
 }

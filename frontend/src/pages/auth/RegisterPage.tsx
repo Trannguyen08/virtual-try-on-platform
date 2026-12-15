@@ -148,14 +148,14 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
             <div className="vfit-input-wrapper">
               <input
                 id="register-email"
-                name="vfit_field_reg_account"
-                type="text"
+                name="email"
+                type="email"
                 className="vfit-input-field"
-                placeholder="example@gmail.com"
+                placeholder="example@gmail.com…"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                autoComplete="one-time-code"
+                autoComplete="email"
                 spellCheck={false}
                 autoCapitalize="none"
               />
@@ -171,14 +171,14 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
             <div className="vfit-input-wrapper">
               <input
                 id="register-password"
-                name="vfit_secret_reg_key"
-                type="text"
-                className={`vfit-input-field${!showPassword ? ' vfit-password-masked' : ''}`}
-                placeholder="•••••••••••"
+                name="new-password"
+                type={showPassword ? 'text' : 'password'}
+                className="vfit-input-field"
+                placeholder="Tối thiểu 8 ký tự…"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                autoComplete="one-time-code"
+                autoComplete="new-password"
                 spellCheck={false}
                 autoCapitalize="none"
               />
@@ -204,14 +204,14 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
             <div className="vfit-input-wrapper">
               <input
                 id="register-confirm-password"
-                name="vfit_secret_reg_confirm"
-                type="text"
-                className={`vfit-input-field${!showConfirmPassword ? ' vfit-password-masked' : ''}`}
-                placeholder="•••••••••••"
+                name="confirm-password"
+                type={showConfirmPassword ? 'text' : 'password'}
+                className="vfit-input-field"
+                placeholder="Nhập lại mật khẩu…"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
-                autoComplete="one-time-code"
+                autoComplete="new-password"
                 spellCheck={false}
                 autoCapitalize="none"
               />
@@ -252,14 +252,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
               required
             />
             <span style={{ fontSize: '0.85rem' }}>
-              Tôi đồng ý với{' '}
-              <a href="#terms" className="vfit-link">
-                Điều khoản dịch vụ
-              </a>{' '}
-              &{' '}
-              <a href="#privacy" className="vfit-link">
-                Chính sách bảo mật
-              </a>
+              Tôi đồng ý với Điều khoản sử dụng dịch vụ và Chính sách bảo vệ dữ liệu tài khoản của AI TRY-ON.
             </span>
           </label>
         </div>

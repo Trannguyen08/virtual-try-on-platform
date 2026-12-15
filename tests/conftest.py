@@ -16,20 +16,25 @@ def isolated_main_database(tmp_path, monkeypatch):
     url = f"sqlite+pysqlite:///{(tmp_path / 'main.sqlite3').as_posix()}"
     monkeypatch.setenv("DATABASE_URL", url)
     monkeypatch.setenv("ENABLE_MOCK_TRYON", "1")
+    monkeypatch.setenv("REDIS_URL", "")
     engine = make_engine(url)
-    Base.metadata.create_all(engine)
+    from alembic import command
+    from alembic.config import Config
+    command.upgrade(Config("alembic.ini"), "head")
     engine.dispose()
 
 
 @pytest.fixture
 def app(isolated_main_database):
     # Isolated stores and deterministic CORS regardless of the developer environment.
-    return create_app(Settings(cors_origins=("http://localhost:5173",)))
+    return create_app(Settings(cors_origins=("http://localhost:5173",), redis_url=""))
 
 
 @pytest.fixture
 def client(app):
     with TestClient(app) as test_client:
+        from tests.phase0_helpers import authenticate
+        authenticate(test_client)
         yield test_client
 
 

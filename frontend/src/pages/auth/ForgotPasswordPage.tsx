@@ -144,14 +144,14 @@ export const ForgotPasswordPage: React.FC<ForgotPasswordPageProps> = ({
             <div className="vfit-input-wrapper">
               <input
                 id="forgot-email"
-                name="vfit_field_forgot_account"
-                type="text"
+                name="email"
+                type="email"
                 className="vfit-input-field"
-                placeholder="example@gmail.com"
+                placeholder="example@gmail.com…"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                autoComplete="one-time-code"
+                autoComplete="email"
                 spellCheck={false}
                 autoCapitalize="none"
               />
@@ -195,14 +195,14 @@ export const ForgotPasswordPage: React.FC<ForgotPasswordPageProps> = ({
             <div className="vfit-input-wrapper">
               <input
                 id="reset-new-password"
-                name="vfit_secret_reset_key"
-                type="text"
-                className={`vfit-input-field${!showPassword ? ' vfit-password-masked' : ''}`}
-                placeholder="Tối thiểu 8 ký tự, hoa/thường/số/đặc biệt"
+                name="new-password"
+                type={showPassword ? 'text' : 'password'}
+                className="vfit-input-field"
+                placeholder="Tối thiểu 8 ký tự, hoa/thường/số/đặc biệt…"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 required
-                autoComplete="one-time-code"
+                autoComplete="new-password"
                 spellCheck={false}
                 autoCapitalize="none"
               />
@@ -228,14 +228,14 @@ export const ForgotPasswordPage: React.FC<ForgotPasswordPageProps> = ({
             <div className="vfit-input-wrapper">
               <input
                 id="reset-confirm-password"
-                name="vfit_secret_reset_confirm"
-                type="text"
-                className={`vfit-input-field${!showConfirmPassword ? ' vfit-password-masked' : ''}`}
-                placeholder="•••••••••••"
+                name="confirm-password"
+                type={showConfirmPassword ? 'text' : 'password'}
+                className="vfit-input-field"
+                placeholder="Nhập lại mật khẩu mới…"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
-                autoComplete="one-time-code"
+                autoComplete="new-password"
                 spellCheck={false}
                 autoCapitalize="none"
               />

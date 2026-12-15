@@ -29,6 +29,8 @@ def _sec_client(tmp_path: Path) -> tuple[TestClient, object, Settings]:
         auth_rate_limit_window_seconds=60,
         auth_max_failed_attempts=4,
     )
+    from tests.phase0_helpers import migrate
+    migrate(settings.database_url)
     app = create_app(settings=settings)
     return TestClient(app), app, settings
 

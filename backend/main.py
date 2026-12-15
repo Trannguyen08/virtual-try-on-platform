@@ -20,8 +20,10 @@ from backend.api import (
     products,
     tryon,
 )
+from backend.api import admin_dashboard, commerce, shopping, orders
 from backend.core.config import Settings
 from backend.core.errors import register_error_handlers
+from backend.core.oauth_logging import configure_oauth_access_log_redaction
 from backend.core.rate_limit import RateLimiter
 from backend.db.repository import AssetRepository, BodyRepository, ImageTryOnRepository, JobRepository
 from backend.db.session import make_engine, make_session_factory
@@ -49,6 +51,7 @@ def create_app(
     google_verifier: GoogleTokenVerifier | None = None,
     cache_service: CacheService | None = None,
 ) -> FastAPI:
+    configure_oauth_access_log_redaction()
     settings = settings or Settings()
     engine = make_engine(settings.database_url)
     sessions = make_session_factory(engine)
@@ -61,11 +64,11 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         try:
-            from backend.db.models import Base
+            from backend.db.schema import require_current_schema
 
             step_started = perf_counter()
             startup_logger.info("Startup: checking database schema")
-            Base.metadata.create_all(engine)
+            require_current_schema(engine)
             startup_logger.info("Startup: database schema ready in %.2fs", perf_counter() - step_started)
 
             step_started = perf_counter()
@@ -77,8 +80,8 @@ def create_app(
             startup_logger.info("Startup: seeding real brand products into PostgreSQL")
             from backend.db.seed_products import seed_products
             with sessions() as session:
-                seeded_count = seed_products(session, update_existing=False)
-            startup_logger.info("Startup: seeded %d products in %.2fs", seeded_count, perf_counter() - step_started)
+                seeded_count = seed_products(session)
+            startup_logger.info("Startup: seed result %s in %.2fs", seeded_count, perf_counter() - step_started)
 
             step_started = perf_counter()
             startup_logger.info("Startup: initializing Garment 3D")
@@ -130,20 +133,30 @@ def create_app(
         if request.url.path.startswith("/api/auth"):
             response.headers.setdefault("Cache-Control", "no-store")
             response.headers.setdefault("Pragma", "no-cache")
+        if any(part in request.url.path for part in ("/body-builder/", "/image-jobs", "/garment3d/", "/api/v1/cart", "/api/v1/addresses", "/api/v1/orders", "/api/v1/checkout", "/api/v1/admin/")):
+            response.headers["Cache-Control"] = "private, no-store"
         return response
 
     app.add_middleware(
         CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=True,
-        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "Authorization"],
+        allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+        allow_headers=["Content-Type", "Authorization", "Idempotency-Key"],
     )
     register_error_handlers(app)
-    app.include_router(health.router)   
+    app.include_router(admin_dashboard.router, prefix="/api/v1")
+    app.include_router(orders.router, prefix="/api/v1")
+    app.include_router(commerce.router, prefix="/api/v1")
+    app.include_router(shopping.router, prefix="/api/v1")
+    app.include_router(health.router)
     for router in (fit.router, fit_v2.router, auth.router, ai.router, ar_vton.router, products.router, garments.router, tryon.router, image_tryon.router,
                    jobs.router, assets.router, body_builder.router):
         app.include_router(router, prefix="/api")
     app.include_router(ai.router, prefix="/api/v1")
     app.include_router(products.router, prefix="/api/v1")
+    garment_app.state.settings = settings
+    garment_app.state.sessions = sessions
+    garment_app.state.rate_limiter = app.state.rate_limiter
+    register_error_handlers(garment_app)
     app.mount("/garment3d", garment_app)
     return app
 

@@ -5,14 +5,18 @@ Cung cấp các endpoint:
 - GET /api/v1/products/{id}: Lấy chi tiết thông số sản phẩm, bảng size và độ co giãn vải.
 """
 
+import re
+from pathlib import Path
 from typing import Annotated, Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from backend.api.dependencies import get_db
 from backend.db.models import ProductRecord
 from backend.schemas.common import SuccessResponse
+from backend.core.money import money_string
 
 
 router = APIRouter(prefix="/products", tags=["products"])
@@ -25,8 +29,8 @@ class ProductResponseSchema(BaseModel):
     brand: str
     category: str
     gender: str
-    price: int
-    original_price: Optional[int] = None
+    price: str
+    original_price: Optional[str] = None
     material: str
     stretch_factor: float
     size_chart: Dict[str, Dict[str, float]]
@@ -64,8 +68,8 @@ def list_products(
             brand=r.brand,
             category=r.category,
             gender=r.gender,
-            price=r.price,
-            original_price=r.original_price,
+            price=money_string(r.price),
+            original_price=money_string(r.original_price) if r.original_price is not None else None,
             material=r.material,
             stretch_factor=r.stretch_factor,
             size_chart=r.size_chart,
@@ -80,6 +84,21 @@ def list_products(
     ]
 
     return SuccessResponse(data=results)
+
+
+_SAFE_IMAGE_NAME_RE = re.compile(r"^[a-f0-9]{32}\.(png|jpg|webp)$")
+
+
+@router.get("/images/{filename}")
+def get_uploaded_product_image(filename: str, request: Request):
+    """Phục vụ ảnh sản phẩm do Admin tải lên từ thư mục managed_asset_dir/product_images."""
+    if not _SAFE_IMAGE_NAME_RE.match(filename):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy ảnh sản phẩm.")
+    upload_dir: Path = (request.app.state.settings.managed_asset_dir / "product_images").resolve()
+    target = (upload_dir / filename).resolve()
+    if not target.is_relative_to(upload_dir) or not target.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy ảnh sản phẩm.")
+    return FileResponse(target)
 
 
 @router.get("/{product_id}", response_model=SuccessResponse[ProductResponseSchema])
@@ -102,8 +121,8 @@ def get_product(
             brand=record.brand,
             category=record.category,
             gender=record.gender,
-            price=record.price,
-            original_price=record.original_price,
+            price=money_string(record.price),
+            original_price=money_string(record.original_price) if record.original_price is not None else None,
             material=record.material,
             stretch_factor=record.stretch_factor,
             size_chart=record.size_chart,

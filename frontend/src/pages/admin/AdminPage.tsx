@@ -3,24 +3,35 @@ import {
   Activity,
   AlertTriangle,
   ArrowRight,
+  Boxes,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Cpu,
   Database,
+  Download,
   ExternalLink,
+  Eye,
   LayoutDashboard,
   Lock,
   LockOpen,
   LogOut,
   Menu,
+  Package,
   RefreshCw,
   Search,
+  Shield,
   ShieldAlert,
+  TrendingUp,
   UserCheck,
+  UserPlus,
   Users,
   UserX,
+  X,
 } from 'lucide-react';
+import { adminApi, AdminAnalyticsResponse, AdminUserSummary, downloadCsv } from '../../api/adminApi';
 import { authService } from '../../api/authService';
+import { formatMoney } from '../../api/money';
 import {
   AdminOverviewStats,
   AdminUser,
@@ -29,13 +40,30 @@ import {
 } from '../../api/authTypes';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
+import { AdminInventory } from './AdminInventory';
+import { AdminJobs } from './AdminJobs';
+import { AdminPayments } from './AdminPayments';
+import { AdminProducts } from './AdminProducts';
+import { Avatar } from '../../components/ui/Avatar';
 
-type AdminSection = 'overview' | 'users' | 'logs' | 'security';
+type AdminSection =
+  | 'overview'
+  | 'products'
+  | 'inventory'
+  | 'payments'
+  | 'jobs'
+  | 'users'
+  | 'logs'
+  | 'security';
 
 const PAGE_SIZE = 10;
 
 const ADMIN_SECTION_PATHS: Record<AdminSection, string> = {
   overview: '/admin/overview',
+  products: '/admin/products',
+  inventory: '/admin/inventory',
+  payments: '/admin/payments',
+  jobs: '/admin/jobs',
   users: '/admin/users',
   logs: '/admin/logs',
   security: '/admin/security',
@@ -64,9 +92,13 @@ function readAdminRouteState(): {
   const params = new URLSearchParams(window.location.search);
 
   let section: AdminSection = 'overview';
-  if (path === '/admin/users') section = 'users';
+  if (path === '/admin/products') section = 'products';
+  else if (path === '/admin/inventory') section = 'inventory';
+  else if (path === '/admin/jobs') section = 'jobs';
+  else if (path === '/admin/users') section = 'users';
   else if (path === '/admin/logs') section = 'logs';
   else if (path === '/admin/security') section = 'security';
+  else if (path === '/admin/payments') section = 'payments';
   else section = 'overview';
 
   const roleParam = params.get('role');
@@ -160,11 +192,27 @@ const EMPTY_LOGS_PAGE: PaginatedResponse<AuditLogItem> = {
 const SECTION_META: Record<AdminSection, { title: string; subtitle: string }> = {
   overview: {
     title: 'Tổng quan Hệ thống',
-    subtitle: 'Phân bố người dùng, tỷ lệ xác thực và nhật ký hoạt động gần nhất',
+    subtitle: 'Doanh thu, đơn hàng, tồn kho, lượt thử đồ 3D/AI và nhật ký hoạt động gần nhất',
+  },
+  products: {
+    title: 'Quản lý Sản phẩm',
+    subtitle: 'Thêm/sửa sản phẩm thương mại, bảng Size Chart theo cm và liên kết Asset 3D',
+  },
+  inventory: {
+    title: 'Kho & Biến thể (SKU)',
+    subtitle: 'Quản lý biến thể size/màu, nhập-xuất kho và theo dõi cảnh báo sắp hết hàng',
+  },
+  payments: {
+    title: 'Đơn hàng & Thanh toán',
+    subtitle: 'Theo dõi vòng đời đơn hàng, xác nhận thu COD, hoàn tiền và đối soát',
+  },
+  jobs: {
+    title: 'Giám sát Hàng đợi 3D / AI',
+    subtitle: 'Theo dõi job tạo Body 3D, thử đồ từ ảnh và xử lý Fit theo thời gian thực',
   },
   users: {
     title: 'Quản lý Người dùng',
-    subtitle: 'Tìm kiếm, lọc tài khoản và thao tác khóa / mở khóa nhanh',
+    subtitle: 'Tìm kiếm, xem hồ sơ chi tiết, phân quyền và khóa / mở khóa tài khoản',
   },
   logs: {
     title: 'Nhật ký Bảo mật',
@@ -200,6 +248,16 @@ const EVENT_LABELS: Record<string, string> = {
   change_password_failed: 'Đổi mật khẩu sai MK cũ',
   admin_user_status_changed: 'Admin đổi trạng thái tài khoản',
   admin_user_unlocked: 'Admin mở khóa tài khoản',
+  admin_user_role_changed: 'Admin thay đổi phân quyền',
+  admin_user_created: 'Admin tạo tài khoản mới',
+  admin_product_created: 'Admin tạo sản phẩm mới',
+  admin_product_updated: 'Admin cập nhật sản phẩm',
+  admin_product_status_changed: 'Admin đổi trạng thái sản phẩm',
+  admin_product_image_uploaded: 'Admin tải ảnh sản phẩm',
+  admin_job_retried: 'Admin thử lại job 3D',
+  admin_job_cancelled: 'Admin hủy job 3D',
+  'commerce.variant.created': 'Admin tạo biến thể SKU',
+  'commerce.variant.updated': 'Admin cập nhật biến thể SKU',
 };
 
 function formatEventLabel(eventType: string): string {
@@ -380,6 +438,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [overview, setOverview] = useState<AdminOverviewStats | null>(null);
+  const [analytics, setAnalytics] = useState<AdminAnalyticsResponse | null>(null);
+  const [userSummary, setUserSummary] = useState<AdminUserSummary | null>(null);
+  const [loadingUserSummary, setLoadingUserSummary] = useState(false);
+  const [createUserOpen, setCreateUserOpen] = useState(false);
+  const [newUserName, setNewUserName] = useState('');
+  const [newUserEmail, setNewUserEmail] = useState('');
+  const [newUserPassword, setNewUserPassword] = useState('');
+  const [newUserRole, setNewUserRole] = useState<'user' | 'admin'>('user');
+  const [newUserVerified, setNewUserVerified] = useState(true);
+  const [creatingUser, setCreatingUser] = useState(false);
+  const [createUserError, setCreateUserError] = useState('');
   const [usersData, setUsersData] = useState<PaginatedResponse<AdminUser>>(EMPTY_USERS_PAGE);
   const [logsData, setLogsData] = useState<PaginatedResponse<AuditLogItem>>(EMPTY_LOGS_PAGE);
   const [lockedUsersData, setLockedUsersData] = useState<PaginatedResponse<AdminUser>>(EMPTY_USERS_PAGE);
@@ -515,8 +584,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const loadOverview = useCallback(async () => {
     if (!isAdmin) return;
     try {
-      const stats = await authService.adminGetOverview(token);
+      const [stats, biz] = await Promise.all([
+        authService.adminGetOverview(token),
+        adminApi.getAnalytics(14).catch(() => null),
+      ]);
       setOverview(stats);
+      if (biz) setAnalytics(biz);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Không thể tải thống kê tổng quan.';
       showToast(msg, 'error', 4000);
@@ -695,6 +768,76 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   };
 
+  const handleToggleRole = async (target: AdminUser) => {
+    const nextRole = target.role === 'admin' ? 'user' : 'admin';
+    const label = nextRole === 'admin' ? 'Quản trị viên (Admin)' : 'Thành viên (User)';
+    if (!window.confirm(`Chuyển vai trò của ${target.email} sang ${label}?`)) return;
+    setBusyUserId(target.id);
+    try {
+      await adminApi.updateUserRole(target.id, nextRole);
+      showToast(`Đã chuyển ${target.email} thành ${label}.`, 'success', 4000);
+      await refreshActiveSection();
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Đổi phân quyền thất bại.', 'error', 4000);
+    } finally {
+      setBusyUserId(null);
+    }
+  };
+
+  const handleOpenUserSummary = async (target: AdminUser) => {
+    setLoadingUserSummary(true);
+    try {
+      const summary = await adminApi.getUserSummary(target.id);
+      setUserSummary(summary);
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Không thể tải hồ sơ người dùng.', 'error', 4000);
+    } finally {
+      setLoadingUserSummary(false);
+    }
+  };
+
+  const handleCreateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreateUserError('');
+    setCreatingUser(true);
+    try {
+      const created = await adminApi.createUser({
+        full_name: newUserName.trim(),
+        email: newUserEmail.trim(),
+        password: newUserPassword,
+        role: newUserRole,
+        is_verified: newUserVerified,
+      });
+      showToast(`Đã tạo tài khoản ${created.email} (${created.role}).`, 'success', 4000);
+      setCreateUserOpen(false);
+      setNewUserName('');
+      setNewUserEmail('');
+      setNewUserPassword('');
+      setNewUserRole('user');
+      setNewUserVerified(true);
+      await refreshActiveSection();
+    } catch (err: unknown) {
+      setCreateUserError(err instanceof Error ? err.message : 'Không thể tạo tài khoản.');
+    } finally {
+      setCreatingUser(false);
+    }
+  };
+
+  const handleExportLogsCsv = () => {
+    downloadCsv(
+      `audit-logs-page-${logsData.page}.csv`,
+      ['Thời gian', 'Hoạt động', 'Tài khoản', 'Kết quả', 'IP', 'Diễn giải'],
+      logsData.items.map((log) => [
+        new Date(log.created_at).toLocaleString('vi-VN'),
+        formatEventLabel(log.event_type),
+        resolveLogEmail(log),
+        log.success ? 'Thành công' : 'Thất bại',
+        formatIpLabel(log.ip_address),
+        formatAuditDetail(log.event_type, log.detail, usersById),
+      ]),
+    );
+  };
+
   const handleAdminLogout = async () => {
     await logout();
     if (onLogoutRedirect) {
@@ -744,6 +887,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
   return (
     <div className="adm-shell">
+      {sidebarOpen ? (
+        <div
+          className="adm-sidebar-backdrop"
+          aria-hidden="true"
+          onClick={() => setSidebarOpen(false)}
+        />
+      ) : null}
       {/* Sidebar */}
       <aside className={`adm-sidebar${sidebarOpen ? ' open' : ''}`} aria-label="Menu quản trị">
         <div>
@@ -756,7 +906,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </div>
 
           <nav className="adm-nav-group">
-            <div className="adm-nav-label">Quản trị</div>
+            <div className="adm-nav-label">Kinh doanh & 3D</div>
 
             <button
               type="button"
@@ -769,6 +919,63 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 <span>Tổng quan</span>
               </span>
             </button>
+
+            <button
+              type="button"
+              className={`adm-nav-item ${section === 'products' ? 'active' : ''}`}
+              onClick={() => selectSection('products')}
+              data-testid="admin-nav-products"
+            >
+              <span className="adm-nav-left">
+                <Package className="vfit-svg-visible" size={17} />
+                <span>Sản phẩm</span>
+              </span>
+              {analytics ? <span className="adm-nav-count">{analytics.catalog.total_products}</span> : null}
+            </button>
+
+            <button
+              type="button"
+              className={`adm-nav-item ${section === 'inventory' ? 'active' : ''}`}
+              onClick={() => selectSection('inventory')}
+              data-testid="admin-nav-inventory"
+            >
+              <span className="adm-nav-left">
+                <Boxes className="vfit-svg-visible" size={17} />
+                <span>Kho & Biến thể</span>
+              </span>
+              {analytics && (analytics.catalog.low_stock_variants + analytics.catalog.out_of_stock_variants) > 0 ? (
+                <span className="adm-nav-count alert">
+                  {analytics.catalog.low_stock_variants + analytics.catalog.out_of_stock_variants}
+                </span>
+              ) : null}
+            </button>
+
+            <button
+              type="button"
+              className={`adm-nav-item ${section === 'payments' ? 'active' : ''}`}
+              onClick={() => selectSection('payments')}
+              data-testid="admin-nav-payments"
+            >
+              <span className="adm-nav-left">
+                <Database className="vfit-svg-visible" size={17} />
+                <span>Đơn hàng & Thanh toán</span>
+              </span>
+              {analytics ? <span className="adm-nav-count">{analytics.commerce.total_orders}</span> : null}
+            </button>
+
+            <button
+              type="button"
+              className={`adm-nav-item ${section === 'jobs' ? 'active' : ''}`}
+              onClick={() => selectSection('jobs')}
+              data-testid="admin-nav-jobs"
+            >
+              <span className="adm-nav-left">
+                <Cpu className="vfit-svg-visible" size={17} />
+                <span>Giám sát 3D / AI</span>
+              </span>
+            </button>
+
+            <div className="adm-nav-label" style={{ marginTop: '0.85rem' }}>Hệ thống & Bảo mật</div>
 
             <button
               type="button"
@@ -816,7 +1023,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         {/* Sidebar Footer */}
         <div className="adm-sidebar-footer">
           <div className="adm-profile-chip">
-            <img src={user.avatarUrl || undefined} alt={user.name} />
+            <Avatar src={user.avatarUrl} name={user.name} size={36} />
             <div style={{ minWidth: 0 }}>
               <div className="adm-profile-name">{user.name}</div>
               <div className="adm-profile-email">{user.email}</div>
@@ -935,8 +1142,137 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             </div>
           </div>
 
+          {section === 'products' && <AdminProducts />}
+          {section === 'inventory' && <AdminInventory />}
+          {section === 'payments' && <AdminPayments />}
+          {section === 'jobs' && <AdminJobs />}
           {/* SECTION 1: OVERVIEW */}
           {section === 'overview' && (
+            <>
+              {analytics ? (
+                <>
+                  <div className="adm-kpi-grid" style={{ marginBottom: '1.15rem' }}>
+                    <div className="adm-kpi-card">
+                      <div>
+                        <div className="adm-kpi-label">Doanh thu đã thu</div>
+                        <div className="adm-kpi-value" style={{ fontSize: '1.25rem' }}>
+                          {formatMoney(analytics.commerce.paid_revenue)}
+                        </div>
+                      </div>
+                      <div className="adm-kpi-icon emerald">
+                        <TrendingUp className="vfit-svg-visible" size={18} />
+                      </div>
+                    </div>
+
+                    <div className="adm-kpi-card">
+                      <div>
+                        <div className="adm-kpi-label">Tổng đơn hàng</div>
+                        <div className="adm-kpi-value">{analytics.commerce.total_orders}</div>
+                      </div>
+                      <div className="adm-kpi-icon slate">
+                        <Database className="vfit-svg-visible" size={18} />
+                      </div>
+                    </div>
+
+                    <div className="adm-kpi-card">
+                      <div>
+                        <div className="adm-kpi-label">SKU sắp hết / hết</div>
+                        <div className="adm-kpi-value">
+                          {analytics.catalog.low_stock_variants + analytics.catalog.out_of_stock_variants}
+                        </div>
+                      </div>
+                      <div className="adm-kpi-icon amber">
+                        <Boxes className="vfit-svg-visible" size={18} />
+                      </div>
+                    </div>
+
+                    <div className="adm-kpi-card">
+                      <div>
+                        <div className="adm-kpi-label">Lượt Try-On 3D / Body</div>
+                        <div className="adm-kpi-value">
+                          {analytics.tryon.image_tryon_jobs_total + analytics.tryon.tryon_jobs_total + analytics.tryon.bodies_total}
+                        </div>
+                      </div>
+                      <div className="adm-kpi-icon slate">
+                        <Cpu className="vfit-svg-visible" size={18} />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="adm-overview-grid" style={{ marginBottom: '1.15rem' }}>
+                    <div className="adm-panel">
+                      <div className="adm-panel-head">
+                        <div>
+                          <h2 className="adm-panel-title">Doanh thu {analytics.days} ngày gần nhất</h2>
+                          <p className="adm-panel-sub">Tổng GMV (không tính đơn hủy): {formatMoney(analytics.commerce.gmv_non_cancelled)}</p>
+                        </div>
+                      </div>
+                      {(() => {
+                        const maxRev = Math.max(
+                          1,
+                          ...analytics.commerce.daily_series.map((d) => Number(d.revenue) || 0),
+                        );
+                        return (
+                          <div className="adm-chart-bars" aria-label="Biểu đồ doanh thu theo ngày">
+                            {analytics.commerce.daily_series.map((d) => {
+                              const val = Number(d.revenue) || 0;
+                              const hPct = val > 0 ? Math.max(8, Math.round((val / maxRev) * 100)) : 3;
+                              return (
+                                <div
+                                  key={d.date}
+                                  className="adm-chart-col"
+                                  title={`${d.date}: ${formatMoney(d.revenue)} (${d.orders} đơn)`}
+                                >
+                                  <div className="adm-chart-bar-track">
+                                    <div className="adm-chart-bar-fill" style={{ height: `${hPct}%` }} />
+                                  </div>
+                                  <span className="adm-chart-label">{d.date.slice(5)}</span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    <div className="adm-panel">
+                      <div className="adm-panel-head">
+                        <div>
+                          <h2 className="adm-panel-title">Sản phẩm bán chạy & Try-On</h2>
+                          <p className="adm-panel-sub">
+                            Body 3D: {analytics.tryon.bodies_total} · Image Try-On: {analytics.tryon.image_tryon_jobs_total} · Fit Job: {analytics.tryon.tryon_jobs_total}
+                          </p>
+                        </div>
+                      </div>
+                      {analytics.commerce.top_products.length === 0 ? (
+                        <div className="adm-empty-box">Chưa có dữ liệu đơn hàng bán chạy.</div>
+                      ) : (
+                        <div className="adm-table-wrap">
+                          <table className="adm-table">
+                            <thead>
+                              <tr>
+                                <th>Sản phẩm</th>
+                                <th>SL bán</th>
+                                <th>Doanh thu</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {analytics.commerce.top_products.map((tp) => (
+                                <tr key={tp.product_name}>
+                                  <td>{tp.product_name}</td>
+                                  <td><strong>{tp.units_sold}</strong></td>
+                                  <td style={{ whiteSpace: 'nowrap' }}>{formatMoney(tp.revenue)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </>
+              ) : null}
+
             <div className="adm-overview-grid">
               <div className="adm-panel">
                 <div className="adm-panel-head">
@@ -1035,6 +1371,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 </div>
               </div>
             </div>
+            </>
           )}
 
           {/* SECTION 2: USERS */}
@@ -1083,6 +1420,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     <option value="active">Đang hoạt động</option>
                     <option value="disabled">Đã vô hiệu hóa</option>
                   </select>
+                  <button
+                    type="button"
+                    className="ds-btn ds-btn--primary ds-btn--sm"
+                    onClick={() => {
+                      setCreateUserError('');
+                      setCreateUserOpen(true);
+                    }}
+                  >
+                    <UserPlus size={14} aria-hidden="true" />
+                    <span>Tạo tài khoản</span>
+                  </button>
                 </div>
               </div>
 
@@ -1107,11 +1455,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         <tr key={u.id}>
                           <td>
                             <div className="adm-user-cell">
-                              <img
-                                src={u.avatarUrl || undefined}
-                                alt={u.name}
-                                className="adm-user-avatar"
-                              />
+                              <Avatar src={u.avatarUrl} name={u.name} size={36} />
                               <div>
                                 <div className="adm-user-name">{u.name}</div>
                                 <div className="adm-user-email">{u.email}</div>
@@ -1147,6 +1491,32 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                           </td>
                           <td>
                             <div className="adm-actions">
+                              <button
+                                type="button"
+                                className="adm-icon-btn"
+                                disabled={loadingUserSummary}
+                                onClick={() => void handleOpenUserSummary(u)}
+                                title="Xem hồ sơ & đơn hàng"
+                                aria-label={`Chi tiết ${u.email}`}
+                              >
+                                <Eye className="vfit-svg-visible" size={16} />
+                              </button>
+                              <button
+                                type="button"
+                                className="adm-icon-btn"
+                                disabled={busyUserId === u.id || isSelf}
+                                onClick={() => void handleToggleRole(u)}
+                                title={
+                                  isSelf
+                                    ? 'Không thể tự đổi quyền chính mình'
+                                    : u.role === 'admin'
+                                      ? 'Hạ xuống Thành viên'
+                                      : 'Nâng lên Quản trị viên'
+                                }
+                                aria-label={`Đổi quyền ${u.email}`}
+                              >
+                                <Shield className="vfit-svg-visible" size={16} />
+                              </button>
                               {isLocked && (
                                 <button
                                   type="button"
@@ -1247,6 +1617,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     <option value="ok">Thành công</option>
                     <option value="fail">Thất bại</option>
                   </select>
+                  <button
+                    type="button"
+                    className="ds-btn ds-btn--secondary ds-btn--sm"
+                    disabled={!logsData.items.length}
+                    onClick={handleExportLogsCsv}
+                  >
+                    <Download size={14} aria-hidden="true" />
+                    <span>Xuất CSV</span>
+                  </button>
                 </div>
               </div>
 
@@ -1431,6 +1810,162 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           )}
         </main>
       </div>
+
+      {createUserOpen ? (
+        <div className="adm-modal-backdrop" role="dialog" aria-modal="true" aria-label="Tạo tài khoản mới">
+          <div className="adm-modal">
+            <div className="adm-modal-head">
+              <h3>Tạo tài khoản mới</h3>
+              <button type="button" className="adm-icon-btn" onClick={() => setCreateUserOpen(false)} aria-label="Đóng">
+                <X size={16} />
+              </button>
+            </div>
+            <form onSubmit={(e) => void handleCreateUser(e)} className="adm-modal-body">
+              {createUserError ? <p className="ds-alert ds-alert--error">{createUserError}</p> : null}
+
+              <div className="ds-field">
+                <label className="ds-label">Họ và tên</label>
+                <input
+                  className="ds-input"
+                  required
+                  minLength={2}
+                  placeholder="Ví dụ: Nguyễn Văn A"
+                  value={newUserName}
+                  onChange={(e) => setNewUserName(e.target.value)}
+                />
+              </div>
+              <div className="ds-field" style={{ marginTop: '0.65rem' }}>
+                <label className="ds-label">Email đăng nhập</label>
+                <input
+                  type="email"
+                  className="ds-input"
+                  required
+                  placeholder="user@example.com"
+                  value={newUserEmail}
+                  onChange={(e) => setNewUserEmail(e.target.value)}
+                />
+              </div>
+              <div className="ds-field" style={{ marginTop: '0.65rem' }}>
+                <label className="ds-label">Mật khẩu (tối thiểu 8 ký tự, gồm hoa/thường/số/ký tự đặc biệt)</label>
+                <input
+                  type="password"
+                  className="ds-input"
+                  required
+                  minLength={8}
+                  placeholder="VD: TryOn@2026!"
+                  value={newUserPassword}
+                  onChange={(e) => setNewUserPassword(e.target.value)}
+                />
+              </div>
+              <div className="ds-field" style={{ marginTop: '0.65rem' }}>
+                <label className="ds-label">Vai trò</label>
+                <select
+                  className="ds-select"
+                  value={newUserRole}
+                  onChange={(e) => setNewUserRole(e.target.value as 'user' | 'admin')}
+                >
+                  <option value="user">Thành viên (User)</option>
+                  <option value="admin">Quản trị viên (Admin)</option>
+                </select>
+              </div>
+
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.75rem', fontSize: '0.85rem' }}>
+                <input
+                  type="checkbox"
+                  checked={newUserVerified}
+                  onChange={(e) => setNewUserVerified(e.target.checked)}
+                />
+                <span>Đánh dấu đã xác thực email (không cần OTP)</span>
+              </label>
+
+              <div className="adm-modal-foot">
+                <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={() => setCreateUserOpen(false)}>
+                  Hủy
+                </button>
+                <button type="submit" className="ds-btn ds-btn--primary ds-btn--sm" disabled={creatingUser}>
+                  {creatingUser ? 'Đang tạo…' : 'Tạo tài khoản'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+
+      {userSummary ? (
+        <div className="adm-modal-backdrop" role="dialog" aria-modal="true" aria-label="Chi tiết người dùng">
+          <div className="adm-modal adm-modal--wide">
+            <div className="adm-modal-head">
+              <h3>Hồ sơ người dùng: {userSummary.name}</h3>
+              <button type="button" className="adm-icon-btn" onClick={() => setUserSummary(null)} aria-label="Đóng">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="adm-modal-body">
+              <div className="adm-detail-grid">
+                <div><strong>Email:</strong> {userSummary.email}</div>
+                <div><strong>Vai trò:</strong> {formatRoleLabel(userSummary.role)}</div>
+                <div><strong>Số đơn hàng:</strong> {userSummary.orders_count}</div>
+                <div><strong>Tổng chi tiêu:</strong> {formatMoney(userSummary.total_spent)}</div>
+                <div><strong>Ngày tạo:</strong> {new Date(userSummary.created_at).toLocaleString('vi-VN')}</div>
+                <div><strong>Đăng nhập cuối:</strong> {userSummary.last_login_at ? new Date(userSummary.last_login_at).toLocaleString('vi-VN') : '—'}</div>
+              </div>
+
+              {userSummary.body_profile ? (
+                <div style={{ marginTop: '0.9rem' }}>
+                  <h4 style={{ margin: '0 0 0.35rem', fontSize: '0.85rem' }}>Hồ sơ số đo Body</h4>
+                  <pre className="adm-code-pre">{JSON.stringify(userSummary.body_profile, null, 2)}</pre>
+                </div>
+              ) : null}
+
+              <div style={{ marginTop: '0.9rem' }}>
+                <h4 style={{ margin: '0 0 0.35rem', fontSize: '0.85rem' }}>Địa chỉ giao hàng ({userSummary.addresses.length})</h4>
+                {userSummary.addresses.length === 0 ? (
+                  <p className="adm-panel-sub">Chưa lưu địa chỉ nào.</p>
+                ) : (
+                  <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.82rem', color: '#334155' }}>
+                    {userSummary.addresses.map((a) => (
+                      <li key={a.id}>
+                        <strong>{a.recipient_name}</strong> ({a.phone}) — {a.full_address}
+                        {a.is_default ? ' [Mặc định]' : ''}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div style={{ marginTop: '0.9rem' }}>
+                <h4 style={{ margin: '0 0 0.35rem', fontSize: '0.85rem' }}>Đơn hàng gần nhất</h4>
+                {userSummary.recent_orders.length === 0 ? (
+                  <p className="adm-panel-sub">Chưa có đơn hàng nào.</p>
+                ) : (
+                  <div className="adm-table-wrap">
+                    <table className="adm-table">
+                      <thead>
+                        <tr>
+                          <th>Mã đơn</th>
+                          <th>Trạng thái</th>
+                          <th>Thanh toán</th>
+                          <th>Tổng tiền</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {userSummary.recent_orders.map((o) => (
+                          <tr key={o.id}>
+                            <td><code>{o.order_number}</code></td>
+                            <td>{o.order_status}</td>
+                            <td>{o.payment_status}</td>
+                            <td>{formatMoney(o.total_amount)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 };

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hmac
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Query, Request, Response
 from fastapi.responses import RedirectResponse
@@ -53,10 +53,27 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 REFRESH_COOKIE_NAME = "vfit_refresh_token"
 GOOGLE_STATE_COOKIE_NAME = "vfit_google_oauth_state"
+GOOGLE_DIRECT_COOKIE_NAME = "vfit_google_direct_state"
+
+
+def _check_cookie_origin(request: Request) -> None:
+    """Reject cross-origin browser writes while preserving non-browser clients."""
+    origin = request.headers.get("origin")
+    base = urlsplit(str(request.base_url))
+    same_origin = f"{base.scheme}://{base.netloc}"
+    if origin and origin != same_origin and origin not in request.app.state.settings.cors_origins:
+        raise AppException(403, "INVALID_ORIGIN", "Nguồn yêu cầu không được phép.")
+    if not origin and request.headers.get("sec-fetch-site", "").lower() == "cross-site":
+        raise AppException(403, "INVALID_ORIGIN", "Nguồn yêu cầu không được phép.")
 
 
 def _set_refresh_cookie(response: Response, result: SessionTokensResult, request: Request) -> None:
     settings = request.app.state.settings
+    response.set_cookie(
+        key="vfit_asset_access", value=result.response.access_token,
+        httponly=True, secure=settings.cookie_secure, samesite="lax",
+        max_age=result.response.expires_in, path="/",
+    )
     response.set_cookie(
         key=REFRESH_COOKIE_NAME,
         value=result.refresh_token,
@@ -70,6 +87,8 @@ def _set_refresh_cookie(response: Response, result: SessionTokensResult, request
 
 def _clear_refresh_cookie(response: Response, request: Request) -> None:
     settings = request.app.state.settings
+    response.delete_cookie(key="vfit_asset_access", path="/", httponly=True,
+                           secure=settings.cookie_secure, samesite="lax")
     response.delete_cookie(
         key=REFRESH_COOKIE_NAME,
         httponly=True,
@@ -161,6 +180,7 @@ def refresh_token(
     vfit_refresh_token: str | None = Cookie(default=None),
     auth_service: AuthService = Depends(get_auth_service),
 ) -> SuccessResponse[AuthTokenResponse]:
+    _check_cookie_origin(request)
     enforce_rate_limit(request, "auth_refresh")
     result = auth_service.refresh_session(
         refresh_token=vfit_refresh_token,
@@ -179,6 +199,7 @@ def logout(
     vfit_refresh_token: str | None = Cookie(default=None),
     auth_service: AuthService = Depends(get_auth_service),
 ) -> SuccessResponse[MessageResponse]:
+    _check_cookie_origin(request)
     access_token = credentials.credentials if credentials else None
     result = auth_service.logout(
         access_token=access_token,
@@ -268,27 +289,58 @@ def google_callback(
     settings = request.app.state.settings
     frontend_base = settings.frontend_url.rstrip("/")
 
+    def redirect_error(reason: str) -> RedirectResponse:
+        qs = urlencode({"auth": "google_error", "reason": reason})
+        response = RedirectResponse(url=f"{frontend_base}/auth?{qs}", status_code=302)
+        response.delete_cookie(key=GOOGLE_STATE_COOKIE_NAME, path="/api/auth/google")
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
+
     if error:
-        qs = urlencode({"auth": "google_error", "reason": "access_denied"})
-        return RedirectResponse(url=f"{frontend_base}/auth?{qs}", status_code=302)
+        return redirect_error("access_denied")
 
     if not code or not state or not vfit_google_oauth_state:
-        qs = urlencode({"auth": "google_error", "reason": "invalid_state"})
-        return RedirectResponse(url=f"{frontend_base}/auth?{qs}", status_code=302)
+        return redirect_error("invalid_state")
 
-    if not hmac.compare_digest(state, vfit_google_oauth_state):
-        qs = urlencode({"auth": "google_error", "reason": "state_mismatch"})
-        return RedirectResponse(url=f"{frontend_base}/auth?{qs}", status_code=302)
+    if len(state) > 128 or not hmac.compare_digest(state.encode("utf-8"), vfit_google_oauth_state.encode("utf-8")):
+        return redirect_error("state_mismatch")
 
-    result = auth_service.exchange_google_code(
-        code=code,
-        ip_address=extract_client_ip(request),
-        user_agent=request.headers.get("User-Agent"),
-    )
+    oauth_state = auth_service.consume_google_state(state)
+    if oauth_state is None:
+        return redirect_error("invalid_state")
+
+    try:
+        result = auth_service.exchange_google_code(
+            code=code,
+            oauth_state=oauth_state,
+            ip_address=extract_client_ip(request),
+            user_agent=request.headers.get("User-Agent"),
+        )
+    except AppException as exc:
+        reason = {
+            "GOOGLE_ACCOUNT_LINK_REQUIRED": "account_link_required",
+            "ACCOUNT_LOCKED": "account_locked",
+            "ACCOUNT_DISABLED": "account_disabled",
+        }.get(exc.error.code, "authentication_failed")
+        return redirect_error(reason)
     resp = RedirectResponse(url=f"{frontend_base}/?auth=google_success", status_code=302)
+    resp.headers["Cache-Control"] = "no-store"
+    resp.headers["Referrer-Policy"] = "no-referrer"
     resp.delete_cookie(key=GOOGLE_STATE_COOKIE_NAME, path="/api/auth/google")
     _set_refresh_cookie(resp, result, request)
     return resp
+
+
+@router.get("/google/challenge")
+def google_direct_challenge(request: Request, response: Response, auth_service: AuthService = Depends(get_auth_service)):
+    enforce_rate_limit(request, "auth_google")
+    state, nonce = auth_service.create_google_direct_challenge()
+    response.set_cookie(GOOGLE_DIRECT_COOKIE_NAME, state, httponly=True,
+                        secure=request.app.state.settings.cookie_secure, samesite="strict",
+                        max_age=300, path="/api/auth/google")
+    response.headers["Cache-Control"] = "no-store"
+    return SuccessResponse(data={"nonce": nonce})
 
 
 @router.post("/google", response_model=SuccessResponse[AuthTokenResponse])
@@ -296,15 +348,24 @@ def google_id_token_login(
     payload: GoogleAuthRequest,
     request: Request,
     response: Response,
+    vfit_google_direct_state: str | None = Cookie(default=None),
     auth_service: AuthService = Depends(get_auth_service),
 ) -> SuccessResponse[AuthTokenResponse]:
+    _check_cookie_origin(request)
     enforce_rate_limit(request, "auth_google")
+    if not vfit_google_direct_state or len(vfit_google_direct_state) > 128:
+        raise AppException(401, "INVALID_GOOGLE_STATE", "Phiên đăng nhập Google không hợp lệ.")
+    nonce = auth_service.consume_google_direct_challenge(vfit_google_direct_state)
+    if not nonce:
+        raise AppException(401, "INVALID_GOOGLE_STATE", "Phiên đăng nhập Google không hợp lệ.")
     result = auth_service.google_authenticate(
         id_token=payload.id_token,
+        nonce=nonce,
         ip_address=extract_client_ip(request),
         user_agent=request.headers.get("User-Agent"),
     )
     _set_refresh_cookie(response, result, request)
+    response.delete_cookie(GOOGLE_DIRECT_COOKIE_NAME, path="/api/auth/google")
     return SuccessResponse(data=result.response)
 
 

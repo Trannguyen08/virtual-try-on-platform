@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useMemo } from 'react';
+import { Sparkles } from 'lucide-react';
 import { FeaturedProductsSection } from '../../components/home/FeaturedProductsSection';
 import { HeroSection } from '../../components/home/HeroSection';
 import { HowItWorksSection } from '../../components/home/HowItWorksSection';
 import { Product } from '../../data/mockProducts';
+import { useGarmentProducts } from '../../hooks/useGarmentProducts';
 
 interface HomePageProps {
   onStartTryOn: () => void;
@@ -11,105 +13,94 @@ interface HomePageProps {
   onViewProductDetail?: (product: Product) => void;
 }
 
+const QUICK_CATEGORIES: { key: Product['category']; label: string }[] = [
+  { key: 't_shirt', label: 'Áo thun' },
+  { key: 'shirt', label: 'Áo sơ mi' },
+  { key: 'jacket', label: 'Áo khoác' },
+  { key: 'pants', label: 'Quần dài & Jeans' },
+  { key: 'dress', label: 'Váy đầm' },
+];
+
 export const HomePage: React.FC<HomePageProps> = ({
   onStartTryOn,
   onExploreCatalog,
   onSelectProductForTryOn,
   onViewProductDetail,
 }) => {
+  const { products } = useGarmentProducts();
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const item of products) {
+      if (item.isCustom) continue;
+      counts[item.category] = (counts[item.category] || 0) + 1;
+    }
+    return counts;
+  }, [products]);
+
   return (
-    <div style={{ width: '100%' }}>
-      {/* 1. Hero Section */}
+    <div>
       <HeroSection
         onStartTryOn={onStartTryOn}
         onExploreCatalog={onExploreCatalog}
       />
 
-      {/* 2. How It Works (Bento Grid) */}
-      <HowItWorksSection />
+      <section className="hp-section" style={{ paddingBottom: '1rem' }}>
+        <div className="ds-container">
+          <div className="hp-section-head" style={{ marginBottom: '1.25rem' }}>
+            <div>
+              <h2 className="hp-section-title">Danh mục trang phục</h2>
+            </div>
+            <button
+              type="button"
+              className="ds-btn ds-btn--ghost ds-btn--sm"
+              onClick={onExploreCatalog}
+            >
+              Xem tất cả sản phẩm
+            </button>
+          </div>
+          <div className="hp-cat-strip">
+            {QUICK_CATEGORIES.map((cat) => (
+              <button
+                key={cat.key}
+                type="button"
+                className="hp-cat-tile"
+                onClick={onExploreCatalog}
+              >
+                <span className="hp-cat-tile-title">{cat.label}</span>
+                <span className="hp-cat-tile-count">
+                  {categoryCounts[cat.key] || 0} thiết kế
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
 
-      {/* 3. Featured Products Lookbook */}
       <FeaturedProductsSection
         onSelectProductForTryOn={onSelectProductForTryOn}
         onViewProductDetail={onViewProductDetail}
         onViewAllCatalog={onExploreCatalog}
       />
 
-      {/* 4. Bottom CTA Showcase Banner */}
-      <section className="vfit-home-cta-section" style={{ maxWidth: '1280px', margin: '2rem auto 5rem auto', padding: '0 2rem' }}>
-        <div
-          style={{
-            background: 'linear-gradient(135deg, var(--vfit-primary-container) 0%, var(--vfit-dark-primary) 100%)',
-            borderRadius: 'var(--vfit-radius-xl)',
-            padding: '3.5rem 2.5rem',
-            color: '#ffffff',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '2rem',
-            boxShadow: '0 20px 40px -10px rgba(8, 10, 97, 0.35)',
-            position: 'relative',
-            overflow: 'hidden',
-          }}
-        >
-          {/* Subtle neon glow circles inside banner */}
-          <div
-            style={{
-              position: 'absolute',
-              top: '-5rem',
-              right: '-5rem',
-              width: '18rem',
-              height: '18rem',
-              borderRadius: '50%',
-              backgroundColor: 'rgba(61, 126, 255, 0.35)',
-              filter: 'blur(50px)',
-              pointerEvents: 'none',
-            }}
-          />
+      <HowItWorksSection />
 
-          <div style={{ maxWidth: '600px', zIndex: 1 }}>
-            <span
-              style={{
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                letterSpacing: '0.1em',
-                backgroundColor: 'rgba(255, 255, 255, 0.15)',
-                padding: '0.35rem 0.85rem',
-                borderRadius: '9999px',
-                display: 'inline-block',
-                marginBottom: '1rem',
-              }}
-            >
-              Phòng Thử Đồ Cá Nhân 3D
-            </span>
-            <h2 style={{ fontSize: '2.4rem', fontWeight: 800, margin: '0 0 1rem 0', letterSpacing: '-0.025em', lineHeight: '1.2' }}>
-              Sẵn sàng tạo body và thử trang phục?
-            </h2>
-            <p style={{ color: '#cbd5e1', fontSize: '1.05rem', lineHeight: '1.6', margin: 0 }}>
-              Tạo hoặc cập nhật body 3D, tải ảnh trang phục và xem kết quả trong không gian 3D.
-            </p>
-          </div>
-
-          <div style={{ zIndex: 1 }}>
+      <section className="hp-cta-section">
+        <div className="ds-container">
+          <div className="hp-cta-panel">
+            <div className="hp-cta-copy">
+              <h2>Sẵn sàng tạo vóc dáng 3D và thử trang phục?</h2>
+              <p>
+                Thiết lập số đo cá nhân một lần để so sánh phom áo, quần và phối bộ trước khi đưa vào giỏ hàng.
+              </p>
+            </div>
             <button
               type="button"
-              className="vfit-btn-primary"
-              style={{
-                backgroundColor: '#ffffff',
-                color: 'var(--vfit-primary-container)',
-                height: '3.5rem',
-                padding: '0 2.25rem',
-                fontSize: '1rem',
-                boxShadow: '0 10px 25px rgba(0, 0, 0, 0.2)',
-              }}
+              className="ds-btn ds-btn--lg hp-cta-btn"
               onClick={onStartTryOn}
             >
-              <span>TRẢI NGHIỆM NGAY</span>
-              <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                <path d="M5 12h14M12 5l7 7-7 7" />
-              </svg>
+              <Sparkles size={17} strokeWidth={1.75} aria-hidden="true" />
+              <span>Vào phòng thử đồ 3D</span>
             </button>
           </div>
         </div>

@@ -6,6 +6,8 @@ import statistics
 import time
 from pathlib import Path
 
+from alembic import command
+from alembic.config import Config
 from fastapi.testclient import TestClient
 
 from backend.core.config import Settings
@@ -14,7 +16,7 @@ from backend.db.seed_auth import seed_auth_users
 from backend.main import create_app
 
 
-def test_auth_me_and_login_latency_tc_perf_01(tmp_path: Path):
+def test_auth_me_and_login_latency_tc_perf_01(tmp_path: Path, monkeypatch):
     """
     Test Case ID: TC-PERF-01
     Target: Measure /api/auth/me p95 latency, /api/auth/login latency, and RateLimiter throughput.
@@ -31,7 +33,10 @@ def test_auth_me_and_login_latency_tc_perf_01(tmp_path: Path):
         database_url=f"sqlite:///{(tmp_path / 'perf.db').as_posix()}",
         jwt_secret_key="performance-test-secret-key-2026-secure",
         auth_rate_limit_max_requests=200,
+        redis_url="",
     )
+    monkeypatch.setenv("DATABASE_URL", settings.database_url)
+    command.upgrade(Config("alembic.ini"), "head")
     app = create_app(settings=settings)
     client = TestClient(app)
 

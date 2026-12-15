@@ -35,6 +35,13 @@ class _MemoryTTLCache:
         with self._lock:
             self._store[key] = (expires_at, raw)
 
+    def pop(self, key: str) -> str | None:
+        with self._lock:
+            entry = self._store.pop(key, None)
+            if entry is None or entry[0] <= time.monotonic():
+                return None
+            return entry[1]
+
     def delete_prefix(self, prefix: str) -> int:
         with self._lock:
             keys = [k for k in self._store if k.startswith(prefix)]
@@ -61,6 +68,7 @@ class CacheService:
         self._memory = _MemoryTTLCache()
         self._redis: Any | None = None
         self._backend_name = "memory_fallback"
+        self._redis_configured = bool((redis_url or "").strip()) or redis_client is not None
 
         if redis_client is not None:
             self._redis = redis_client
@@ -83,7 +91,7 @@ class CacheService:
             if client.ping():
                 self._redis = client
                 self._backend_name = "redis"
-                logger.info("CacheService connected to Redis at %s", clean_url)
+                logger.info("CacheService connected to Redis")
         except Exception as exc:
             logger.warning(
                 "Redis unavailable (%s); CacheService using in-memory TTL fallback.",
@@ -124,6 +132,58 @@ class CacheService:
             except Exception as exc:
                 logger.warning("Redis SETEX error (%s); storing in memory fallback.", type(exc).__name__)
         self._memory.set(key, raw, ttl)
+
+    def consume_json(self, key: str) -> Any | None:
+        """Atomically consume one entry; never reuse state after a successful read."""
+        if self._redis is not None:
+            try:
+                raw = self._redis.getdel(key)
+            except Exception:
+                # A missing fallback entry fails closed if the Redis result was lost.
+                raw = self._memory.pop(key)
+        else:
+            raw = self._memory.pop(key)
+        if raw is None:
+            return None
+        try:
+            return json.loads(raw)
+        except (TypeError, ValueError):
+            return None
+
+    def oauth_set(self, key: str, value: Any, *, memory: bool, ttl_seconds: int) -> None:
+        from backend.core.errors import AppException
+        raw = json.dumps(value, ensure_ascii=False)
+        if memory:
+            self._memory.set(key, raw, ttl_seconds)
+            return
+        if self._redis is None:
+            code = "OAUTH_STORE_UNAVAILABLE" if self._redis_configured else "OAUTH_STORE_NOT_CONFIGURED"
+            raise AppException(503, code, "OAuth state store unavailable")
+        try:
+            self._redis.setex(key, ttl_seconds, raw)
+        except Exception as exc:
+            code = "OAUTH_STORE_TIMEOUT" if "timeout" in type(exc).__name__.lower() else "OAUTH_STORE_UNAVAILABLE"
+            raise AppException(503, code, "OAuth state store unavailable") from exc
+
+    def oauth_consume(self, key: str, *, memory: bool) -> Any | None:
+        from backend.core.errors import AppException
+        if memory:
+            raw = self._memory.pop(key)
+        else:
+            if self._redis is None:
+                code = "OAUTH_STORE_UNAVAILABLE" if self._redis_configured else "OAUTH_STORE_NOT_CONFIGURED"
+                raise AppException(503, code, "OAuth state store unavailable")
+            try:
+                raw = self._redis.getdel(key)
+            except Exception as exc:
+                code = "OAUTH_STORE_TIMEOUT" if "timeout" in type(exc).__name__.lower() else "OAUTH_STORE_UNAVAILABLE"
+                raise AppException(503, code, "OAuth state store unavailable") from exc
+        if raw is None:
+            return None
+        try:
+            return json.loads(raw)
+        except (TypeError, ValueError):
+            return None
 
     def delete_prefix(self, prefix: str) -> int:
         deleted = 0

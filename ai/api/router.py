@@ -35,6 +35,7 @@ from ai.models.dynamic_size_advisor import (
     CrossGarmentMapper,
     DynamicSizeAdvisor,
 )
+
 from fit.score.fit_score import compute_fit_score
 
 logger = logging.getLogger(__name__)
@@ -314,7 +315,11 @@ async def cross_garment_size(payload: CrossGarmentRequest) -> CrossGarmentRespon
 # ==============================================================================
 # 7. DIRECT FIT EVALUATION ENDPOINT
 # ==============================================================================
-@router.post("/evaluate-fit", response_model=FitEvaluationResponse)
+@router.post(
+    "/evaluate-fit",
+    response_model=FitEvaluationResponse,
+    summary="Đánh giá độ vừa vặn và điểm Fit Score giữa cơ thể và trang phục",
+)
 def evaluate_fit(payload: FitEvaluationRequest) -> FitEvaluationResponse:
     from fit.product_fit import evaluate_measurements
     try:
@@ -329,67 +334,7 @@ def evaluate_fit(payload: FitEvaluationRequest) -> FitEvaluationResponse:
 # ==============================================================================
 # 5. SHIMEJI MASCOT SPRITE PROXY & CACHE ENDPOINT
 # ==============================================================================
-@router.get(
-    "/shimeji-sprite",
-    summary="Proxy và Cache hình ảnh linh vật Shimeji từ Shimejis.xyz",
-)
+@router.get("/shimeji-sprite")
 async def get_shimeji_sprite(slug: str, frame: int = 1):
-    """Lấy frame hoạt ảnh Shimeji qua proxy backend với Referer hợp lệ và disk cache."""
-    import os
-    import urllib.request
-    from fastapi.responses import FileResponse, Response
-
-    clean_slug = slug.strip().lower()
-
-    # 1. Ưu tiên phục vụ linh vật 3D Chibi vector bundled nội bộ
-    local_map = {
-        "naruto": "naruto",
-        "bot-neo": "bot-neo",
-        "pikachu": "pikachu",
-        "anya": "anya",
-        "anya-forger": "anya",
-    }
-    if clean_slug in local_map:
-        local_name = local_map[clean_slug]
-        local_file = os.path.join(
-            os.path.dirname(__file__),
-            "..",
-            "..",
-            "frontend",
-            "public",
-            "images",
-            "mascots",
-            local_name,
-            f"shime{frame}.svg",
-        )
-        if os.path.exists(local_file):
-            return FileResponse(local_file, media_type="image/svg+xml")
-
-    # 2. Kiểm tra cache trên đĩa
-    cache_dir = os.path.join("data", "cache", "shimeji", clean_slug)
-    os.makedirs(cache_dir, exist_ok=True)
-    cached_path = os.path.join(cache_dir, f"shime{frame}.png")
-    if os.path.exists(cached_path):
-        return FileResponse(cached_path, media_type="image/png")
-
-    # 3. Tải từ remote với Referer header chống 403 Forbidden
-    remote_url = f"https://sprites.shimejis.xyz/directory/{clean_slug}/img/shime{frame}.png"
-    try:
-        req = urllib.request.Request(
-            remote_url,
-            headers={
-                "Referer": "https://shimejis.xyz/",
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-            },
-        )
-        with urllib.request.urlopen(req, timeout=4.0) as resp:
-            data = resp.read()
-            with open(cached_path, "wb") as f:
-                f.write(data)
-            return Response(content=data, media_type="image/png")
-    except Exception as exc:
-        logger.debug("Không thể tải remote sprite %s (frame %d): %s", clean_slug, frame, exc)
-        raise HTTPException(status_code=404, detail=f"Sprite frame {frame} not found for {clean_slug}")
-
-
-
+    from ai.api.sprites import sprite
+    return await sprite(slug, frame)

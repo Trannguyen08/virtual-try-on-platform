@@ -114,6 +114,18 @@ def test_chatbot_reports_ai_unavailable_for_general_question():
     assert "tạm thời" in res["reply"]
 
 
+def test_provider_error_does_not_invent_ai_success_tc_ai_chat_02(monkeypatch):
+    """Test Case ID: TC-AI-CHAT-02. Failed provider reports unavailable for unsupported questions and releases concurrency slot."""
+    bot = FitStylistChatbot(api_key="test-only")
+    def unavailable(prompt):
+        raise TimeoutError("provider failed")
+    monkeypatch.setattr(bot, "_call_gemini_rest_api", unavailable)
+    for _ in range(2):
+        result = bot.ask(user_query="Bạn có thể giúp tôi giải toán không?")
+        assert result["source"] == "ai_unavailable"
+        assert "tạm thời" in result["reply"]
+
+
 @pytest.mark.fast
 def test_chatbot_zero_crash_fallback_with_exact_numbers():
     """Kiểm tra Chatbot hoạt động hoàn hảo khi không có API Key (Zero-Crash Fallback)."""

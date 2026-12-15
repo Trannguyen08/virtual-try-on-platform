@@ -3,10 +3,10 @@
    ========================================================================== */
 
 .vfit-ar-page {
-  min-height: calc(100vh - 72px);
-  background: radial-gradient(circle at 50% 20%, #0d1527 0%, #050811 100%);
-  color: #f1f5f9;
-  padding: 1.5rem 2rem 3rem;
+  min-height: calc(100vh - var(--navbar-height));
+  background: radial-gradient(circle at 50% 20%, #0f172a 0%, #0b1120 100%);
+  color: #f8fafc;
+  padding: 1.5rem var(--gutter) 3rem;
   display: flex;
   flex-direction: column;
   gap: 1.5rem;

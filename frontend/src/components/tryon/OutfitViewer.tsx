@@ -937,7 +937,7 @@ export const OutfitViewer = forwardRef<OutfitViewerHandle, OutfitViewerProps>(fu
     observer.observe(container);
     resize();
 
-    const loader = new GLTFLoader();
+    const loader = new GLTFLoader().setWithCredentials(true);
 
     // Uniforms cho Shader Heatmap Cloth Tension
     const heatmapUniforms = {

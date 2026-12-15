@@ -1,0 +1,11 @@
+{
+  "passed": 5,
+  "failed": 0,
+  "checks": [
+    "TC-P0-WEB-01: home product prices and SVG visible",
+    "TC-P0-WEB-02-womenswear: correct gender products and prices",
+    "TC-P0-WEB-02-menswear: correct gender products and prices",
+    "TC-P0-WEB-03: real login and admin SVG render",
+    "TC-P0-WEB-04: unauthorized legacy try-on does not return mock success"
+  ]
+}

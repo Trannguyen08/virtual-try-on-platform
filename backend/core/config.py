@@ -5,6 +5,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 
+DEV_JWT_SECRET = "vfit-dev-jwt-secret-key-please-replace-in-production-2026-secure-64bytes"
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(PROJECT_ROOT / ".env")
 
@@ -25,6 +27,7 @@ def _env_bool(name: str, default: bool) -> bool:
 
 @dataclass(frozen=True)
 class Settings:
+    payment_attempt_expiration_minutes: int = field(default_factory=lambda: _env_int("PAYMENT_ATTEMPT_EXPIRATION_MINUTES", 15))
     # Vite dev and the existing Docker frontend mapping, explicitly allowlisted.
     cors_origins: tuple[str, ...] = field(default_factory=lambda: tuple(
         origin.strip() for origin in os.getenv(
@@ -49,7 +52,7 @@ class Settings:
     frontend_url: str = field(default_factory=lambda: os.getenv("FRONTEND_URL", "http://localhost:5173"))
     jwt_secret_key: str = field(default_factory=lambda: os.getenv(
         "JWT_SECRET_KEY",
-        "vfit-dev-jwt-secret-key-please-replace-in-production-2026-secure-64bytes",
+        DEV_JWT_SECRET,
     ))
     jwt_algorithm: str = field(default_factory=lambda: os.getenv("JWT_ALGORITHM", "HS256"))
     jwt_access_token_expire_minutes: int = field(
@@ -74,6 +77,7 @@ class Settings:
     # Google OAuth 2.0
     google_client_id: str = field(default_factory=lambda: os.getenv("GOOGLE_CLIENT_ID", "").strip())
     google_client_secret: str = field(default_factory=lambda: os.getenv("GOOGLE_CLIENT_SECRET", "").strip())
+    oauth_state_store: str = field(default_factory=lambda: os.getenv("OAUTH_STATE_STORE", "redis").strip().lower())
     google_redirect_uri: str = field(
         default_factory=lambda: os.getenv(
             "GOOGLE_REDIRECT_URI", "http://localhost:8000/api/auth/google/callback"
@@ -100,6 +104,14 @@ class Settings:
         default_factory=lambda: _env_int("OTP_RESEND_COOLDOWN_SECONDS", 60)
     )
 
+    trusted_proxy_cidrs: tuple[str, ...] = field(default_factory=lambda: tuple(
+        value.strip() for value in os.getenv("TRUSTED_PROXY_CIDRS", "").split(",") if value.strip()
+    ))
+    gpu_timeout_seconds: int = field(default_factory=lambda: _env_int("GPU_TIMEOUT_SECONDS", 180))
+    gpu_lock_dir: Path = field(default_factory=lambda: Path(os.getenv("GPU_LOCK_DIR", str(PROJECT_ROOT / "data" / "locks"))))
+
+    ecommerce_shipping_fee_vnd: int = field(default_factory=lambda: _env_int("ECOMMERCE_SHIPPING_FEE_VND", 0))
+
     # Redis Cache
     redis_url: str = field(default_factory=lambda: os.getenv("REDIS_URL", "").strip())
     redis_cache_ttl_seconds: int = field(
@@ -107,11 +119,31 @@ class Settings:
     )
 
     def __post_init__(self) -> None:
+        if self.oauth_state_store not in {"redis", "memory"}:
+            raise ValueError("OAUTH_STATE_STORE must be redis or memory")
+        if self.oauth_state_store == "memory" and self.app_env.strip().lower() not in {"development", "test"}:
+            raise ValueError("OAuth memory state store is allowed only in development or test")
+        if self.app_env.strip().lower() in {"staging", "production"} and not self.cookie_secure:
+            raise ValueError("Staging and production require COOKIE_SECURE=true")
         if "*" in self.cors_origins:
             raise ValueError("CORS_ORIGINS must list explicit origins")
         if not self.database_url:
             raise ValueError("DATABASE_URL must not be empty")
         if not self.jwt_secret_key or len(self.jwt_secret_key) < 16:
             raise ValueError("JWT_SECRET_KEY must be at least 16 characters")
+        if self.app_env.strip().lower() == "production" and (
+            self.jwt_secret_key in {
+                DEV_JWT_SECRET,
+                "change-this-to-a-long-random-secret-key-at-least-32-chars",
+            } or len(self.jwt_secret_key.strip()) < 32
+        ):
+            raise ValueError("Production requires a non-default JWT_SECRET_KEY of at least 32 characters")
+        from ipaddress import ip_network
+        for network in self.trusted_proxy_cidrs:
+            ip_network(network)
+        if not 0 <= self.ecommerce_shipping_fee_vnd <= 2_000_000_000:
+            raise ValueError("Invalid ECOMMERCE_SHIPPING_FEE_VND")
+        if self.gpu_timeout_seconds <= 0:
+            raise ValueError("GPU_TIMEOUT_SECONDS must be positive")
         if self.jwt_algorithm not in {"HS256", "HS384", "HS512"}:
             raise ValueError("JWT_ALGORITHM must be one of HS256, HS384, HS512")

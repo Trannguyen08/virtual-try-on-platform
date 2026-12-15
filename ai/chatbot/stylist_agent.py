@@ -439,6 +439,16 @@ class FitStylistChatbot:
                 logger.info("GEMINI_API_KEY chưa cấu hình. Kích hoạt bộ máy Rule-Based Fashion AI Stylist cục bộ.")
 
             try:
+                local_context = bool(profile or body_measurements or size_chart or fit_diagnostics)
+                fashion_query = any(word in user_query.lower() for word in (
+                    "size", "kích cỡ", "phối", "áo", "quần", "mặc", "thời trang",
+                    "vải", "giày", "đầm", "váy", "outfit", "form",
+                ))
+                if not local_context and not fashion_query:
+                    return {
+                        "reply": "Trợ lý AI tạm thời không khả dụng. Bạn có thể thử lại sau hoặc hỏi về kích cỡ, phối đồ để dùng tư vấn quy tắc cục bộ.",
+                        "source": "ai_unavailable", "is_refusal": False,
+                    }
                 reply = self._generate_rule_based_advice(
                     user_query=user_query,
                     user_profile=profile,

@@ -3448,3 +3448,40 @@
   color: #ffffff !important;
   box-shadow: 0 0 10px rgba(239, 68, 68, 0.4) !important;
 }
+
+/* ==========================================================================
+   RESPONSIVE & FOCUS HARMONIZATION FOR 3D STUDIO (v2.0)
+   ========================================================================== */
+.outfit-page.neo-fit-mode button:focus-visible,
+.outfit-page.neo-fit-mode input:focus-visible,
+.outfit-page.neo-fit-mode select:focus-visible {
+  outline: 2px solid var(--color-focus-ring) !important;
+  outline-offset: 2px !important;
+}
+
+@media (max-width: 1200px) {
+  .outfit-page.neo-fit-mode .vfit-floating-wardrobe-panel {
+    width: min(380px, calc(100vw - 24px)) !important;
+  }
+
+  .outfit-page.neo-fit-mode .vfit-floating-assessment-panel {
+    width: min(320px, calc(100vw - 24px)) !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .outfit-page.neo-fit-mode .vfit-floating-wardrobe-panel,
+  .outfit-page.neo-fit-mode .vfit-floating-assessment-panel {
+    left: 12px !important;
+    right: 12px !important;
+    width: calc(100vw - 24px) !important;
+    max-height: 44vh !important;
+  }
+
+  .outfit-page.neo-fit-mode .vfit-bottom-command-capsule,
+  .outfit-page.neo-fit-mode .vfit-pose-capsule-bar {
+    max-width: calc(100vw - 20px) !important;
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+  }
+}

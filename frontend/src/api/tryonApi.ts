@@ -1,3 +1,4 @@
+import { privateFetch } from './privateClient';
 import { ApiResponse } from './types';
 import { API_BASE_URL } from './config';
 
@@ -70,20 +71,30 @@ export interface JobData {
 
 const API_BASE = API_BASE_URL;
 
+class BackendResponseError extends Error {}
+
+async function checkResponse(response: Response): Promise<void> {
+  if (response.ok) return;
+  const payload = await response.json().catch(() => null);
+  throw new BackendResponseError(payload?.error?.message || `Yêu cầu thất bại (${response.status})`);
+}
+
 export const tryonApi = {
   async analyze(imageFile: File | Blob, heightCm: number): Promise<BodyData> {
     const formData = new FormData();
     formData.append('image', imageFile, 'photo.jpg');
     formData.append('height_cm', heightCm.toString());
-    const response = await fetch(`${API_BASE}/api/tryon/analyze`, {
+
+    const res = await privateFetch(`${API_BASE}/api/tryon/analyze`, {
       method: 'POST',
       body: formData,
     });
-    const result: ApiResponse<BodyData> = await response.json();
-    if (!response.ok || !result.data) {
-      throw new Error(result.error?.message || 'Chưa tạo được body từ luồng thử đồ legacy.');
+    await checkResponse(res);
+    const json: ApiResponse<BodyData> = await res.json();
+    if (!json.data) {
+      throw new BackendResponseError(json.error?.message || 'Chưa tạo được body từ luồng thử đồ legacy.');
     }
-    return result.data;
+    return json.data;
   },
 
   async fitAndPoll(
@@ -92,28 +103,37 @@ export const tryonApi = {
     size: string,
     onProgress?: (msg: string) => void
   ): Promise<FitResult> {
-    const response = await fetch(`${API_BASE}/api/tryon/fit`, {
+    const fitRes = await privateFetch(`${API_BASE}/api/tryon/fit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ body_id: bodyId, garment_id: garmentId, size }),
     });
-    const started: ApiResponse<JobData> = await response.json();
-    if (!response.ok || !started.data?.job_id) {
-      throw new Error(started.error?.message || 'Chưa tạo được tác vụ fit legacy.');
+    await checkResponse(fitRes);
+    const fitJson: ApiResponse<JobData> = await fitRes.json();
+    const jobId = fitJson.data?.job_id;
+    if (!jobId) {
+      throw new BackendResponseError(fitJson.error?.message || 'Chưa tạo được tác vụ fit legacy.');
     }
-    onProgress?.('Đang chờ kết quả thử đồ...');
-    for (let attempt = 0; attempt < 20; attempt++) {
-      await new Promise(resolve => setTimeout(resolve, 800));
-      const poll = await fetch(`${API_BASE}/api/jobs/${started.data.job_id}`);
-      const result: ApiResponse<JobData> = await poll.json();
-      if (!poll.ok || !result.data) {
-        throw new Error(result.error?.message || 'Không đọc được tác vụ fit.');
+
+    onProgress?.('Đang kết nối mô hình xử lý 3D...');
+    for (let i = 0; i < 20; i++) {
+      await new Promise((r) => setTimeout(r, 800));
+      const jobRes = await privateFetch(`${API_BASE}/api/jobs/${jobId}`);
+      await checkResponse(jobRes);
+      const jobJson: ApiResponse<JobData> = await jobRes.json();
+      if (!jobJson.data) {
+        throw new BackendResponseError(jobJson.error?.message || 'Không đọc được tác vụ fit.');
       }
-      if (result.data.status === 'failed') {
-        throw new Error(result.data.error?.message || 'Tác vụ fit thất bại.');
+      if (jobJson.data.status === 'completed' && jobJson.data.result) {
+        return jobJson.data.result;
       }
-      if (result.data.status === 'completed' && result.data.result) return result.data.result;
+      if (jobJson.data.status === 'running') {
+        onProgress?.('Đang xử lý kết quả thử đồ...');
+      }
+      if (jobJson.data.status === 'failed') {
+        throw new BackendResponseError(jobJson.data.error?.message || 'Xử lý thử đồ thất bại');
+      }
     }
-    throw new Error('Tác vụ fit chưa hoàn thành trong thời gian chờ.');
+    throw new BackendResponseError('Hết thời gian chờ kết quả thử đồ');
   },
 };

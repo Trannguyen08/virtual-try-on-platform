@@ -4,7 +4,7 @@ import { Product } from '../mockProducts';
 
 function svgFrom(id: string, name: string): string {
   const product: Product = { id, name, category: 'pants', categoryLabel: 'Quần',
-    tagline: '', price: 0, material: '', imageUrl: '', gender: 'unisex', sizes: ['M'], colors: [] };
+    tagline: '', price: '0', material: '', imageUrl: '', gender: 'unisex', sizes: ['M'], colors: [] };
   const dataUrl = demoProductIllustration(product);
   return decodeURIComponent(dataUrl.slice(dataUrl.indexOf(',') + 1));
 }

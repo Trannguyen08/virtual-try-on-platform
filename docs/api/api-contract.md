@@ -1,5 +1,18 @@
 # API contract — M3 mock MVP v0.1
 
+> Cập nhật bảo mật Phase 0 (2026-12-10): các route tạo/đọc/sửa body,
+> try-on jobs, image jobs, Garment3D generation/artifact và asset riêng tư yêu cầu
+> user đăng nhập và sở hữu tài nguyên. API JSON/ghi dùng `Authorization: Bearer`.
+> GET asset binary có thể dùng HttpOnly cookie `vfit_asset_access` được cấp cùng
+> access token khi login/refresh; cookie này không xác thực API ghi hoặc JSON cá nhân.
+> Chưa đăng nhập trả 401; tài nguyên khác chủ hoặc dữ liệu cũ chưa có chủ trả 404.
+> Catalog, health, refit catalog và fixture GLB allowlist vẫn public.
+> Quyền được lưu bền vững trong `resource_owners`; không tự gán dữ liệu cũ.
+> `POST /api/ar-vton/tryon` dùng auth, rate limit, validate ảnh và khóa GPU liên process;
+> busy/OOM trả 503, timeout trả 504 và giữ khóa đến khi inference kết thúc.
+> Cả hai prefix AI chỉ còn một implementation evaluate-fit.
+> Xem [báo cáo và giới hạn triển khai](../report/phase0-security-stability.md).
+
 Quyết định tích hợp do M3 chốt cho giai đoạn này (2026-09-28). M1, M2, M4,
 M5 triển khai theo contract này, không cần chờ xác nhận để dùng mock. API hiện
 không gọi MediaPipe, SMPL-X, Blender hoặc model AI. `/openapi.json` và `/docs`

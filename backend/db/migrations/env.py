@@ -31,7 +31,7 @@ def run_migrations_online() -> None:
             context.run_migrations()
         return
     url = config.get_main_option("sqlalchemy.url")
-    connection_args = {"connect_timeout": 5} if url.startswith("postgresql") else {}
+    connection_args = {"connect_timeout": 5} if url and url.startswith("postgresql") else {}
     engine = engine_from_config(config.get_section(config.config_ini_section),
                                 prefix="sqlalchemy.", poolclass=pool.NullPool, connect_args=connection_args)
     with engine.connect() as connection:

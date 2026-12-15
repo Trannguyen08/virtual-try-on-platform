@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 from urllib.parse import urlparse
 from zipfile import ZipFile, ZIP_DEFLATED
+from .setup import validate_member, MAX_FILES, MAX_EXPANDED
 
 
 class RemotePack:
@@ -82,7 +83,12 @@ def download_selected(url, target, asset_names):
     """Create a small local ZIP containing complete selected asset directories."""
     remote = RemotePack(url, target.parent)
     with ZipFile(remote) as source:
-        members = [entry for entry in source.infolist()
+        entries = source.infolist()
+        if len(entries) > MAX_FILES or sum(entry.file_size for entry in entries) > MAX_EXPANDED:
+            raise ValueError("Remote archive exceeds extraction limits")
+        for entry in entries:
+            validate_member(entry)
+        members = [entry for entry in entries
                    if set(asset_names).intersection(PurePosixPath(entry.filename).parts)]
         if not members or sum(entry.file_size for entry in members) > 256 * 1024 * 1024:
             raise ValueError("Selected asset files are missing or too large")

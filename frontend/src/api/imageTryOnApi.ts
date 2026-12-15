@@ -1,3 +1,4 @@
+import { privateFetch } from './privateClient';
 import { API_BASE_URL } from './config';
 import { GarmentType } from './garment3d';
 
@@ -97,12 +98,12 @@ export const imageTryOnApi = {
       form.append(`garment_${index}_front`, item.front);
       if (item.back) form.append(`garment_${index}_back`, item.back);
     });
-    return parseJob(await fetch(`${API_BASE_URL}/api/tryon/image-jobs`, {
+    return parseJob(await privateFetch(`${API_BASE_URL}/api/tryon/image-jobs`, {
       method: 'POST', body: form, signal,
     }));
   },
   async get(jobId: string, signal?: AbortSignal): Promise<ImageTryOnJob> {
-    return parseJob(await fetch(
+    return parseJob(await privateFetch(
       `${API_BASE_URL}/api/tryon/image-jobs/${encodeURIComponent(jobId)}`,
       { signal },
     ));

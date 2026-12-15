@@ -1,6 +1,7 @@
 import { compareProductFits, evaluateProductFit, evaluateExternalFit, evaluateImageGeometry, productFitZones,
   type DemoFabricGroup, type FitComparison, type ProductFit } from '../../api/productFitApi';
 import { FIT_DIMENSIONS, FitMeasurementForm, manualFitMeasurement } from '../../components/tryon/FitMeasurementForm';
+import { formatMoney } from '../../api/money';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { bodyBuilderApi, BodyBuilderJob, BodyParameters } from '../../api/bodyBuilderApi';
 import { GarmentType } from '../../api/garment3d';
@@ -1909,7 +1910,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
                           choose(targetSlot, fromProduct(product));
                         }
                       }}
-                      title={`${product.name} • ${product.price ? `${product.price.toLocaleString('vi-VN')}₫` : 'Có sẵn'}${pairing?.score ? ` • AI Gợi ý: ${pairing.score}% hợp` : ''}`}
+                      title={`${product.name} • ${product.price !== '0' ? `${formatMoney(product.price)}` : 'Có sẵn'}${pairing?.score ? ` • AI Gợi ý: ${pairing.score}% hợp` : ''}`}
                     >
                       {/* Huy hiệu ĐANG CHỌN (CHECKMARK XANH NEON RỰC RỠ) */}
                       {isSelected && (

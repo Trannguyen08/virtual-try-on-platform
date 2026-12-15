@@ -1,186 +1,443 @@
-import React, { useState } from 'react';
-import { LogOut } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  Camera,
+  Heart,
+  History,
+  LogOut,
+  Menu,
+  Package,
+  Search,
+  Shield,
+  ShoppingBag,
+  Sparkles,
+  User,
+  X,
+} from 'lucide-react';
+import { cartApi } from '../../api/shoppingApi';
 import { useAuth } from '../../hooks/useAuth';
+import { CART_UPDATED_EVENT } from '../../services/cartEvents';
+import { favoriteStorage } from '../../services/favoriteStorage';
+import { Avatar } from '../ui/Avatar';
 
-export type AppTab = 'home' | 'catalog' | 'try-on' | 'ar-tryon' | 'model' | 'garment-3d' | 'history' | 'auth' | 'profile' | 'admin';
+export type AppTab =
+  | 'home'
+  | 'catalog'
+  | 'try-on'
+  | 'ar-tryon'
+  | 'model'
+  | 'history'
+  | 'auth'
+  | 'profile'
+  | 'admin'
+  | 'cart'
+  | 'checkout'
+  | 'orders';
 
 interface NavbarProps {
   currentTab: AppTab;
   onNavigate: (tab: AppTab) => void;
   onOpenTryOn: () => void;
+  onSearchCatalog?: (query: string) => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ currentTab, onNavigate, onOpenTryOn }) => {
+const PRIMARY_NAV: { tab: AppTab; label: string }[] = [
+  { tab: 'home', label: 'Trang chủ' },
+  { tab: 'catalog', label: 'Sản phẩm' },
+  { tab: 'try-on', label: 'Thử đồ 3D' },
+  { tab: 'ar-tryon', label: 'Gương AR' },
+  { tab: 'model', label: 'Tạo Model' },
+  { tab: 'history', label: 'Lịch sử' },
+];
+
+export const Navbar: React.FC<NavbarProps> = ({
+  currentTab,
+  onNavigate,
+  onOpenTryOn,
+  onSearchCatalog,
+}) => {
   const { user, isAuthenticated, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchValue, setSearchValue] = useState('');
+  const [cartCount, setCartCount] = useState(0);
+  const [favCount, setFavCount] = useState(() => favoriteStorage.getFavorites().length);
+
+  useEffect(() => {
+    return favoriteStorage.subscribe(() => {
+      setFavCount(favoriteStorage.getFavorites().length);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setCartCount(0);
+      return;
+    }
+    let active = true;
+    const syncCartCount = () => {
+      cartApi
+        .get()
+        .then((cart) => {
+          if (!active) return;
+          const total = cart.items.reduce((sum, item) => sum + item.quantity, 0);
+          setCartCount(total);
+        })
+        .catch(() => {
+          // Keep last known count on transient failure.
+        });
+    };
+    syncCartCount();
+
+    const onCartEvent = (event: Event) => {
+      const detail = (event as CustomEvent<{ totalQuantity?: number }>).detail;
+      if (typeof detail?.totalQuantity === 'number') {
+        setCartCount(detail.totalQuantity);
+      } else {
+        syncCartCount();
+      }
+    };
+    window.addEventListener(CART_UPDATED_EVENT, onCartEvent);
+    return () => {
+      active = false;
+      window.removeEventListener(CART_UPDATED_EVENT, onCartEvent);
+    };
+  }, [isAuthenticated, user?.id]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [menuOpen]);
+
   const navigate = (tab: AppTab) => {
     onNavigate(tab);
     setMenuOpen(false);
   };
 
+  const handleSearchSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    const trimmed = searchValue.trim();
+    if (onSearchCatalog) {
+      onSearchCatalog(trimmed);
+    } else {
+      navigate('catalog');
+    }
+    setMenuOpen(false);
+  };
+
   return (
-    <header className="vfit-navbar">
-      {/* Brand Logo */}
-      <button type="button" className="vfit-nav-brand" onClick={() => navigate('home')} aria-label="Về trang chủ">
-        <div className="vfit-brand-logo-icon">V</div>
-        <span className="vfit-brand-logo-text">AI TRY-ON</span>
-      </button>
-
-      {/* Nav Menu */}
-      <nav id="vfit-primary-nav" className={`vfit-nav-links${menuOpen ? ' open' : ''}`}>
-        <button
-          type="button"
-          className={`vfit-nav-item ${currentTab === 'home' ? 'active' : ''}`}
-          onClick={() => navigate('home')}
-        >
-          Trang chủ
-        </button>
-        <button
-          type="button"
-          className={`vfit-nav-item ${currentTab === 'catalog' ? 'active' : ''}`}
-          onClick={() => navigate('catalog')}
-        >
-          Sản phẩm
-        </button>
-        <button
-          type="button"
-          className={`vfit-nav-item ${currentTab === 'try-on' ? 'active' : ''}`}
-          onClick={() => navigate('try-on')}
-        >
-          Phòng thử đồ 3D
-        </button>
-        <button
-          type="button"
-          className={`vfit-nav-item ${currentTab === 'ar-tryon' ? 'active' : ''}`}
-          onClick={() => navigate('ar-tryon')}
-          style={{
-            position: 'relative',
-            color: currentTab === 'ar-tryon' ? '#00f0ff' : undefined,
-          }}
-        >
-          <span style={{ marginRight: '4px' }}>📸</span> Gương AR Live
-        </button>
-        <button
-          type="button"
-          className={`vfit-nav-item ${currentTab === 'model' ? 'active' : ''}`}
-          onClick={() => navigate('model')}
-        >
-          Tạo Model 3D
-        </button>
-        <button
-          type="button"
-          className={`vfit-nav-item ${currentTab === 'history' ? 'active' : ''}`}
-          onClick={() => navigate('history')}
-        >
-          Lịch sử thử
-        </button>
-      </nav>
-
-      {/* Actions */}
-      <div className="vfit-nav-actions">
-        <button
-          type="button"
-          className="vfit-mobile-menu-toggle"
-          aria-controls="vfit-primary-nav"
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          Menu
-        </button>
-        {/* Wishlist */}
-        <button
-          type="button"
-          className="vfit-icon-btn"
-          title="Danh sách yêu thích"
-          aria-label="Wishlist"
-        >
-          <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-          </svg>
-          <span className="vfit-badge-count">3</span>
-        </button>
-
-        {/* Start Try-On Primary Button */}
-        <button
-          type="button"
-          className="vfit-btn-primary vfit-nav-tryon-button"
-          style={{ height: '2.65rem', padding: '0 1.25rem', marginTop: 0, fontSize: '0.85rem' }}
-          onClick={onOpenTryOn}
-        >
-          <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
-          </svg>
-          <span>THỬ ĐỒ NGAY</span>
-        </button>
-
-        {/* Auth profile avatar or login trigger */}
-        {isAuthenticated && user ? (
-          <div className="vfit-nav-user-box">
-            <button
-              type="button"
-              onClick={() => navigate('profile')}
-              className="vfit-nav-profile-trigger"
-              title="Mở hồ sơ cá nhân & đổi mật khẩu"
-              data-testid="navbar-profile-btn"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.6rem',
-                background: 'transparent',
-                border: 'none',
-                padding: 0,
-                cursor: 'pointer',
-                textAlign: 'left',
-              }}
-            >
-              <img
-                src={user.avatarUrl || undefined}
-                alt={user.name}
-                className="vfit-nav-user-avatar"
-              />
-              <div className="vfit-nav-user-meta">
-                <span className="vfit-nav-user-greeting">Xin chào</span>
-                <span className="vfit-nav-user-name">{user.name}</span>
-              </div>
-            </button>
-            {user.role === 'admin' && (
-              <button
-                type="button"
-                className="vfit-mini-btn"
-                onClick={() => navigate('admin')}
-                data-testid="navbar-admin-btn"
-                style={{
-                  borderRadius: '9999px',
-                  padding: '0.35rem 0.75rem',
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                }}
-              >
-                Quản trị
-              </button>
-            )}
-            <button
-              type="button"
-              className="vfit-nav-logout-icon-btn"
-              onClick={logout}
-              title="Đăng xuất"
-              aria-label="Đăng xuất"
-              data-testid="navbar-logout-btn"
-            >
-              <LogOut className="vfit-svg-visible" size={18} strokeWidth={2.1} />
-            </button>
-          </div>
-        ) : (
+    <>
+      <header className="ds-header">
+        <div className="ds-header-inner">
           <button
             type="button"
-            className="vfit-nav-login-btn"
-            onClick={() => navigate('auth')}
-            data-testid="navbar-login-btn"
+            className="ds-brand"
+            onClick={() => navigate('home')}
+            aria-label="AI TRY-ON — Về trang chủ"
           >
-            Đăng nhập
+            <span className="ds-brand-mark" aria-hidden="true">V</span>
+            <span className="ds-brand-text" translate="no">AI TRY-ON</span>
           </button>
-        )}
-      </div>
-    </header>
+
+          <nav className="ds-nav" aria-label="Điều hướng chính">
+            {PRIMARY_NAV.map((item) => (
+              <button
+                key={item.tab}
+                type="button"
+                className={`ds-nav-link ${currentTab === item.tab ? 'is-active' : ''}`}
+                aria-current={currentTab === item.tab ? 'page' : undefined}
+                onClick={() => navigate(item.tab)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+
+          <form
+            className="ds-header-search"
+            role="search"
+            onSubmit={handleSearchSubmit}
+          >
+            <Search size={15} strokeWidth={1.75} className="ds-header-search-icon" aria-hidden="true" />
+            <input
+              type="search"
+              className="ds-header-search-input"
+              placeholder="Tìm áo, quần, thương hiệu…"
+              aria-label="Tìm kiếm sản phẩm"
+              value={searchValue}
+              onChange={(event) => setSearchValue(event.target.value)}
+            />
+          </form>
+
+          <div className="ds-header-actions">
+            <button
+              type="button"
+              className="ds-icon-btn"
+              title="Danh sách yêu thích"
+              aria-label={`Danh sách yêu thích (${favCount} sản phẩm)`}
+              onClick={() => navigate('catalog')}
+            >
+              <Heart size={19} strokeWidth={1.75} aria-hidden="true" />
+              {favCount > 0 ? <span className="ds-count-badge">{favCount > 99 ? '99+' : favCount}</span> : null}
+            </button>
+
+            <button
+              type="button"
+              className="ds-icon-btn"
+              title="Giỏ hàng"
+              aria-label={cartCount > 0 ? `Giỏ hàng (${cartCount} sản phẩm)` : 'Giỏ hàng'}
+              aria-current={currentTab === 'cart' ? 'page' : undefined}
+              onClick={() => navigate('cart')}
+            >
+              <ShoppingBag size={19} strokeWidth={1.75} aria-hidden="true" />
+              {cartCount > 0 ? <span className="ds-count-badge">{cartCount > 99 ? '99+' : cartCount}</span> : null}
+            </button>
+
+            <button
+              type="button"
+              className="ds-icon-btn"
+              title="Đơn hàng của tôi"
+              aria-label="Đơn hàng của tôi"
+              aria-current={currentTab === 'orders' ? 'page' : undefined}
+              onClick={() => navigate('orders')}
+            >
+              <Package size={19} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              className="ds-btn ds-btn--primary ds-btn--sm ds-header-tryon-cta"
+              onClick={onOpenTryOn}
+            >
+              <Sparkles size={15} strokeWidth={1.75} aria-hidden="true" />
+              <span>Thử đồ ngay</span>
+            </button>
+
+            {isAuthenticated && user ? (
+              <div className="ds-user-cluster">
+                <button
+                  type="button"
+                  onClick={() => navigate('profile')}
+                  className="ds-profile-btn"
+                  title="Hồ sơ cá nhân & bảo mật"
+                  data-testid="navbar-profile-btn"
+                >
+                  <Avatar src={user.avatarUrl} name={user.name} size={32} />
+                  <span className="ds-profile-name">{user.name}</span>
+                </button>
+                {user.role === 'admin' ? (
+                  <button
+                    type="button"
+                    className="ds-btn ds-btn--secondary ds-btn--sm ds-admin-pill"
+                    onClick={() => navigate('admin')}
+                    data-testid="navbar-admin-btn"
+                  >
+                    <Shield size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Quản trị</span>
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="ds-icon-btn"
+                  onClick={logout}
+                  title="Đăng xuất"
+                  aria-label="Đăng xuất"
+                  data-testid="navbar-logout-btn"
+                >
+                  <LogOut size={18} strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="ds-btn ds-btn--secondary ds-btn--sm"
+                onClick={() => navigate('auth')}
+                data-testid="navbar-login-btn"
+              >
+                Đăng nhập
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="ds-icon-btn ds-mobile-toggle"
+              aria-controls="ds-mobile-drawer"
+              aria-expanded={menuOpen}
+              aria-label="Mở menu điều hướng"
+              onClick={() => setMenuOpen(true)}
+            >
+              <Menu size={20} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {menuOpen ? (
+        <>
+          <div
+            className="ds-drawer-backdrop"
+            aria-hidden="true"
+            onClick={() => setMenuOpen(false)}
+          />
+          <aside
+            id="ds-mobile-drawer"
+            className="ds-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu điều hướng"
+          >
+            <div className="ds-drawer-header">
+              <span className="ds-brand-text" translate="no">AI TRY-ON</span>
+              <button
+                type="button"
+                className="ds-icon-btn"
+                onClick={() => setMenuOpen(false)}
+                aria-label="Đóng menu"
+              >
+                <X size={20} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="ds-drawer-body">
+              <form role="search" onSubmit={handleSearchSubmit}>
+                <div className="ds-field">
+                  <label htmlFor="mobile-nav-search" className="ds-label">
+                    Tìm kiếm sản phẩm
+                  </label>
+                  <input
+                    id="mobile-nav-search"
+                    type="search"
+                    className="ds-input"
+                    placeholder="Tên sản phẩm, thương hiệu…"
+                    value={searchValue}
+                    onChange={(event) => setSearchValue(event.target.value)}
+                  />
+                </div>
+              </form>
+
+              <div>
+                <p className="ds-drawer-section-title">Mua sắm</p>
+                <div className="ds-drawer-list">
+                  <button
+                    type="button"
+                    className={`ds-drawer-item ${currentTab === 'home' ? 'is-active' : ''}`}
+                    onClick={() => navigate('home')}
+                  >
+                    <span className="ds-drawer-item-left">Trang chủ</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`ds-drawer-item ${currentTab === 'catalog' ? 'is-active' : ''}`}
+                    onClick={() => navigate('catalog')}
+                  >
+                    <span className="ds-drawer-item-left">Danh mục sản phẩm</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`ds-drawer-item ${currentTab === 'cart' ? 'is-active' : ''}`}
+                    onClick={() => navigate('cart')}
+                  >
+                    <span className="ds-drawer-item-left">
+                      <ShoppingBag size={17} strokeWidth={1.75} aria-hidden="true" />
+                      Giỏ hàng
+                    </span>
+                    {cartCount > 0 ? <span className="ds-badge ds-badge--accent">{cartCount}</span> : null}
+                  </button>
+                  <button
+                    type="button"
+                    className={`ds-drawer-item ${currentTab === 'orders' ? 'is-active' : ''}`}
+                    onClick={() => navigate('orders')}
+                  >
+                    <span className="ds-drawer-item-left">
+                      <Package size={17} strokeWidth={1.75} aria-hidden="true" />
+                      Đơn hàng của tôi
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <p className="ds-drawer-section-title">Phòng thử đồ thông minh</p>
+                <div className="ds-drawer-list">
+                  <button
+                    type="button"
+                    className={`ds-drawer-item ${currentTab === 'try-on' ? 'is-active' : ''}`}
+                    onClick={() => navigate('try-on')}
+                  >
+                    <span className="ds-drawer-item-left">
+                      <Sparkles size={17} strokeWidth={1.75} aria-hidden="true" />
+                      Phòng thử đồ 3D
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`ds-drawer-item ${currentTab === 'ar-tryon' ? 'is-active' : ''}`}
+                    onClick={() => navigate('ar-tryon')}
+                  >
+                    <span className="ds-drawer-item-left">
+                      <Camera size={17} strokeWidth={1.75} aria-hidden="true" />
+                      Gương AR Live
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`ds-drawer-item ${currentTab === 'model' ? 'is-active' : ''}`}
+                    onClick={() => navigate('model')}
+                  >
+                    <span className="ds-drawer-item-left">
+                      <User size={17} strokeWidth={1.75} aria-hidden="true" />
+                      Tạo Model 3D
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`ds-drawer-item ${currentTab === 'history' ? 'is-active' : ''}`}
+                    onClick={() => navigate('history')}
+                  >
+                    <span className="ds-drawer-item-left">
+                      <History size={17} strokeWidth={1.75} aria-hidden="true" />
+                      Lịch sử thử đồ
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="ds-drawer-footer">
+              {isAuthenticated && user ? (
+                <>
+                  <button
+                    type="button"
+                    className="ds-btn ds-btn--secondary ds-btn--full"
+                    onClick={() => navigate('profile')}
+                  >
+                    Hồ sơ cá nhân ({user.name})
+                  </button>
+                  {user.role === 'admin' ? (
+                    <button
+                      type="button"
+                      className="ds-btn ds-btn--accent ds-btn--full"
+                      onClick={() => navigate('admin')}
+                    >
+                      Trang Quản trị
+                    </button>
+                  ) : null}
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="ds-btn ds-btn--primary ds-btn--full"
+                  onClick={() => navigate('auth')}
+                >
+                  Đăng nhập / Đăng ký
+                </button>
+              )}
+            </div>
+          </aside>
+        </>
+      ) : null}
+    </>
   );
 };

@@ -15,6 +15,7 @@ from backend.db.models import Base, ImageTryOnRecord, utc_now
 from backend.db.session import make_engine
 from backend.garment3d.settings import Garment3DSettings
 from backend.main import create_app
+from tests.phase0_helpers import authenticate, grant
 from backend.workers.image_tryon import ImageTryOnWorker, ProcessingError
 
 
@@ -27,7 +28,8 @@ def image_bytes() -> bytes:
 def setup_app(tmp_path: Path):
     url = f"sqlite+pysqlite:///{(tmp_path / 'jobs.sqlite3').as_posix()}"
     engine = make_engine(url)
-    Base.metadata.create_all(engine)
+    from tests.phase0_helpers import migrate
+    migrate(url)
     engine.dispose()
     managed = tmp_path / "assets"
     managed.mkdir()
@@ -48,6 +50,7 @@ def register_body(client: TestClient, settings: Settings) -> str:
     client.app.state.storage.register_mpfb_body(body_id, body_path, metadata={
         "mesh_unit": "m", "up_axis": "Y", "forward_axis": "+Z",
     })
+    grant(client, "body", body_id)
     return body_id
 
 
@@ -64,6 +67,7 @@ def test_image_tryon_queue_survives_restart_tc_api_09(tmp_path: Path):
     """Test Case ID: TC-API-09. Upload and queue commit, then job survives API restart."""
     settings, garment_settings = setup_app(tmp_path)
     with TestClient(create_app(settings, garment3d_settings=garment_settings)) as first:
+        authenticate(first)
         body_id = register_body(first, settings)
         response = submit(first, body_id)
         assert response.status_code == 202, response.text
@@ -75,6 +79,7 @@ def test_image_tryon_queue_survives_restart_tc_api_09(tmp_path: Path):
         assert first.get(f"/api/tryon/image-jobs/{job_id}").json()["data"]["status"] == "pending"
         assert first.get(f"/api/body-builder/bodies/{body_id}").status_code == 200
     with TestClient(create_app(settings, garment3d_settings=garment_settings)) as restarted:
+        authenticate(restarted)
         assert restarted.get(f"/api/tryon/image-jobs/{job_id}").json()["data"]["status"] == "pending"
         jobs = restarted.app.state.image_tryon.jobs
         claimed = jobs.claim()
@@ -92,8 +97,9 @@ def test_image_tryon_rejects_missing_body_and_bad_image_tc_api_02(tmp_path: Path
     """Test Case ID: TC-API-02. Invalid body or bytes never create a queue entry."""
     settings, garment_settings = setup_app(tmp_path)
     with TestClient(create_app(settings, garment3d_settings=garment_settings)) as client:
+        authenticate(client)
         body_id = register_body(client, settings)
-        assert submit(client, "missing").json()["error"]["code"] == "BODY_NOT_FOUND"
+        assert submit(client, "missing").json()["error"]["code"] == "RESOURCE_NOT_FOUND"
         assert submit(client, body_id, media_type="image/jpeg").json()["error"]["code"] == "INVALID_IMAGE"
         assert submit(client, body_id, media_type="image/bmp").status_code == 415
         assert submit(client, body_id, content=b"invalid").json()["error"]["code"] == "INVALID_IMAGE"
@@ -104,6 +110,7 @@ def test_expired_tryon_lease_fails_after_two_attempts_tc_api_03(tmp_path: Path):
     """Test Case ID: TC-API-03. A crashed worker can retry, then times out safely."""
     settings, garment_settings = setup_app(tmp_path)
     with TestClient(create_app(settings, garment3d_settings=garment_settings)) as client:
+        authenticate(client)
         body_id = register_body(client, settings)
         job_id = submit(client, body_id).json()["data"]["job_id"]
         jobs = client.app.state.image_tryon.jobs
@@ -129,6 +136,7 @@ def test_worker_failure_is_structured_tc_api_03(tmp_path: Path, monkeypatch):
     """Test Case ID: TC-API-03. Provider failure becomes a failed job, not a crash."""
     settings, garment_settings = setup_app(tmp_path)
     with TestClient(create_app(settings, garment3d_settings=garment_settings)) as client:
+        authenticate(client)
         body_id = register_body(client, settings)
         job_id = submit(client, body_id).json()["data"]["job_id"]
         jobs = client.app.state.image_tryon.jobs

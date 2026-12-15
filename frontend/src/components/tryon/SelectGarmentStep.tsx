@@ -1,3 +1,4 @@
+import { formatMoney } from '../../api/money';
 import React, { useEffect, useState } from 'react';
 import { Product } from '../../data/mockProducts';
 import { useGarmentProducts } from '../../hooks/useGarmentProducts';
@@ -86,7 +87,7 @@ export const SelectGarmentStep: React.FC<SelectGarmentStepProps> = ({
                 {selectedGarment.name}
               </h3>
               <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--vfit-primary-container)' }}>
-                {selectedGarment.price.toLocaleString('vi-VN')}₫
+                {formatMoney(selectedGarment.price)}
               </div>
             </div>
           </div>

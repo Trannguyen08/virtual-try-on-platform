@@ -97,3 +97,11 @@ ai/models/weights/
 
 # MediaPipe assets installed locally for offline AR
 /frontend/public/ar-runtime/
+
+# Host-local GPU process locks
+data/locks/
+
+# Generated test logs & JUnit XML dumps
+report/
+docs/report/**/*.log
+docs/report/**/*.xml

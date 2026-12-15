@@ -1,4 +1,5 @@
 import { Product } from '../data/mockProducts';
+import { normalizeLegacyMoney } from '../api/money';
 
 const STORAGE_KEY = 'vfit.custom_garments';
 type Listener = () => void;
@@ -25,22 +26,33 @@ export const customGarmentStorage = {
       // or an expired blob: URL. The generated thumbnail is the alpha cutout.
       let repaired = false;
       const products = parsed.map((product: Product) => {
-        const thumbnail = product.customGlbUrl?.replace(/\/model\.glb(?:\?.*)?$/, '/thumbnail.png');
-        if (!thumbnail || thumbnail === product.customGlbUrl) return product;
+        const normalizedProduct: Product = {
+          ...product,
+          price: normalizeLegacyMoney(product.price),
+          originalPrice:
+            product.originalPrice == null
+              ? undefined
+              : normalizeLegacyMoney(product.originalPrice),
+        };
+        const thumbnail = normalizedProduct.customGlbUrl?.replace(/\/model\.glb(?:\?.*)?$/, '/thumbnail.png');
+        if (!thumbnail || thumbnail === normalizedProduct.customGlbUrl) return normalizedProduct;
         const generatedPreview = (url: string | undefined) => Boolean(
           url?.startsWith('blob:') || url?.startsWith('data:image/')
           || /\/garment3d\/artifacts\/[^/]+\/(front|thumbnail)\.png$/.test(url || ''),
         );
-        const imageUrl = generatedPreview(product.imageUrl) ? thumbnail : product.imageUrl;
-        const customTextureUrl = generatedPreview(product.customTextureUrl)
-          ? thumbnail : product.customTextureUrl;
-        if (imageUrl === product.imageUrl && customTextureUrl === product.customTextureUrl) return product;
+        const imageUrl = generatedPreview(normalizedProduct.imageUrl) ? thumbnail : normalizedProduct.imageUrl;
+        const customTextureUrl = generatedPreview(normalizedProduct.customTextureUrl)
+          ? thumbnail : normalizedProduct.customTextureUrl;
+        if (imageUrl === normalizedProduct.imageUrl && customTextureUrl === normalizedProduct.customTextureUrl) {
+          return normalizedProduct;
+        }
         repaired = true;
-        return { ...product, imageUrl, customTextureUrl };
+        return { ...normalizedProduct, imageUrl, customTextureUrl };
       });
       if (repaired) localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
       return products;
-    } catch {
+    } catch (error) {
+      console.error('Invalid stored garment data', error);
       return [];
     }
   },

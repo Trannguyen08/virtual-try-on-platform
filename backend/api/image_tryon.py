@@ -3,7 +3,10 @@
 import json
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, File, Form, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
+
+from backend.api.ownership import own, require_owner, private_user
+from backend.db.models import UserRecord
 
 from backend.schemas.common import SuccessResponse
 from backend.core.errors import AppException
@@ -16,6 +19,7 @@ router = APIRouter(prefix="/tryon/image-jobs", tags=["image-tryon"])
 async def create_image_tryon(
     request: Request,
     body_id: Annotated[str, Form(min_length=1, max_length=100)],
+    user: Annotated[UserRecord, Depends(private_user)],
     front: Annotated[UploadFile | None, File()] = None,
     reference_value_cm: Annotated[float | None, Form(ge=1, le=300, allow_inf_nan=False)] = None,
     garment_type: Annotated[
@@ -29,6 +33,7 @@ async def create_image_tryon(
     garment_1_front: Annotated[UploadFile | None, File()] = None,
     garment_1_back: Annotated[UploadFile | None, File()] = None,
 ) -> SuccessResponse[ImageTryOnJob]:
+    require_owner(request, "body", body_id, user.id)
     if garments_json:
         try:
             garment_data = json.loads(garments_json)
@@ -52,9 +57,11 @@ async def create_image_tryon(
         )
         uploads = {"0_front": front, "0_back": back}
     job = await request.app.state.image_tryon.submit(body_request, uploads)
+    own(request, "image_job", job.job_id, user.id)
     return SuccessResponse(data=job)
 
 
 @router.get("/{job_id}", response_model=SuccessResponse[ImageTryOnJob])
-def get_image_tryon(job_id: str, request: Request) -> SuccessResponse[ImageTryOnJob]:
+def get_image_tryon(job_id: str, request: Request, user: UserRecord = Depends(private_user)) -> SuccessResponse[ImageTryOnJob]:
+    require_owner(request, "image_job", job_id, user.id)
     return SuccessResponse(data=request.app.state.image_tryon.get(job_id))

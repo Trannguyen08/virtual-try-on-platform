@@ -137,6 +137,12 @@ class GarmentMeshBuilder:
 
         collar_half_w_px = max(1.0, min(box_width * 0.12, torso_w_px * 0.20))
         collar_drop_y_px = max(4.0, box_height * 0.038)
+        # The visible neckline may start below the highest shoulder pixel.
+        # Use the central silhouette, rather than a cut floating above the cloth.
+        center_column = mask[:, int(round(center_x))]
+        center_rows = np.flatnonzero(center_column)
+        if is_top and len(center_rows):
+            collar_drop_y_px = max(collar_drop_y_px, float(center_rows[0]) - y0)
         neck_opening = (center_x, y0, collar_half_w_px, collar_drop_y_px, box_height)
 
         def is_in_neck_opening(test_px: float, test_py: float) -> bool:

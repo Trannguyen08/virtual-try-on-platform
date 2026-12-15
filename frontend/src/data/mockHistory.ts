@@ -10,7 +10,7 @@ export interface TryOnHistoryItem {
   productName: string;
   category: 't_shirt' | 'shirt' | 'dress' | 'jacket' | 'pants' | 'shoes' | 'accessories';
   categoryLabel: string;
-  price?: number;
+  price?: string;
   formattedPrice?: string;
   size?: string;
   colorName?: string;
@@ -39,7 +39,7 @@ export const INITIAL_MOCK_HISTORY: TryOnHistoryItem[] = [
     productName: 'Áo thun Minimalist Signature',
     category: 't_shirt',
     categoryLabel: 'Áo thun',
-    price: 299000,
+    price: '299000',
     formattedPrice: '299.000₫',
     size: 'M',
     colorName: 'Đen phối Trắng',
@@ -64,7 +64,7 @@ export const INITIAL_MOCK_HISTORY: TryOnHistoryItem[] = [
     productName: 'Áo sơ mi Silk Blend Classic',
     category: 'shirt',
     categoryLabel: 'Áo sơ mi',
-    price: 399000,
+    price: '399000',
     formattedPrice: '399.000₫',
     size: 'M',
     colorName: 'Be Champagne',
@@ -89,7 +89,7 @@ export const INITIAL_MOCK_HISTORY: TryOnHistoryItem[] = [
     productName: 'Blazer Tailored Structured AI',
     category: 'jacket',
     categoryLabel: 'Áo khoác',
-    price: 699000,
+    price: '699000',
     formattedPrice: '699.000₫',
     size: 'L',
     colorName: 'Xanh Midnight Navy',
@@ -114,7 +114,7 @@ export const INITIAL_MOCK_HISTORY: TryOnHistoryItem[] = [
     productName: 'Váy Midi Pleated Haute Couture',
     category: 'dress',
     categoryLabel: 'Váy đầm',
-    price: 549000,
+    price: '549000',
     formattedPrice: '549.000₫',
     size: 'S',
     colorName: 'Đen Obsidian',
@@ -139,7 +139,7 @@ export const INITIAL_MOCK_HISTORY: TryOnHistoryItem[] = [
     productName: 'Quần Wide-Leg Trousers Haute',
     category: 'pants',
     categoryLabel: 'Quần',
-    price: 459000,
+    price: '459000',
     formattedPrice: '459.000₫',
     size: 'M',
     colorName: 'Ghi Khói',

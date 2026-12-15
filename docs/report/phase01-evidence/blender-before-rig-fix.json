@@ -1,0 +1,13 @@
+{
+  "job_id": "41618bf3ef38426098cc7886d43051b4",
+  "status": "completed",
+  "method": "blender_mpfb",
+  "sha256": "100f09d4d92c751f5ab6cec0e3a60e25d64876e0f8b15827d01ffd5085d16db2",
+  "bytes": 933820,
+  "triangles": 26756,
+  "auth_ownership": "PASS",
+  "restart_recovery": "PASS",
+  "requested_height_cm": 170,
+  "exported_bounds_height_m": 1.7810861336933148,
+  "height_fidelity": "NOT ACCEPTED: +8.11 cm from requested height; requires separate analysis of MPFB rig/export transforms"
+}

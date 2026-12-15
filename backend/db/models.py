@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import (
     Boolean,
+    BigInteger,
     CheckConstraint,
     DateTime,
     Float,
@@ -13,6 +14,8 @@ from sqlalchemy import (
     JSON,
     String,
     Text,
+    UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -23,6 +26,97 @@ def utc_now() -> datetime:
 
 class Base(DeclarativeBase):
     pass
+
+
+class CartRecord(Base):
+    __tablename__ = "carts"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    __table_args__ = (
+        CheckConstraint("status IN ('active', 'closed')", name="ck_cart_status"),
+        Index("uq_cart_active_user", "user_id", unique=True, postgresql_where=text("status = 'active'"), sqlite_where=text("status = 'active'")),
+    )
+
+
+class CartItemRecord(Base):
+    __tablename__ = "cart_items"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    cart_id: Mapped[str] = mapped_column(ForeignKey("carts.id"), nullable=False, index=True)
+    variant_id: Mapped[str] = mapped_column(ForeignKey("product_variants.id"), nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    added_unit_price: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    observed_stock_quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    __table_args__ = (
+        UniqueConstraint("cart_id", "variant_id", name="uq_cart_variant"),
+        CheckConstraint("quantity > 0", name="ck_cart_quantity"),
+        CheckConstraint("added_unit_price >= 0", name="ck_cart_price"),
+    )
+
+
+class UserAddressRecord(Base):
+    __tablename__ = "user_addresses"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    recipient_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    phone: Mapped[str] = mapped_column(String(16), nullable=False)
+    province: Mapped[str] = mapped_column(String(120), nullable=False)
+    district: Mapped[str] = mapped_column(String(120), nullable=False)
+    ward: Mapped[str] = mapped_column(String(120), nullable=False)
+    address_detail: Mapped[str] = mapped_column(String(500), nullable=False)
+    is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    __table_args__ = (Index("uq_address_default_user", "user_id", unique=True, postgresql_where=text("is_default"), sqlite_where=text("is_default")),)
+
+
+class ProductVariantRecord(Base):
+    __tablename__ = "product_variants"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    product_id: Mapped[str] = mapped_column(ForeignKey("products.id"), nullable=False, index=True)
+    sku: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    size: Mapped[str] = mapped_column(String(32), nullable=False)
+    color: Mapped[str] = mapped_column(String(120), nullable=False)
+    price_override: Mapped[int | None] = mapped_column(BigInteger)
+    stock_quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    __table_args__ = (
+        UniqueConstraint("product_id", "size", "color", name="uq_variant_options"),
+        CheckConstraint("stock_quantity >= 0", name="ck_variant_stock"),
+        CheckConstraint("price_override IS NULL OR price_override >= 0", name="ck_variant_price"),
+    )
+
+
+class InventoryMovementRecord(Base):
+    __tablename__ = "inventory_movements"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    variant_id: Mapped[str] = mapped_column(ForeignKey("product_variants.id"), nullable=False, index=True)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    balance_after: Mapped[int] = mapped_column(Integer, nullable=False)
+    reason: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    __table_args__ = (
+        CheckConstraint("quantity != 0", name="ck_movement_quantity"),
+        CheckConstraint("balance_after >= 0", name="ck_movement_balance"),
+    )
+
+
+class ResourceOwnerRecord(Base):
+    """Durable ownership for body, image, Blender and standalone garment jobs.
+
+    Absence of a row means inaccessible legacy data, never public ownership.
+    """
+    __tablename__ = "resource_owners"
+    resource_type: Mapped[str] = mapped_column(String(32), primary_key=True)
+    resource_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
 
 
 class BodyRecord(Base):
@@ -149,8 +243,8 @@ class ProductRecord(Base):
     brand: Mapped[str] = mapped_column(String(100), nullable=False, default="Generic")
     category: Mapped[str] = mapped_column(String(50), nullable=False)  # 't_shirt', 'shirt', 'pants', 'jacket', 'dress'
     gender: Mapped[str] = mapped_column(String(32), nullable=False, default="unisex")  # 'menswear', 'womenswear', 'unisex'
-    price: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    original_price: Mapped[int | None] = mapped_column(Integer)
+    price: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    original_price: Mapped[int | None] = mapped_column(BigInteger)
     material: Mapped[str] = mapped_column(String(255), nullable=False, default="Cotton")
     stretch_factor: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
     size_chart: Mapped[dict] = mapped_column(JSON, nullable=False)
@@ -290,4 +384,114 @@ class AuthAuditLogRecord(Base):
 
     __table_args__ = (
         Index("ix_auth_audit_logs_event_created", "event_type", "created_at"),
+    )
+
+
+class OrderRecord(Base):
+    __tablename__ = "orders"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    order_number: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    subtotal: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    shipping_fee: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    discount_amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    total_amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    order_status: Mapped[str] = mapped_column(String(16), nullable=False)
+    payment_status: Mapped[str] = mapped_column(String(16), nullable=False)
+    payment_method: Mapped[str | None] = mapped_column(String(16))
+    payment_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    shipping_address_snapshot: Mapped[dict] = mapped_column(JSON, nullable=False)
+    customer_note: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    __table_args__ = (UniqueConstraint("user_id", "idempotency_key", name="uq_order_idempotency"),
+        CheckConstraint("subtotal >= 0 AND shipping_fee >= 0 AND discount_amount >= 0 AND total_amount >= 0 AND total_amount = subtotal + shipping_fee - discount_amount", name="ck_order_amounts"),
+        CheckConstraint("order_status IN ('pending','confirmed','packing','shipping','delivered','cancelled')", name="ck_order_status"),
+        CheckConstraint("payment_status IN ('unpaid','pending','paid')", name="ck_order_payment_status"),
+        CheckConstraint("payment_method IS NULL OR payment_method IN ('cod','online')", name="ck_order_payment_method"))
+
+
+class OrderItemRecord(Base):
+    __tablename__ = "order_items"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id"), nullable=False, index=True)
+    variant_id: Mapped[str] = mapped_column(ForeignKey("product_variants.id"), nullable=False)
+    product_name_snapshot: Mapped[str] = mapped_column(String(255), nullable=False)
+    sku_snapshot: Mapped[str] = mapped_column(String(100), nullable=False)
+    size_snapshot: Mapped[str] = mapped_column(String(32), nullable=False)
+    color_snapshot: Mapped[str] = mapped_column(String(120), nullable=False)
+    unit_price: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    subtotal: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    __table_args__ = (UniqueConstraint("order_id", "variant_id", name="uq_order_item_variant"), CheckConstraint("unit_price >= 0 AND quantity > 0 AND subtotal = unit_price * quantity", name="ck_order_item_amounts"),)
+
+
+class OrderHistoryRecord(Base):
+    __tablename__ = "order_status_history"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id"), nullable=False, index=True)
+    old_status: Mapped[str | None] = mapped_column(String(16))
+    new_status: Mapped[str] = mapped_column(String(16), nullable=False)
+    changed_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    note: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    __table_args__ = (CheckConstraint("(old_status IS NULL OR old_status IN ('pending','confirmed','packing','shipping','delivered','cancelled')) AND new_status IN ('pending','confirmed','packing','shipping','delivered','cancelled')", name="ck_order_history_status"),)
+
+
+class PaymentRecord(Base):
+    __tablename__ = "payments"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id"), nullable=False)
+    payment_method: Mapped[str] = mapped_column(String(16), nullable=False)
+    provider: Mapped[str | None] = mapped_column(String(32))
+    transaction_reference: Mapped[str | None] = mapped_column(String(64), unique=True)
+    provider_transaction_id: Mapped[str | None] = mapped_column(String(128), unique=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(128))
+    request_hash: Mapped[str | None] = mapped_column(String(64))
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    __table_args__ = (CheckConstraint("amount >= 0", name="ck_payment_amount"),
+        CheckConstraint("currency = 'VND' AND ((payment_method = 'cod' AND status IN ('unpaid','paid','cancelled') AND transaction_reference IS NULL AND idempotency_key IS NULL AND request_hash IS NULL) OR (payment_method = 'online' AND status IN ('created','pending','succeeded','failed','expired','cancelled','requires_reconciliation','late_success_exception') AND transaction_reference IS NOT NULL AND idempotency_key IS NOT NULL AND request_hash IS NOT NULL))", name="ck_payment_method_state"),
+        UniqueConstraint("order_id", "idempotency_key", name="uq_payment_order_idempotency"),
+        Index("uq_payment_one_accepted", "order_id", unique=True, postgresql_where=text("status IN ('paid','succeeded')"), sqlite_where=text("status IN ('paid','succeeded')")),
+        Index("uq_payment_one_active", "order_id", unique=True, postgresql_where=text("status IN ('unpaid','created','pending','requires_reconciliation')"), sqlite_where=text("status IN ('unpaid','created','pending','requires_reconciliation')")))
+
+
+class PaymentEventRecord(Base):
+    __tablename__ = "payment_events"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    payment_id: Mapped[str] = mapped_column(ForeignKey("payments.id"), nullable=False, index=True)
+    actor_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    old_status: Mapped[str] = mapped_column(String(32), nullable=False)
+    new_status: Mapped[str] = mapped_column(String(32), nullable=False)
+    event_key: Mapped[str | None] = mapped_column(String(128), unique=True)
+    reason: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class PaymentRefundRecord(Base):
+    __tablename__ = "payment_refunds"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    payment_id: Mapped[str] = mapped_column(ForeignKey("payments.id"), nullable=False, index=True)
+    refund_reference: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    reason: Mapped[str] = mapped_column(String(255), nullable=False)
+    requested_by: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    __table_args__ = (
+        UniqueConstraint("payment_id", "idempotency_key", name="uq_refund_payment_key"),
+        CheckConstraint("amount > 0 AND currency = 'VND'", name="ck_refund_amount_currency"),
+        CheckConstraint("status = 'pending_external'", name="ck_refund_status"),
     )

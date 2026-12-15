@@ -615,58 +615,29 @@ PRODUCT_GARMENT_ASSETS = {
 
 def seed_products(session: Session, *, update_existing: bool = True) -> Dict[str, int]:
     """Nạp dữ liệu sản phẩm chuẩn hóa vào PostgreSQL."""
+    dialect = session.get_bind().dialect.name
+    if dialect == "postgresql":
+        from sqlalchemy.dialects.postgresql import insert
+    elif dialect == "sqlite":
+        from sqlalchemy.dialects.sqlite import insert
+    else:
+        raise RuntimeError("Product seed supports PostgreSQL and SQLite only")
     inserted_count = 0
-    updated_count = 0
     for source_product in SEED_PRODUCTS_CATALOG:
-        p = {**source_product, "asset_3d_id": PRODUCT_GARMENT_ASSETS.get(
-            source_product["id"], source_product.get("asset_3d_id"))}
-        existing = session.query(ProductRecord).filter_by(id=p["id"]).first()
-        if existing and not update_existing:
-            continue
-        if existing:
-            # Cập nhật thông tin mới nhất
-            existing.name = p["name"]
-            existing.brand = p["brand"]
-            existing.category = p["category"]
-            existing.gender = p["gender"]
-            existing.price = p["price"]
-            existing.original_price = p.get("original_price")
-            existing.material = p["material"]
-            existing.stretch_factor = p["stretch_factor"]
-            existing.size_chart = p["size_chart"]
-            existing.available_sizes = p["available_sizes"]
-            existing.colors = p["colors"]
-            existing.image_url = p["image_url"]
-            existing.asset_3d_id = p.get("asset_3d_id")
-            existing.fitting_mode = p.get("fitting_mode", "body_refit")
-            existing.description = p.get("description")
-            existing.is_active = True
-            updated_count += 1
-        else:
-            record = ProductRecord(
-                id=p["id"],
-                name=p["name"],
-                brand=p["brand"],
-                category=p["category"],
-                gender=p["gender"],
-                price=p["price"],
-                original_price=p.get("original_price"),
-                material=p["material"],
-                stretch_factor=p["stretch_factor"],
-                size_chart=p["size_chart"],
-                available_sizes=p["available_sizes"],
-                colors=p["colors"],
-                image_url=p["image_url"],
-                asset_3d_id=p.get("asset_3d_id"),
-                fitting_mode=p.get("fitting_mode", "body_refit"),
-                description=p.get("description"),
-                is_active=True,
-            )
-            session.add(record)
-            inserted_count += 1
-
+        product = {
+            **source_product,
+            "asset_3d_id": PRODUCT_GARMENT_ASSETS.get(
+                source_product["id"], source_product.get("asset_3d_id")
+            ),
+        }
+        # Atomic insert-only semantics also protect concurrent worker startups.
+        result = session.execute(insert(ProductRecord).values(**product, is_active=True)
+                                 .on_conflict_do_nothing(index_elements=["id"])
+                                 .returning(ProductRecord.id))
+        inserted_count += int(result.scalar_one_or_none() is not None)
     session.commit()
-    return {"inserted": inserted_count, "updated": updated_count, "total": len(SEED_PRODUCTS_CATALOG)}
+    return {"inserted": inserted_count, "updated": 0, "total": len(SEED_PRODUCTS_CATALOG)}
+
 
 
 if __name__ == "__main__":

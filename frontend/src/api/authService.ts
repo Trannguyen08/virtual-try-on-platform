@@ -230,15 +230,6 @@ export const authService = {
     return rawAuthFetch<GoogleConfigResponse>('/api/auth/google/config', { method: 'GET' });
   },
 
-  async googleLoginWithIdToken(idToken: string): Promise<AuthResponse> {
-    const data = await rawAuthFetch<AuthResponse>('/api/auth/google', {
-      method: 'POST',
-      body: JSON.stringify({ id_token: idToken }),
-    });
-    saveSession(data.user, data.access_token);
-    return data;
-  },
-
   async refreshSession(): Promise<AuthResponse> {
     return refreshSessionSingleFlight();
   },

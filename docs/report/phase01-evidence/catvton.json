@@ -1,0 +1,13 @@
+{
+  "hardware": "RTX 3060 Laptop GPU, 6144 MiB (nvidia-smi)",
+  "status": "BLOCKED",
+  "missing": [
+    "torch",
+    "diffusers",
+    "accelerate",
+    "external/CatVTON/model/pipeline.py"
+  ],
+  "http_status": 503,
+  "error_code": "AI_VTON_NOT_READY",
+  "ready": false
+}

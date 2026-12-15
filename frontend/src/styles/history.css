@@ -66,7 +66,7 @@
 
 .vfit-history-viewer-dialog > header span { color: #6554c7; font-size: 0.75rem; font-weight: 750; letter-spacing: 0.08em; }
 .vfit-history-viewer-dialog > header h2 { margin: 0.25rem 0 0; font-size: 1.35rem; }
-.vfit-history-viewer-dialog > header button { width: 2.5rem; height: 2.5rem; border: 0; border-radius: 50%; background: #f2eff8; font-size: 1.5rem; cursor: pointer; }
+.vfit-history-viewer-dialog > header button { min-height: 2.25rem; padding: 0 0.875rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text-primary); font-size: 0.875rem; font-weight: 600; cursor: pointer; }
 .vfit-history-viewer-dialog > p { color: #666277; font-size: 0.9rem; line-height: 1.5; }
 
 @media (min-width: 1024px) {

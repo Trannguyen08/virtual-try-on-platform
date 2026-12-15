@@ -1,3 +1,4 @@
+from tests.phase0_helpers import authenticate
 from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
@@ -15,7 +16,7 @@ def jpeg_bytes() -> bytes:
     return output.getvalue()
 
 
-def test_mock_api_generates_downloadable_glb(tmp_path: Path) -> None:
+def test_mock_api_generates_downloadable_glb(tmp_path: Path, isolated_main_database) -> None:
     settings = replace(
         Garment3DSettings.from_environment(),
         provider="mock",
@@ -26,6 +27,7 @@ def test_mock_api_generates_downloadable_glb(tmp_path: Path) -> None:
     app = create_app(settings)
 
     with TestClient(app) as client:
+        authenticate(client)
         created = client.post(
             "/garment3d/generations",
             files={"front": ("front.jpg", jpeg_bytes(), "image/jpeg")},
@@ -48,7 +50,7 @@ def test_mock_api_generates_downloadable_glb(tmp_path: Path) -> None:
         assert model.content[:4] == b"glTF"
 
 
-def test_queued_job_survives_application_restart(tmp_path: Path) -> None:
+def test_queued_job_survives_application_restart(tmp_path: Path, isolated_main_database) -> None:
     settings = replace(
         Garment3DSettings.from_environment(),
         provider="mock",
@@ -57,6 +59,7 @@ def test_queued_job_survives_application_restart(tmp_path: Path) -> None:
         poll_cache_seconds=0,
     )
     with TestClient(create_app(settings)) as client:
+        authenticate(client)
         created = client.post(
             "/garment3d/generations",
             files={"front": ("front.jpg", jpeg_bytes(), "image/jpeg")},
@@ -65,6 +68,7 @@ def test_queued_job_survives_application_restart(tmp_path: Path) -> None:
         poll_url = created.json()["poll_url"]
 
     with TestClient(create_app(settings)) as restarted_client:
+        authenticate(restarted_client)
         recovered = restarted_client.get(poll_url)
         assert recovered.status_code == 200
         assert recovered.json()["status"] == "completed"
