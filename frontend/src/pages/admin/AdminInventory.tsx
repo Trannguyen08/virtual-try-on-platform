@@ -80,11 +80,19 @@ export const AdminInventory: React.FC<{ canEditSku?: boolean; canAdjust?: boolea
       });
   }, [vProductId]);
 
+  const selectedProduct = products.find((p) => p.id === vProductId) || null;
+  const productSizes = selectedProduct?.available_sizes ?? [];
+  const productColors = (selectedProduct?.colors ?? []).map((c) => c.name);
+
   const openCreateVariant = () => {
     setEditingVariant(null);
+    const defaultProduct = products.find((p) => p.id === vProductId) || products[0] || null;
+    if (defaultProduct && !vProductId) {
+      setVProductId(defaultProduct.id);
+    }
     setVSku('');
-    setVSize('M');
-    setVColor('Đen');
+    setVSize(defaultProduct?.available_sizes?.[0] || 'M');
+    setVColor(defaultProduct?.colors?.[0]?.name || 'Mặc định');
     setVPriceOverride('');
     setVActive(true);
     setVariantModalOpen(true);
@@ -366,7 +374,24 @@ export const AdminInventory: React.FC<{ canEditSku?: boolean; canAdjust?: boolea
               {!editingVariant ? (
                 <div className="ds-field">
                   <label className="ds-label">Sản phẩm</label>
-                  <select className="ds-select" value={vProductId} onChange={(e) => setVProductId(e.target.value)} required>
+                  <select
+                    className="ds-select"
+                    value={vProductId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setVProductId(nextId);
+                      const nextProduct = products.find((p) => p.id === nextId);
+                      if (nextProduct) {
+                        if (nextProduct.available_sizes?.length) {
+                          setVSize(nextProduct.available_sizes[0]);
+                        }
+                        if (nextProduct.colors?.length) {
+                          setVColor(nextProduct.colors[0].name);
+                        }
+                      }
+                    }}
+                    required
+                  >
                     {products.map((p) => (
                       <option key={p.id} value={p.id}>{p.name} ({p.brand})</option>
                     ))}
@@ -386,12 +411,34 @@ export const AdminInventory: React.FC<{ canEditSku?: boolean; canAdjust?: boolea
                   />
                 </div>
                 <div className="ds-field">
-                  <label className="ds-label">Size</label>
-                  <input className="ds-input" required value={vSize} onChange={(e) => setVSize(e.target.value)} />
+                  <label className="ds-label">Size (khớp sản phẩm)</label>
+                  {productSizes.length > 0 ? (
+                    <select className="ds-select" value={vSize} onChange={(e) => setVSize(e.target.value)} required>
+                      {!productSizes.includes(vSize) && vSize ? (
+                        <option value={vSize}>{vSize} (không khớp SP)</option>
+                      ) : null}
+                      {productSizes.map((sz) => (
+                        <option key={sz} value={sz}>{sz}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input className="ds-input" required value={vSize} onChange={(e) => setVSize(e.target.value)} />
+                  )}
                 </div>
                 <div className="ds-field">
-                  <label className="ds-label">Màu sắc</label>
-                  <input className="ds-input" required value={vColor} onChange={(e) => setVColor(e.target.value)} />
+                  <label className="ds-label">Màu sắc (khớp sản phẩm)</label>
+                  {productColors.length > 0 ? (
+                    <select className="ds-select" value={vColor} onChange={(e) => setVColor(e.target.value)} required>
+                      {!productColors.includes(vColor) && vColor ? (
+                        <option value={vColor}>{vColor} (không khớp SP)</option>
+                      ) : null}
+                      {productColors.map((col) => (
+                        <option key={col} value={col}>{col}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input className="ds-input" required value={vColor} onChange={(e) => setVColor(e.target.value)} />
+                  )}
                 </div>
                 <div className="ds-field">
                   <label className="ds-label">Giá riêng (VND, để trống dùng giá SP)</label>
