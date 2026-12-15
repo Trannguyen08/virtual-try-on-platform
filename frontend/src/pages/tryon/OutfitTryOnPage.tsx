@@ -1,5 +1,6 @@
 import { compareProductFits, evaluateProductFit, evaluateExternalFit, evaluateImageGeometry, productFitZones,
   type DemoFabricGroup, type FitComparison, type ProductFit } from '../../api/productFitApi';
+import { formatMoney } from '../../api/money';
 import { FIT_DIMENSIONS, FitMeasurementForm, manualFitMeasurement } from '../../components/tryon/FitMeasurementForm';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { bodyBuilderApi, BodyBuilderJob, BodyParameters } from '../../api/bodyBuilderApi';

@@ -111,7 +111,7 @@ export const Garment3DPage: React.FC<Garment3DPageProps> = ({
       category: cat,
       categoryLabel: label,
       tagline: 'Chuyển đổi từ ảnh 2D • Mượn xác MakeHuman chuẩn giải phẫu',
-      price: 0,
+      price: '0',
       material: 'Vải số hóa 3D • Phom MakeHuman',
       imageUrl: textureUrl,
       customGlbUrl: generation.assets.glb_url,
