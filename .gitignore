@@ -64,6 +64,7 @@ data/raw/
 data/synthetic/
 data/outputs/
 data/assets/
+data/locks/
 !data/external/.gitkeep
 !data/raw/.gitkeep
 !data/synthetic/.gitkeep
@@ -116,3 +117,16 @@ report/allure-report/*
 !report/allure-report/index.html
 docs/report/**/*.log
 docs/report/**/*.xml
+
+# Generated QA, Coverage, Allure, Playwright, Newman & k6 reports (local runs)
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+allure-results/
+allure-report/
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+postman/reports/
+tests/performance/k6/results/

@@ -80,8 +80,9 @@ def create_app(
             startup_logger.info("Startup: seeding real brand products into PostgreSQL")
             from backend.db.seed_products import seed_products
             with sessions() as session:
-                seeded_count = seed_products(session)
-            startup_logger.info("Startup: seed result %s in %.2fs", seeded_count, perf_counter() - step_started)
+                seed_stats = seed_products(session)
+            inserted_count = seed_stats["inserted"] if isinstance(seed_stats, dict) else int(seed_stats)
+            startup_logger.info("Startup: seeded %d products in %.2fs", inserted_count, perf_counter() - step_started)
 
             step_started = perf_counter()
             startup_logger.info("Startup: initializing Garment 3D")
@@ -144,19 +145,22 @@ def create_app(
         expose_headers=["Retry-After"],
     )
     register_error_handlers(app)
-    app.include_router(admin_dashboard.router, prefix="/api/v1")
-    app.include_router(orders.router, prefix="/api/v1")
-    app.include_router(commerce.router, prefix="/api/v1")
-    app.include_router(shopping.router, prefix="/api/v1")
-    app.include_router(vouchers.router, prefix="/api/v1")
-    app.include_router(shipping.router, prefix="/api/v1")
-    app.include_router(returns.router, prefix="/api/v1")
     app.include_router(health.router)
     for router in (fit.router, fit_v2.router, auth.router, ai.router, ar_vton.router, products.router, garments.router, tryon.router, image_tryon.router,
                    jobs.router, assets.router, body_builder.router):
         app.include_router(router, prefix="/api")
     app.include_router(ai.router, prefix="/api/v1")
     app.include_router(products.router, prefix="/api/v1")
+    for router in (
+        admin_dashboard.router,
+        commerce.router,
+        shopping.router,
+        orders.router,
+        vouchers.router,
+        shipping.router,
+        returns.router,
+    ):
+        app.include_router(router, prefix="/api/v1")
     garment_app.state.settings = settings
     garment_app.state.sessions = sessions
     garment_app.state.rate_limiter = app.state.rate_limiter
