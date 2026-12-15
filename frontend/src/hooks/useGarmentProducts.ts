@@ -78,22 +78,23 @@ async function fetchCatalogDeduped(): Promise<CatalogResult> {
   if (cachedCatalog) return cachedCatalog;
   if (inflightCatalogPromise) return inflightCatalogPromise;
 
-    async function loadCatalog() {
+  inflightCatalogPromise = (async () => {
+    try {
       try {
         // 1. Ưu tiên nạp danh mục sản phẩm thương mại thực tế từ PostgreSQL
         const res = await fetch(`${API_BASE_URL}/api/v1/products`);
         const credits: Record<string, { author?: string; license?: string; source_url?: string; preview_3d_url?: string; view?: string }> = await fetch('/images/fashion-fit/photo-credits.json')
-          .then((response) => response.ok ? response.json() : {})
+          .then((response) => (response.ok ? response.json() : {}))
           .catch(() => ({}));
         if (res.ok) {
           const json = await res.json();
           if (json.data && Array.isArray(json.data) && json.data.length > 0) {
-            if (cancelled) return;
             const mapped: Product[] = json.data.map((item: any): Product => {
               const presentation = PRODUCT_PRESENTATION[item.id];
               const photo = credits[item.id];
               const asset3dId = presentation?.disable3dAsset
-                ? undefined : presentation?.asset3dId || item.asset_3d_id;
+                ? undefined
+                : presentation?.asset3dId || item.asset_3d_id;
               const category = item.category === 'tshirt' ? 't_shirt' : item.category;
               const illustrativeProductImage = shouldIllustrateMissingDemoImage(item.name, String(item.id), item.image_url);
               return {
@@ -105,19 +106,28 @@ async function fetchCatalogDeduped(): Promise<CatalogResult> {
                 tagline: String(item.id).startsWith('studio-')
                   ? `${item.brand} • ${item.material} • ${photo ? 'Ảnh chụp tham khảo' : 'Bản thiết kế 3D'}`
                   : presentation?.disable3dAsset
-                  ? `${item.brand} • Chưa có mô hình 3D váy`
-                  : `${item.brand} • ${item.material}${item.name?.startsWith('[DEMO] ')
-                    ? ' • Hình minh họa demo · Mẫu 3D đại diện'
-                    : illustrativeProductImage ? ' • Hình minh họa sản phẩm · Mẫu 3D đại diện'
-                    : presentation ? ' • Mẫu 3D đại diện' : ''}`,
-                price: item.price || 0,
-                originalPrice: item.original_price,
+                    ? `${item.brand} • Chưa có mô hình 3D váy`
+                    : `${item.brand} • ${item.material}${
+                      item.name?.startsWith('[DEMO] ')
+                        ? ' • Hình minh họa demo · Mẫu 3D đại diện'
+                        : illustrativeProductImage
+                          ? ' • Hình minh họa sản phẩm · Mẫu 3D đại diện'
+                          : presentation
+                            ? ' • Mẫu 3D đại diện'
+                            : ''
+                    }`,
+                price: String(item.price ?? '0'),
+                originalPrice: item.original_price != null ? String(item.original_price) : undefined,
                 material: item.material || 'Cotton',
                 stretchFactor: item.stretch_factor || 1.0,
                 sizeChart: item.size_chart,
                 imageUrl: illustrativeProductImage
-                  ? demoProductIllustration({ id: item.id, name: item.name, category,
-                    colors: item.colors?.length ? item.colors : [{ name: 'Demo', hex: '#54788a' }] } as Product)
+                  ? demoProductIllustration({
+                    id: item.id,
+                    name: item.name,
+                    category,
+                    colors: item.colors?.length ? item.colors : [{ name: 'Demo', hex: '#54788a' }],
+                  } as Product)
                   : item.image_url || presentation?.imageUrl || '/images/mpfb-tshirt.svg',
                 gender: item.gender || 'unisex',
                 sizes: item.available_sizes || ['S', 'M', 'L'],
@@ -136,56 +146,58 @@ async function fetchCatalogDeduped(): Promise<CatalogResult> {
                 preview3dUrl: photo?.preview_3d_url || (String(item.id).startsWith('studio-') ? `/images/fashion-fit/collection/${item.id}.png` : undefined),
               };
             });
-            setBaseProducts(mapped);
-            setCatalogLoaded(true);
-            setRefitStatus(`Đã nạp ${mapped.length} sản phẩm thương mại từ Database kèm bảng Size Chart.`);
-            return;
+            const result: CatalogResult = {
+              items: mapped,
+              status: `Đã nạp ${mapped.length} sản phẩm thương mại từ Database kèm bảng Size Chart.`,
+            };
+            cachedCatalog = result;
+            return result;
           }
         }
+      } catch (err) {
+        console.warn('Không thể nạp từ /api/v1/products, chuyển sang fallback MakeHuman:', err);
       }
-    } catch (err) {
-      console.warn('Không thể nạp từ /api/v1/products, chuyển sang fallback MakeHuman:', err);
-    }
 
-    try {
-      const entries = await bodyBuilderApi.garments();
-      const ready: Product[] = entries
-        .filter((item) => item.available && (!item.assets || item.assets.length === 1))
-        .sort((a, b) => Number(b.collection === 'makehuman-20') - Number(a.collection === 'makehuman-20'))
-        .map((item): Product => ({
-          id: item.id,
-          name: item.name,
-          category: item.category,
-          categoryLabel: labels[item.category],
-          tagline: item.mode === 'reference_alignment'
-            ? 'Căn theo chiều cao • giữ tư thế gốc'
-            : item.thumbnail_url
-              ? 'MakeHuman Community • ảnh asset gốc'
-              : 'Refit theo body • ảnh biểu tượng',
-          price: '0',
-          material: 'Chất liệu gốc của asset',
-          imageUrl: item.thumbnail_url || (item.category === 'pants' ? '/images/mpfb-pants.svg' : '/images/mpfb-tshirt.svg'),
-          gender: item.gender || 'unisex',
-          sizes: item.sizes,
-          colors: [{ name: 'Chất liệu gốc', hex: '#ffffff' }],
-          fittingMode: item.mode,
-          isNew: true,
-          author: item.author,
-          license: item.license,
-          sourceUrl: item.source?.startsWith('https://') ? item.source : undefined,
-          collection: item.collection,
-        }));
-      const result: CatalogResult = {
-        items: ready,
-        status: `Có ${ready.length} mẫu sẵn sàng từ kho trang phục.`,
-      };
-      cachedCatalog = result;
-      return result;
-    } catch {
-      return {
-        items: [],
-        status: 'Không tải được danh sách trang phục. Vui lòng thử lại sau.',
-      };
+      try {
+        const entries = await bodyBuilderApi.garments();
+        const ready: Product[] = entries
+          .filter((item) => item.available && (!item.assets || item.assets.length === 1))
+          .sort((a, b) => Number(b.collection === 'makehuman-20') - Number(a.collection === 'makehuman-20'))
+          .map((item): Product => ({
+            id: item.id,
+            name: item.name,
+            category: item.category,
+            categoryLabel: labels[item.category],
+            tagline: item.mode === 'reference_alignment'
+              ? 'Căn theo chiều cao • giữ tư thế gốc'
+              : item.thumbnail_url
+                ? 'MakeHuman Community • ảnh asset gốc'
+                : 'Refit theo body • ảnh biểu tượng',
+            price: '0',
+            material: 'Chất liệu gốc của asset',
+            imageUrl: item.thumbnail_url || (item.category === 'pants' ? '/images/mpfb-pants.svg' : '/images/mpfb-tshirt.svg'),
+            gender: item.gender || 'unisex',
+            sizes: item.sizes,
+            colors: [{ name: 'Chất liệu gốc', hex: '#ffffff' }],
+            fittingMode: item.mode,
+            isNew: true,
+            author: item.author,
+            license: item.license,
+            sourceUrl: item.source?.startsWith('https://') ? item.source : undefined,
+            collection: item.collection,
+          }));
+        const result: CatalogResult = {
+          items: ready,
+          status: `Có ${ready.length} mẫu sẵn sàng từ kho trang phục.`,
+        };
+        cachedCatalog = result;
+        return result;
+      } catch {
+        return {
+          items: [],
+          status: 'Không tải được danh sách trang phục. Vui lòng thử lại sau.',
+        };
+      }
     } finally {
       inflightCatalogPromise = null;
     }

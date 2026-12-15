@@ -219,279 +219,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     onClose();
   };
 
-  const slotName = getSlotDetails(product).name;
-
-  // Common Action Buttons Toolbar component
-  const renderActionButtons = () => (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginTop: '1rem' }}>
-      {/* Primary CTA: Thử đồ ngay */}
-      <button
-        type="button"
-        className="vfit-btn-try-now"
-        style={{
-          width: '100%',
-          height: '3rem',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '0.5rem',
-          fontSize: '0.9rem',
-          fontWeight: 800,
-          borderRadius: '12px',
-          background: 'linear-gradient(135deg, #1e1b4b 0%, #31104b 100%)',
-          color: '#ffffff',
-          border: 'none',
-          cursor: 'pointer',
-          boxShadow: '0 4px 14px rgba(30, 27, 75, 0.35)',
-        }}
-        onClick={() => {
-          onClose();
-          onSelectProductForTryOn(product, selectedSize);
-        }}
-      >
-        <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
-          <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
-        </svg>
-        <span>THỬ VÀ PHỐI ĐỒ TRÊN MODEL 3D</span>
-      </button>
-
-      {/* Row 2: Đưa vào khay thử đồ + Gợi ý phối đồ */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-        <button
-          type="button"
-          onClick={handleAddToDock}
-          style={{
-            padding: '0.65rem 0.5rem',
-            borderRadius: '10px',
-            backgroundColor: inDock ? '#ecfdf5' : '#f5f3ff',
-            color: inDock ? '#059669' : '#7c3aed',
-            border: `1.5px solid ${inDock ? '#10b981' : '#c4b5fd'}`,
-            fontSize: '0.8rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '0.35rem',
-            transition: 'all 0.2s',
-          }}
-        >
-          <span>{inDock ? '✓ Đã ở trong khay' : `✨ Đưa vào khay ${slotName}`}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={handleSetPairing}
-          title="Đặt món này làm tâm điểm để AI Stylist gợi ý đồ đi cùng"
-          style={{
-            padding: '0.65rem 0.5rem',
-            borderRadius: '10px',
-            backgroundColor: '#faf5ff',
-            color: '#9333ea',
-            border: '1.5px solid #d8b4fe',
-            fontSize: '0.8rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '0.35rem',
-            transition: 'all 0.2s',
-          }}
-        >
-          <span>🎯 Tìm đồ phối cùng</span>
-        </button>
-      </div>
-
-      {/* Row 3: Hàng đợi thử / Yêu thích + Giỏ hàng */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-        <button
-          type="button"
-          onClick={handleToggleFav}
-          style={{
-            padding: '0.6rem 0.5rem',
-            borderRadius: '10px',
-            backgroundColor: isFavorite ? '#fff1f2' : '#f8fafc',
-            color: isFavorite ? '#e11d48' : '#475569',
-            border: `1px solid ${isFavorite ? '#fda4af' : '#cbd5e1'}`,
-            fontSize: '0.78rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '0.35rem',
-          }}
-        >
-          <span>{isFavorite ? '❤️ Đã lưu hàng đợi' : '🤍 Lưu hàng đợi thử'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setAddedToCart(true);
-            showToast('🛒 Đã thêm vào giỏ hàng');
-          }}
-          style={{
-            padding: '0.6rem 0.5rem',
-            borderRadius: '10px',
-            backgroundColor: addedToCart ? '#ecfdf5' : '#f8fafc',
-            color: addedToCart ? '#059669' : '#475569',
-            border: `1px solid ${addedToCart ? '#6ee7b7' : '#cbd5e1'}`,
-            fontSize: '0.78rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '0.35rem',
-          }}
-        >
-          <span>{addedToCart ? '✓ Đã thêm giỏ' : '🛒 Thêm vào giỏ'}</span>
-        </button>
-      </div>
-
-      {/* Toast Feedback Message */}
-      {toastMessage && (
-        <div
-          style={{
-            backgroundColor: '#1e1b4b',
-            color: '#ffffff',
-            padding: '0.45rem 0.75rem',
-            borderRadius: '8px',
-            fontSize: '0.75rem',
-            textAlign: 'center',
-            fontWeight: 700,
-            animation: 'fadeIn 0.2s',
-          }}
-        >
-          {toastMessage}
-        </div>
-      )}
-    </div>
-  );
-
-  if (product.fittingMode) return (
-    <div className="vfit-product-modal-backdrop" onClick={onClose}>
-      <div className="vfit-product-modal-box" role="dialog" aria-modal="true" aria-labelledby="asset-product-title" onClick={(event) => event.stopPropagation()}>
-        <button type="button" className="vfit-product-modal-close" onClick={onClose} aria-label="Đóng">Đóng</button>
-        <div className="vfit-product-detail-layout">
-          <div className="vfit-product-gallery">
-            <div className="vfit-main-image-viewport" style={{ background: '#f3f4f6' }}>
-              <img src={product.imageUrl} alt={`Ảnh xem trước ${product.name}`}
-                onError={(event) => setProductImageFallback(event.currentTarget, product)}
-                style={{ objectFit: 'contain' }} />
-            </div>
-            <p style={{ color: 'var(--vfit-secondary)', fontSize: '.8rem', lineHeight: 1.6 }}>
-              {product.photoReference ? 'Ảnh chụp trang phục thật dùng để tham khảo kiểu dáng. Model 3D là bản mô phỏng đại diện, không phải bản sao chính xác của sản phẩm trong ảnh.' : product.collection === 'makehuman-20' ? 'Ảnh xem trước gốc của đúng asset MakeHuman. Màu và chất liệu được giữ theo asset.' : 'Ảnh đại diện của trang phục trong kho.'}
-            </p>
-            {product.photoView === 'back' && <p style={{ fontSize: '.8rem', color: 'var(--vfit-secondary)' }}>Ảnh tham khảo mặt sau trang phục.</p>}
-            {product.preview3dUrl && <details><summary>Xem thiết kế 3D (ảnh trước cập nhật màu)</summary><img src={product.preview3dUrl} alt={`Thiết kế 3D ${product.name}`} style={{ width: '100%', maxHeight: 320, objectFit: 'contain' }} /></details>}
-          </div>
-          <div className="vfit-product-info-col">
-            <div>
-              <div className="vfit-product-collection-meta">{product.collection === 'makehuman-20' ? 'MAKEHUMAN COMMUNITY · BỘ SƯU TẬP 20 MẪU' : product.categoryLabel}</div>
-              <h2 id="asset-product-title" className="vfit-product-modal-title">{product.name}</h2>
-              <div className="vfit-product-price-box" style={{ margin: '0.85rem 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div>
-                  <span className="vfit-price-main">{product.price ? `${product.price.toLocaleString('vi-VN')}₫` : '389.000₫'}</span>
-                  {product.originalPrice && (
-                    <span className="vfit-price-original">{product.originalPrice.toLocaleString('vi-VN')}₫</span>
-                  )}
-                </div>
-                <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: '#64748b', backgroundColor: '#f1f5f9', padding: '0.25rem 0.6rem', borderRadius: '9999px', fontWeight: 600 }}>
-                    {product.id.startsWith('studio-') ? 'Giá tham khảo demo' : 'Bộ sưu tập'}
-                  </span>
-                  <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '0.25rem 0.6rem', borderRadius: '9999px', backgroundColor: '#e0e7ff', color: '#3730a3' }}>
-                    {product.id.startsWith('studio-') ? 'Thử đồ 3D' : 'FREESHIP'}
-                  </span>
-                </div>
-              </div>
-              <p style={{ lineHeight: 1.8, color: 'var(--vfit-secondary)' }}>
-                {product.fittingMode === 'body_refit' ? 'Trang phục được căn theo dáng mẫu cơ thể của bạn.' : 'Trang phục được căn theo chiều cao, giữ tư thế gốc.'}
-                {' '}Bạn có thể phối cùng một món khác trong phòng thử đồ. Chưa mô phỏng tương tác vải vật lý.
-              </p>
-              {product.description && <p style={{ lineHeight: 1.7, color: 'var(--vfit-secondary)', fontSize: '.85rem' }}>{product.description.split(' Nguồn ảnh:')[0]}</p>}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '1rem', marginBottom: '0.5rem' }}>
-                <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--vfit-on-surface)' }}>
-                  Kích cỡ: <strong>{selectedSize}</strong>
-                  {aiRecommendedSize === selectedSize && (
-                    <span style={{ marginLeft: '0.5rem', fontSize: '0.75rem', color: '#10b981', fontWeight: 700 }}>
-                      ✓ AI khuyên dùng
-                    </span>
-                  )}
-                </span>
-                <button
-                  type="button"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    background: 'linear-gradient(135deg, #4f46e5, #7c3aed)',
-                    color: '#ffffff',
-                    border: 'none',
-                    borderRadius: '8px',
-                    padding: '0.4rem 0.85rem',
-                    fontSize: '0.8rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    boxShadow: '0 2px 6px rgba(79, 70, 229, 0.25)',
-                  }}
-                  onClick={() => setIsAiSizeModalOpen(true)}
-                >
-                  <span>✨ AI Gợi Ý Size</span>
-                </button>
-              </div>
-              <div className="vfit-size-pills">
-                {product.sizes.map((size) => (
-                  <button key={size} type="button" className={`vfit-size-pill-btn ${selectedSize === size ? 'active' : ''}`} aria-pressed={selectedSize === size} onClick={() => setSelectedSize(size)}>
-                    {size}
-                  </button>
-                ))}
-              </div>
-              <p style={{ fontSize: '.8rem', color: 'var(--vfit-secondary)' }}>{product.id.startsWith('studio-') ? 'Bảng size và chất liệu dùng cho demo Fit, không phải bảng size chính thức của thương hiệu trong ảnh.' : 'Size thử nghiệm cho refit, chưa phải size bán lẻ đã kiểm chứng.'}</p>
-              {product.author && <p>Tác giả: <strong>{product.author}</strong></p>}
-              {product.license && <p>Giấy phép: <strong>{product.license}</strong></p>}
-              {product.sourceUrl && <a href={product.sourceUrl} target="_blank" rel="noreferrer">{product.photoReference ? 'Nguồn ảnh và giấy phép sử dụng' : 'Xem asset và nguồn MakeHuman'}</a>}
-            </div>
-
-            {/* Complete Functional Action Buttons */}
-            {renderActionButtons()}
-          </div>
-        </div>
-      </div>
-
-      {/* AI Size Advisor Modal */}
-      <AiSizeAdvisorModal
-        isOpen={isAiSizeModalOpen}
-        onClose={() => setIsAiSizeModalOpen(false)}
-        product={product}
-        currentSize={selectedSize}
-        onSelectSize={(size) => {
-          setSelectedSize(size);
-          setAiRecommendedSize(size);
-        }}
-        onApplyTryOn={(size) => {
-          setSelectedSize(size);
-          setAiRecommendedSize(size);
-          setIsAiSizeModalOpen(false);
-          onClose();
-          onSelectProductForTryOn(product, size);
-        }}
-      />
-    </div>
-  );
-
-  // 4 curated gallery angles matching the design
-  const galleryImages = [
-    { label: 'Mặt trước', url: product.imageUrl },
-    { label: 'Mặt sau', url: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDNF0MBVOtBwrL7nvJKDK2sQAxPIJGrkEQZFH0727_0ebQTcCY_JxMCCkmpQz3xx1SBr-OsAKmLiW9cr8JvZvH7aN9h-v9rjEY_DCyIL4ucf2EQ6PelrIAnF8vP056CpGebqh-84TtVCtcLjjFzi4_dQ18GzhYHo2cFYUDa1wITDa-OWRGox7gKwioFMyg9xKxr4IIylv3mbZFJwCABdBxojgy8ZqbnZp481Jtm7nHnr8lFzeN04i_OSg' },
-    { label: 'Chất vải', url: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAqd48qLPVC0rcImqFtSwTXGbgO-dUNwS4NG-1-dAQgonX9EnjvDDf5O9MSHBNJu9FByEJZpL83UVS2fIdNCpXnu5W9FHDm47qWVwNknDCdneHiWWd_NQ-9sF_R3ncfzUCSpcOkdA0VTdZ-3ZD-XS9y9RSbWuA_-N0G7hV2urqYyG-F790CyYaUEkmQD3xP9AINQlFK7UgDhgInjfhPRTqz1AJBiTz_-miWT_K1C5QSNAcu4rci9zxq4A' },
-    { label: 'Mẫu mặc', url: 'https://lh3.googleusercontent.com/aida-public/AB6AXuD8ZOVz0jvOcmvEzRCSYFy_uL29KfkX9w0DPxL_nXTDZPOAKk79N4OHEHf65-tZ6jvkQDWn6j5_MYBkxjSrzMGzxQhj8bcWUqPijEzaZgREJrqXVpAF42PgIUW6kApDNGnl4pt1Gytvg3EN7lK_Ca_B9HPlQCBst6oOzj7bEUtfuAHa8jB9NTaDJvVjKCGnTofqO5k4BHqVkXSQva1TecQyJ2jtzRZaS1evE_QpU1oKY8ykM_YjlXC82A' },
-  ];
-
-  const currentDisplayImage = galleryImages[activeThumbIndex]?.url || product.imageUrl;
+  const cartButtonLabel = cartBusy
+    ? 'Đang thêm…'
+    : variantsLoading
+      ? 'Đang kiểm tra…'
+      : !selectedVariant?.available
+        ? 'Hết hàng'
+        : addedToCart
+          ? 'Đã thêm vào giỏ'
+          : 'Thêm vào giỏ hàng';
 
   return (
     <div
@@ -516,40 +252,55 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           <X size={18} strokeWidth={1.75} aria-hidden="true" />
         </button>
 
-        <div className="vfit-product-detail-layout">
-          {/* Gallery */}
-          <div className="vfit-product-gallery">
-            <div className="vfit-main-image-viewport">
-              <img src={currentDisplayImage} alt={product.name}
-                onError={(event) => setProductImageFallback(event.currentTarget, product)} />
-              <div className="vfit-ai-tag-float">
-                <svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                  <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
-                </svg>
-                <span>AI READY • THỬ ĐỒ 3D</span>
-              </div>
+        <div className="pdm-grid">
+          <div className="pdm-media-col">
+            <div className="pdm-image-stage">
+              <img
+                src={product.imageUrl}
+                alt={product.name}
+                className={product.fittingMode ? 'is-contain' : undefined}
+                onError={(event) => setProductImageFallback(event.currentTarget, product)}
+              />
             </div>
 
-            <div className="vfit-thumbs-strip">
-              {galleryImages.map((thumb, idx) => (
-                <button
-                  key={thumb.label}
-                  type="button"
-                  className={`vfit-thumb-btn ${activeThumbIndex === idx ? 'active' : ''}`}
-                  onClick={() => setActiveThumbIndex(idx)}
-                >
-                  <img src={thumb.url} alt={thumb.label}
-                    onError={(event) => setProductImageFallback(event.currentTarget, product)} />
-                  <span className="vfit-thumb-label">{thumb.label}</span>
-                </button>
-              ))}
-            </div>
+            {product.photoReference ? (
+              <p style={{ margin: 0, fontSize: '0.8rem', lineHeight: 1.55, color: 'var(--color-text-secondary)' }}>
+                Ảnh chụp trang phục thật dùng để tham khảo kiểu dáng. Model 3D là bản mô phỏng đại diện, không phải bản sao chính xác của sản phẩm trong ảnh.
+              </p>
+            ) : null}
+            {product.photoView === 'back' ? (
+              <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--color-text-secondary)' }}>
+                Ảnh tham khảo mặt sau trang phục.
+              </p>
+            ) : null}
+            {product.preview3dUrl ? (
+              <details style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)' }}>
+                <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Xem thiết kế 3D</summary>
+                <img
+                  src={product.preview3dUrl}
+                  alt={`Thiết kế 3D ${product.name}`}
+                  style={{ width: '100%', maxHeight: 280, objectFit: 'contain', marginTop: '0.5rem' }}
+                />
+              </details>
+            ) : null}
+            {product.author || product.license || product.sourceUrl ? (
+              <div style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                {product.author ? <span>Tác giả: <strong>{product.author}</strong></span> : null}
+                {product.license ? <span>Giấy phép: <strong>{product.license}</strong></span> : null}
+                {product.sourceUrl ? (
+                  <a href={product.sourceUrl} target="_blank" rel="noreferrer">
+                    {product.photoReference ? 'Nguồn ảnh và giấy phép sử dụng' : 'Xem asset và nguồn MakeHuman'}
+                  </a>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           <div className="pdm-info-col">
             <div className="pdm-meta-row">
               {product.brand ? <span className="ds-badge ds-badge--neutral">{product.brand}</span> : null}
               <span className="ds-badge ds-badge--accent">{product.categoryLabel}</span>
+              <span className="ds-badge ds-badge--neutral">{getGenderLabel(product.gender)}</span>
               {discountPct !== null ? <span className="ds-badge ds-badge--danger">-{discountPct}%</span> : null}
             </div>
 
