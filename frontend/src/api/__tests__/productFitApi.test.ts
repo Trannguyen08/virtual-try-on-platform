@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { evaluateExternalFit, evaluateProductFit, productFitZones } from '../productFitApi';
 import { manualFitMeasurement } from '../../components/tryon/FitMeasurementForm';

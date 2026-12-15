@@ -101,7 +101,10 @@ ai/models/weights/
 # Host-local GPU process locks
 data/locks/
 
-# Generated test logs & JUnit XML dumps
-report/
+# Generated test logs & JUnit XML dumps (keep only single-file Allure HTML report)
+report/*
+!report/allure-report/
+report/allure-report/*
+!report/allure-report/index.html
 docs/report/**/*.log
 docs/report/**/*.xml

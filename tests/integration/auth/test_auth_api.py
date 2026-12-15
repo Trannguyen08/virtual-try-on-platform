@@ -62,7 +62,7 @@ def test_alembic_migration_upgrade_and_downgrade_tc_auth_07(tmp_path: Path, monk
     monkeypatch.setenv("DATABASE_URL", db_url)
 
     alembic_cfg = Config(str(Path(__file__).resolve().parents[3] / "alembic.ini"))
-    command.upgrade(alembic_cfg, "head")
+    command.upgrade(alembic_cfg, "20261207_0004")
 
     engine = make_engine(db_url)
     tables = set(inspect(engine).get_table_names())
@@ -75,6 +75,13 @@ def test_alembic_migration_upgrade_and_downgrade_tc_auth_07(tmp_path: Path, monk
     assert "users" not in tables_after
     assert "otp_codes" not in tables_after
     engine2.dispose()
+
+    # Verify full upgrade to merged head also succeeds cleanly
+    command.upgrade(alembic_cfg, "head")
+    engine3 = make_engine(db_url)
+    tables_head = set(inspect(engine3).get_table_names())
+    assert {"users", "otp_codes", "refresh_tokens", "revoked_access_tokens", "auth_audit_logs"}.issubset(tables_head)
+    engine3.dispose()
 
 
 def test_seed_auth_users_idempotent_tc_auth_08(tmp_path: Path):
