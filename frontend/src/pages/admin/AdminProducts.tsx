@@ -83,6 +83,13 @@ function rowsToChartDict(rows: SizeChartRow[]): Record<string, Record<string, nu
   return result;
 }
 
+const DEFAULT_COLORS: AdminProductColor[] = [
+  { name: 'Trắng', hex: '#ffffff' },
+  { name: 'Đen', hex: '#111111' },
+];
+
+const QUICK_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '28', '29', '30', '31', '32', '34'];
+
 interface ProductFormState {
   id: string;
   name: string;
@@ -94,7 +101,7 @@ interface ProductFormState {
   material: string;
   stretch_factor: string;
   available_sizes: string;
-  colors_text: string;
+  colors: AdminProductColor[];
   size_rows: SizeChartRow[];
   image_url: string;
   asset_3d_id: string;
@@ -114,7 +121,7 @@ const EMPTY_FORM: ProductFormState = {
   material: '100% Cotton',
   stretch_factor: '1.1',
   available_sizes: 'S, M, L',
-  colors_text: 'Trắng:#ffffff, Đen:#111111',
+  colors: DEFAULT_COLORS,
   size_rows: DEFAULT_SIZE_ROWS,
   image_url: '/images/makehuman/toigo_basic_tucked_t-shirt.png',
   asset_3d_id: '',
@@ -122,24 +129,6 @@ const EMPTY_FORM: ProductFormState = {
   description: '',
   is_active: true,
 };
-
-function parseColorsText(raw: string): AdminProductColor[] {
-  return raw
-    .split(',')
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .map((part) => {
-      const [name, hex] = part.split(':').map((s) => s.trim());
-      return {
-        name: name || 'Mặc định',
-        hex: hex && /^#[0-9A-Fa-f]{3,8}$/.test(hex) ? hex : '#1e293b',
-      };
-    });
-}
-
-function formatColorsText(colors: AdminProductColor[]): string {
-  return colors.map((c) => `${c.name}:${c.hex}`).join(', ');
-}
 
 export const AdminProducts: React.FC<{ canWrite?: boolean }> = ({ canWrite = false }) => {
   const { showToast } = useToast();
@@ -204,7 +193,7 @@ export const AdminProducts: React.FC<{ canWrite?: boolean }> = ({ canWrite = fal
       material: p.material,
       stretch_factor: String(p.stretch_factor),
       available_sizes: p.available_sizes.join(', '),
-      colors_text: formatColorsText(p.colors),
+      colors: p.colors.length > 0 ? p.colors.map((c) => ({ ...c })) : DEFAULT_COLORS,
       size_rows: chartDictToRows(p.size_chart),
       image_url: p.image_url,
       asset_3d_id: p.asset_3d_id || '',
@@ -257,6 +246,39 @@ export const AdminProducts: React.FC<{ canWrite?: boolean }> = ({ canWrite = fal
     }));
   };
 
+  const toggleQuickSize = (sz: string) => {
+    setForm((prev) => {
+      const current = prev.available_sizes
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const exists = current.includes(sz);
+      const next = exists ? current.filter((s) => s !== sz) : [...current, sz];
+      return { ...prev, available_sizes: next.join(', ') };
+    });
+  };
+
+  const updateColorRow = (index: number, field: keyof AdminProductColor, value: string) => {
+    setForm((prev) => ({
+      ...prev,
+      colors: prev.colors.map((c, i) => (i === index ? { ...c, [field]: value } : c)),
+    }));
+  };
+
+  const addColorRow = () => {
+    setForm((prev) => ({
+      ...prev,
+      colors: [...prev.colors, { name: '', hex: '#2563eb' }],
+    }));
+  };
+
+  const removeColorRow = (index: number) => {
+    setForm((prev) => ({
+      ...prev,
+      colors: prev.colors.filter((_, i) => i !== index),
+    }));
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
@@ -277,6 +299,17 @@ export const AdminProducts: React.FC<{ canWrite?: boolean }> = ({ canWrite = fal
       return;
     }
 
+    const cleanedColors = form.colors
+      .map((c) => ({
+        name: c.name.trim(),
+        hex: /^#[0-9A-Fa-f]{3,8}$/.test(c.hex.trim()) ? c.hex.trim() : '#1e293b',
+      }))
+      .filter((c) => c.name.length > 0);
+    if (cleanedColors.length === 0) {
+      setFormError('Vui lòng thêm ít nhất 1 màu sắc (có tên màu).');
+      return;
+    }
+
     const basePayload: Omit<AdminProductPayload, 'id'> = {
       name: form.name.trim(),
       brand: form.brand.trim(),
@@ -288,7 +321,7 @@ export const AdminProducts: React.FC<{ canWrite?: boolean }> = ({ canWrite = fal
       stretch_factor: stretch,
       size_chart: parsedChart,
       available_sizes: sizes,
-      colors: parseColorsText(form.colors_text),
+      colors: cleanedColors,
       image_url: form.image_url.trim(),
       asset_3d_id: form.asset_3d_id.trim() || null,
       fitting_mode: form.fitting_mode.trim() || 'body_refit',
@@ -706,12 +739,73 @@ export const AdminProducts: React.FC<{ canWrite?: boolean }> = ({ canWrite = fal
               </div>
 
               <div className="ds-field" style={{ marginTop: '0.75rem' }}>
-                <label className="ds-label">Màu sắc (định dạng Tên:#hex, cách nhau dấu phẩy)</label>
-                <input
-                  className="ds-input"
-                  value={form.colors_text}
-                  onChange={(e) => setForm({ ...form, colors_text: e.target.value })}
-                />
+                <label className="ds-label">Chọn nhanh Size (bấm để bật/tắt)</label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                  {QUICK_SIZES.map((sz) => {
+                    const active = form.available_sizes
+                      .split(',')
+                      .map((s) => s.trim())
+                      .includes(sz);
+                    return (
+                      <button
+                        key={sz}
+                        type="button"
+                        className={`adm-subtab${active ? ' active' : ''}`}
+                        style={{ padding: '0.25rem 0.6rem', fontSize: '0.76rem' }}
+                        onClick={() => toggleQuickSize(sz)}
+                      >
+                        {sz}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="ds-field" style={{ marginTop: '0.85rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+                  <label className="ds-label" style={{ margin: 0 }}>Màu sắc sản phẩm</label>
+                  <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={addColorRow}>
+                    <Plus size={13} aria-hidden="true" />
+                    <span>Thêm màu</span>
+                  </button>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                  {form.colors.map((c, idx) => (
+                    <div key={idx} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                      <input
+                        type="color"
+                        value={/^#[0-9A-Fa-f]{6}$/.test(c.hex) ? c.hex : '#1e293b'}
+                        onChange={(e) => updateColorRow(idx, 'hex', e.target.value)}
+                        title="Chọn mã màu"
+                        style={{ width: 38, height: 34, padding: 2, border: '1px solid #cbd5e1', borderRadius: 6, cursor: 'pointer', background: '#fff' }}
+                      />
+                      <input
+                        className="ds-input"
+                        style={{ flex: 1 }}
+                        placeholder="Tên màu (VD: Đen Huyền Bí)"
+                        value={c.name}
+                        onChange={(e) => updateColorRow(idx, 'name', e.target.value)}
+                      />
+                      <input
+                        className="ds-input"
+                        style={{ width: 108, fontFamily: 'monospace' }}
+                        placeholder="#111111"
+                        value={c.hex}
+                        onChange={(e) => updateColorRow(idx, 'hex', e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="adm-icon-btn danger"
+                        disabled={form.colors.length <= 1}
+                        onClick={() => removeColorRow(idx)}
+                        title="Xóa màu"
+                        aria-label="Xóa màu"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
 
               <div className="ds-field" style={{ marginTop: '0.85rem' }}>
