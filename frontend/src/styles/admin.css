@@ -986,3 +986,39 @@
   color: #64748b;
   white-space: nowrap;
 }
+
+.adm-order-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.4rem;
+  margin: 0.9rem 0 0.75rem;
+}
+
+.adm-step {
+  padding: 0.45rem 0.55rem;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  color: #64748b;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.adm-step.done {
+  border-color: #a7f3d0;
+  background-color: #ecfdf5;
+  color: #047857;
+}
+
+.adm-step.current {
+  border-color: #2563eb;
+  background-color: #eff6ff;
+  color: #1d4ed8;
+}
+
+@media (max-width: 720px) {
+  .adm-order-stepper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

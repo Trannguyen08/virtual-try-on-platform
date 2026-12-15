@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Download, Eye, History, RefreshCw, RotateCcw, Search, XCircle } from 'lucide-react';
+import { CheckCircle2, Download, Eye, History, RefreshCw, RotateCcw, Search, X, XCircle } from 'lucide-react';
+import { API_BASE_URL } from '../../api/config';
+import { privateFetch } from '../../api/privateClient';
 import { downloadCsv } from '../../api/adminApi';
 import { OrderDetail, OrderStatus, ordersApi } from '../../api/ordersApi';
-import { ShipmentPanel } from '../../components/commerce/ShipmentPanel';
+import { ShipmentData, ShipmentPanel } from '../../components/commerce/ShipmentPanel';
 import { ReturnPanel } from '../../components/commerce/ReturnPanel';
 import { AdminRefundActions } from '../../components/commerce/AdminRefundActions';
 import { formatMoney } from '../../api/money';
@@ -48,6 +50,13 @@ const REFUND_STATUS_LABELS: Record<string, string> = {
   requires_reconciliation: 'Cần đối soát (chưa xác minh)',
 };
 
+const ORDER_STEPS: { key: OrderStatus; label: string }[] = [
+  { key: 'pending', label: '1. Chờ xác nhận' },
+  { key: 'packing', label: '2. Đang đóng gói' },
+  { key: 'shipping', label: '3. Đang giao' },
+  { key: 'delivered', label: '4. Đã giao' },
+];
+
 const NEXT_ORDER_STATUS: Partial<Record<OrderStatus, { next: OrderStatus; label: string }>> = {
   pending: { next: 'confirmed', label: 'Xác nhận đơn' },
   confirmed: { next: 'packing', label: 'Đóng gói' },
@@ -90,6 +99,15 @@ export function AdminPayments({
   const [reconItems, setReconItems] = useState<PaymentAttempt[]>([]);
   const [reconTotal, setReconTotal] = useState(0);
   const [selected, setSelected] = useState<OrderDetail | null>(null);
+  const [selectedShipment, setSelectedShipment] = useState<ShipmentData | null>(null);
+  const [shipmentVersion, setShipmentVersion] = useState(0);
+
+  const handleShipmentChange = useCallback((ship: ShipmentData | null) => {
+    setSelectedShipment(ship);
+    if (ship && (ship.status === 'returned' || ship.status === 'voided')) {
+      setCancelNote((prev) => prev || (ship.status === 'returned' ? 'Hoàn hàng về kho' : 'Hủy vận đơn'));
+    }
+  }, []);
   const [events, setEvents] = useState<PaymentEvent[]>([]);
   const [refunds, setRefunds] = useState<Refund[]>([]);
   const [refundStatusFilter, setRefundStatusFilter] = useState('all');
@@ -288,17 +306,113 @@ export function AdminPayments({
     }
   };
 
+  const postShipmentEvent = async (shipmentId: string, status: string, note: string) => {
+    const response = await privateFetch(
+      `${API_BASE_URL}/api/v1/admin/shipments/${encodeURIComponent(shipmentId)}/events`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status, note }),
+      },
+    );
+    const body = await response.json();
+    if (!response.ok || body.error) {
+      throw new Error(body.error?.message || 'Không cập nhật được trạng thái vận đơn.');
+    }
+    return body.data as ShipmentData;
+  };
+
   const advanceOrderStatus = async (nextStatus: OrderStatus, note?: string) => {
     if (!selected || busy || typeof ordersApi.adminUpdateStatus !== 'function') return;
     setBusy(true);
     setError('');
     try {
+      // Auto-sync shipment when marking delivered from in_transit (1-click UX)
+      if (nextStatus === 'delivered' && selectedShipment && selectedShipment.status === 'in_transit') {
+        const updatedShip = await postShipmentEvent(selectedShipment.id, 'delivered', 'Giao hàng thành công');
+        setSelectedShipment(updatedShip);
+        setShipmentVersion((v) => v + 1);
+      }
+
       const updated = await ordersApi.adminUpdateStatus(selected.id, nextStatus, note);
       setSelected(updated);
+
+      // Auto-sync shipment to in_transit right after dispatching (1-click UX)
+      if (nextStatus === 'shipping' && selectedShipment && selectedShipment.status === 'created') {
+        const updatedShip = await postShipmentEvent(
+          selectedShipment.id,
+          'in_transit',
+          'Đã bàn giao cho đơn vị vận chuyển',
+        );
+        setSelectedShipment(updatedShip);
+        setShipmentVersion((v) => v + 1);
+      }
+
       setCancelNote('');
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Không thể cập nhật trạng thái đơn hàng');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeliveryFailed = async () => {
+    if (!selectedShipment || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const updatedShip = await postShipmentEvent(
+        selectedShipment.id,
+        'delivery_failed',
+        'Giao hàng không thành công',
+      );
+      setSelectedShipment(updatedShip);
+      setShipmentVersion((v) => v + 1);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Không cập nhật được trạng thái giao hàng');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRetryDelivery = async () => {
+    if (!selectedShipment || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const updatedShip = await postShipmentEvent(
+        selectedShipment.id,
+        'in_transit',
+        'Đang giao lại cho khách',
+      );
+      setSelectedShipment(updatedShip);
+      setShipmentVersion((v) => v + 1);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Không cập nhật được trạng thái giao lại');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleReturnToWarehouse = async () => {
+    if (!selectedShipment || busy) return;
+    if (!window.confirm('Xác nhận hoàn hàng về kho cho vận đơn này?')) return;
+    setBusy(true);
+    setError('');
+    try {
+      let current = selectedShipment;
+      if (current.status !== 'returning' && current.status !== 'returned') {
+        current = await postShipmentEvent(current.id, 'returning', 'Đang hoàn hàng về kho');
+      }
+      if (current.status === 'returning') {
+        current = await postShipmentEvent(current.id, 'returned', 'Đã hoàn hàng về kho');
+      }
+      setSelectedShipment(current);
+      setCancelNote((prev) => prev || 'Hoàn hàng về kho');
+      setShipmentVersion((v) => v + 1);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Không thể chuyển trạng thái hoàn hàng');
     } finally {
       setBusy(false);
     }
@@ -903,53 +1017,195 @@ export function AdminPayments({
       ) : null}
 
       {subTab === 'orders' && selected ? (
-        <div className="adm-panel" style={{ padding: '1.375rem' }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', paddingBottom: '1rem', borderBottom: '1px solid var(--color-border)' }}>
-            <div>
-              <h2 className="adm-panel-title" style={{ margin: 0 }}>
-                {selected.order_number}
-              </h2>
-              <p style={{ margin: '0.25rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
-                Phương thức: {selected.payment_method === 'cod' ? 'Thanh toán khi nhận hàng' : selected.payment_method || 'Chưa xác định'}
-              </p>
+        <div
+          className="adm-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Chi tiết đơn hàng ${selected.order_number}`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setSelected(null);
+              setSelectedShipment(null);
+            }
+          }}
+        >
+          <div className="adm-modal adm-modal--wide" style={{ maxWidth: '880px' }}>
+            <div className="adm-modal-head">
+              <div>
+                <h3 style={{ margin: 0 }}>{selected.order_number}</h3>
+                <p style={{ margin: '0.2rem 0 0', fontSize: '0.78rem', color: 'var(--color-text-secondary)' }}>
+                  Phương thức: {selected.payment_method === 'cod' ? 'Thanh toán khi nhận hàng' : selected.payment_method || 'Chưa xác định'}
+                </p>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <span className={`adm-tag ${orderStatusClass(selected.order_status)}`}>
+                  {ORDER_STATUS_LABELS[selected.order_status] || selected.order_status}
+                </span>
+                <span className={`adm-tag ${paymentStatusClass(selected.payment_status)}`}>
+                  {PAYMENT_STATUS_LABELS[selected.payment_status] || selected.payment_status}
+                </span>
+                <button
+                  type="button"
+                  className="adm-icon-btn"
+                  onClick={() => {
+                    setSelected(null);
+                    setSelectedShipment(null);
+                  }}
+                  aria-label="Đóng chi tiết đơn hàng"
+                >
+                  <X size={16} />
+                </button>
+              </div>
             </div>
-            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-              <span className={`adm-tag ${orderStatusClass(selected.order_status)}`}>
-                {ORDER_STATUS_LABELS[selected.order_status] || selected.order_status}
-              </span>
-              <span className={`adm-tag ${paymentStatusClass(selected.payment_status)}`}>
-                {PAYMENT_STATUS_LABELS[selected.payment_status] || selected.payment_status}
-              </span>
+
+            <div className="adm-modal-body">
+
+          {/* Visual Order Progress Stepper */}
+          {selected.order_status === 'cancelled' ? (
+            <div style={{ margin: '0.85rem 0', padding: '0.6rem 0.85rem', borderRadius: 8, backgroundColor: '#fff1f2', border: '1px solid #fecdd3', color: '#9f1239', fontSize: '0.82rem', fontWeight: 600 }}>
+              Đơn hàng này đã bị hủy.
             </div>
-          </div>
+          ) : (
+            <div className="adm-order-stepper" aria-label="Tiến trình đơn hàng">
+              {ORDER_STEPS.map((st, idx) => {
+                const mappedStatus: OrderStatus =
+                  selected.order_status === 'confirmed' ? 'pending' : selected.order_status;
+                const currentIdx = ORDER_STEPS.findIndex((s) => s.key === mappedStatus);
+                const stateClass = idx < currentIdx ? 'done' : idx === currentIdx ? 'current' : '';
+                return (
+                  <div key={st.key} className={`adm-step ${stateClass}`}>
+                    {st.label}
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', margin: '1rem 0' }}>
-            <strong className="tabular-nums" style={{ fontSize: '1.125rem' }}>
-              Số tiền: {formatMoney(selected.total_amount)}
-            </strong>
+          {(() => {
+            const shipmentStatus = selectedShipment?.status;
+            const shipmentTerminal = shipmentStatus === 'returned' || shipmentStatus === 'voided';
+            const shipmentReturning = shipmentStatus === 'returning';
+            const blocksPacking = nextTransition?.next === 'packing' && (!selectedShipment || shipmentTerminal);
+            const blocksDispatch = nextTransition?.next === 'shipping' && (shipmentTerminal || shipmentReturning);
+            const canAutoDeliver = shipmentStatus === 'in_transit' || shipmentStatus === 'delivered' || !selectedShipment;
+            const blocksDelivered = nextTransition?.next === 'delivered' && !canAutoDeliver;
 
-            {canWriteOrders && nextTransition && typeof ordersApi.adminUpdateStatus === 'function' ? (
-              <button
-                type="button"
-                className="ds-btn ds-btn--accent ds-btn--sm"
-                disabled={busy}
-                onClick={() => void advanceOrderStatus(nextTransition.next)}
-              >
-                {nextTransition.label}
-              </button>
-            ) : null}
-          </div>
+            let stepHint = '';
+            if (selected.order_status === 'pending') {
+              stepHint = 'Bấm "Xác nhận đơn" để mở mục thêm đơn vị vận chuyển.';
+            } else if (selected.order_status === 'confirmed' && !selectedShipment) {
+              stepHint = 'Hãy thêm đơn vị vận chuyển & mã vận đơn ở khung bên dưới để mở nút "Đóng gói".';
+            } else if (selected.order_status === 'confirmed' && selectedShipment && !shipmentTerminal) {
+              stepHint = 'Đã có vận đơn — bấm "Đóng gói" để chuyển sang bước 2.';
+            } else if (selected.order_status === 'packing' && selectedShipment?.status === 'created') {
+              stepHint = 'Bấm "Bàn giao vận chuyển" sẽ tự động chuyển cả vận đơn sang "Đang vận chuyển".';
+            } else if (selected.order_status === 'shipping' && selectedShipment?.status === 'in_transit') {
+              stepHint = 'Bấm "Đánh dấu đã giao" sẽ tự động cập nhật cả vận đơn sang "Đã giao".';
+            } else if (selected.order_status === 'delivered' && selected.payment_method === 'cod' && selected.payment_status === 'unpaid') {
+              stepHint = 'Bước cuối: xác nhận đã thu tiền COD ở khung màu xanh bên dưới.';
+            }
+
+            return (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', margin: '0.75rem 0 1rem' }}>
+                <div>
+                  <strong className="tabular-nums" style={{ fontSize: '1.125rem' }}>
+                    Số tiền: {formatMoney(selected.total_amount)}
+                  </strong>
+                  {stepHint ? (
+                    <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: '0.2rem' }}>{stepHint}</div>
+                  ) : null}
+                </div>
+
+                {canWriteOrders && nextTransition && typeof ordersApi.adminUpdateStatus === 'function' ? (
+                  shipmentTerminal && selected.order_status !== 'cancelled' && selected.order_status !== 'delivered' ? (
+                    <span className="adm-tag warn">
+                      Vận đơn đã {shipmentStatus === 'returned' ? 'hoàn hàng' : 'hủy'} — bấm Hủy đơn hàng bên dưới để đóng đơn & hoàn kho
+                    </span>
+                  ) : blocksDispatch ? (
+                    <span className="adm-tag warn">
+                      Vận đơn đang hoàn hàng — không thể bàn giao vận chuyển
+                    </span>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.35rem' }}>
+                      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                        {selected.order_status === 'shipping' && shipmentStatus === 'in_transit' ? (
+                          <button
+                            type="button"
+                            className="ds-btn ds-btn--secondary ds-btn--sm"
+                            style={{ color: '#b45309', borderColor: '#fcd34d' }}
+                            disabled={busy}
+                            onClick={() => void handleDeliveryFailed()}
+                          >
+                            Giao không thành công
+                          </button>
+                        ) : null}
+
+                        {selected.order_status === 'shipping' && shipmentStatus === 'delivery_failed' ? (
+                          <>
+                            <button
+                              type="button"
+                              className="ds-btn ds-btn--secondary ds-btn--sm"
+                              disabled={busy}
+                              onClick={() => void handleRetryDelivery()}
+                            >
+                              Giao lại
+                            </button>
+                            <button
+                              type="button"
+                              className="ds-btn ds-btn--secondary ds-btn--sm"
+                              style={{ color: '#be123c', borderColor: '#fda4af' }}
+                              disabled={busy}
+                              onClick={() => void handleReturnToWarehouse()}
+                            >
+                              Hoàn hàng về kho
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className="ds-btn ds-btn--accent ds-btn--sm"
+                            disabled={busy || blocksPacking || blocksDelivered}
+                            title={
+                              blocksPacking
+                                ? 'Cần thêm đơn vị vận chuyển (tạo vận đơn) ở mục Vận chuyển bên dưới trước'
+                                : blocksDelivered
+                                  ? 'Cần chuyển vận đơn sang "Đang vận chuyển" hoặc "Đã giao" trước'
+                                  : undefined
+                            }
+                            onClick={() => void advanceOrderStatus(nextTransition.next)}
+                          >
+                            {nextTransition.label}
+                          </button>
+                        )}
+                      </div>
+                      {blocksPacking ? (
+                        <span style={{ fontSize: '0.75rem', color: '#92400e' }}>
+                          Cần thêm đơn vị vận chuyển trước khi chuyển sang Đóng gói
+                        </span>
+                      ) : blocksDelivered && shipmentStatus !== 'delivery_failed' ? (
+                        <span style={{ fontSize: '0.75rem', color: '#92400e' }}>
+                          Vận đơn đang ở trạng thái &ldquo;{shipmentStatus}&rdquo; — chưa thể đánh dấu đã giao
+                        </span>
+                      ) : null}
+                    </div>
+                  )
+                ) : null}
+              </div>
+            );
+          })()}
 
           <ShipmentPanel
-            key={selected.id}
+            key={`${selected.id}-${shipmentVersion}`}
             orderId={selected.id}
             orderStatus={selected.order_status}
             admin
+            hideTransitionControls
             canWrite={canWriteOrders}
             canReconcile={canWritePayments}
             paymentStatus={selected.payment_status}
             paymentMethod={selected.payment_method}
             totalAmount={selected.total_amount}
+            onShipmentChange={handleShipmentChange}
           />
           <ReturnPanel
             key={`return-${selected.id}`}
@@ -1017,33 +1273,51 @@ export function AdminPayments({
             </div>
           ) : null}
 
-          {canWriteOrders && selected.order_status !== 'delivered' && selected.order_status !== 'cancelled' ? (
-            <div style={{ padding: '0.85rem', borderRadius: 'var(--radius-md)', backgroundColor: '#fff1f2', border: '1px solid #fecdd3', marginBottom: '1rem', display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'end' }}>
-              <div className="ds-field" style={{ flex: '1 1 220px' }}>
-                <label htmlFor="adm-cancel-note" className="ds-label">
-                  Hủy đơn hàng (nhập lý do bắt buộc)
-                </label>
-                <input
-                  id="adm-cancel-note"
-                  className="ds-input"
-                  value={cancelNote}
-                  maxLength={255}
-                  placeholder="Ví dụ: Khách yêu cầu hủy / Hết hàng đột xuất…"
-                  onChange={(e) => setCancelNote(e.target.value)}
-                />
+          {canWriteOrders && selected.order_status !== 'delivered' && selected.order_status !== 'cancelled' ? (() => {
+            const shipmentBlocksCancel = Boolean(
+              selectedShipment && selectedShipment.status !== 'returned' && selectedShipment.status !== 'voided',
+            );
+            const paidBlocksCancel = selected.payment_status === 'paid';
+            const cancelBlockedReason = paidBlocksCancel
+              ? 'Đơn đã thanh toán không thể hủy trực tiếp — hãy xử lý qua quy trình trả hàng / hoàn tiền.'
+              : shipmentBlocksCancel
+                ? 'Vận đơn đang hoạt động — cần hủy vận đơn hoặc hoàn hàng ở mục Theo dõi vận chuyển trước khi hủy đơn.'
+                : '';
+
+            return (
+              <div style={{ padding: '0.85rem', borderRadius: 'var(--radius-md)', backgroundColor: '#fff1f2', border: '1px solid #fecdd3', marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                {cancelBlockedReason ? (
+                  <p style={{ margin: 0, fontSize: '0.8rem', color: '#9f1239' }}>{cancelBlockedReason}</p>
+                ) : null}
+                <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'end' }}>
+                  <div className="ds-field" style={{ flex: '1 1 220px' }}>
+                    <label htmlFor="adm-cancel-note" className="ds-label">
+                      Hủy đơn hàng (nhập lý do bắt buộc)
+                    </label>
+                    <input
+                      id="adm-cancel-note"
+                      className="ds-input"
+                      value={cancelNote}
+                      maxLength={255}
+                      disabled={Boolean(cancelBlockedReason)}
+                      placeholder="Ví dụ: Khách yêu cầu hủy / Hoàn hàng về kho…"
+                      onChange={(e) => setCancelNote(e.target.value)}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className="ds-btn ds-btn--secondary ds-btn--sm"
+                    style={{ color: '#be123c', borderColor: '#fda4af' }}
+                    disabled={busy || !cancelNote.trim() || Boolean(cancelBlockedReason)}
+                    onClick={() => void handleCancelOrder()}
+                  >
+                    <XCircle size={15} aria-hidden="true" />
+                    <span>Hủy đơn</span>
+                  </button>
+                </div>
               </div>
-              <button
-                type="button"
-                className="ds-btn ds-btn--secondary ds-btn--sm"
-                style={{ color: '#be123c', borderColor: '#fda4af' }}
-                disabled={busy || !cancelNote.trim()}
-                onClick={() => void handleCancelOrder()}
-              >
-                <XCircle size={15} aria-hidden="true" />
-                <span>Hủy đơn</span>
-              </button>
-            </div>
-          ) : null}
+            );
+          })() : null}
 
           {canWritePayments && selected.payment_status === 'paid' && selected.payment_id ? (
             <div style={{ padding: '0.85rem', borderRadius: 'var(--radius-md)', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', marginBottom: '1rem', display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'end' }}>
@@ -1225,6 +1499,8 @@ export function AdminPayments({
                   Chưa có yêu cầu hoàn tiền.
                 </p>
               )}
+            </div>
+          </div>
             </div>
           </div>
         </div>
