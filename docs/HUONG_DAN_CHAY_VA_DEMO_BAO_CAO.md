@@ -152,7 +152,7 @@ Bộ collection đã được dựng sẵn tại **`postman/virtual-try-on-api.p
 *(Đảm bảo Backend đang chạy ở `http://127.0.0.1:8000`)*
 ```powershell
 npx -y newman run .\postman\virtual-try-on-api.postman_collection.json `
-  --env-var "baseUrl=http://127.0.0.1:8000"
+  -e .\postman\virtual-try-on-local.postman_environment.json
 ```
 
 ### 5.2 — Chạy Newman CLI kèm xuất báo cáo HTML đẹp (`htmlextra`) để demo báo cáo
@@ -163,7 +163,7 @@ npm install -g newman newman-reporter-htmlextra
 # Tạo thư mục reports và chạy test xuất HTML
 New-Item -ItemType Directory -Force -Path ".\postman\reports" | Out-Null
 newman run .\postman\virtual-try-on-api.postman_collection.json `
-  --env-var "baseUrl=http://127.0.0.1:8000" `
+  -e .\postman\virtual-try-on-local.postman_environment.json `
   -r cli,htmlextra `
   --reporter-htmlextra-export .\postman\reports\api-report.html
 
@@ -171,10 +171,12 @@ newman run .\postman\virtual-try-on-api.postman_collection.json `
 Start-Process ".\postman\reports\api-report.html"
 ```
 
-### 5.3 — Import vào Postman Desktop
-1. Mở **Postman Desktop** → chọn **Import**.
-2. Chọn file `postman\virtual-try-on-api.postman_collection.json` (hoặc dán `http://127.0.0.1:8000/openapi.json` để xem đủ `131` endpoints).
-3. Nhấn **Run Collection** để chạy trực quan trên giao diện Postman.
+### 5.3 — Import vào Postman Desktop (khuyên dùng kèm file Environment)
+1. Mở **Postman Desktop** → chọn **Import** → chọn cả 2 file:
+   - `postman\virtual-try-on-api.postman_collection.json` (Collection)
+   - `postman\virtual-try-on-local.postman_environment.json` (Environment `Virtual Try-On Local (127.0.0.1:8000)`)
+2. Chọn Environment **Virtual Try-On Local (127.0.0.1:8000)** ở góc trên bên phải (hoặc **No Environment** — biến `{{vfitBaseUrl}}` tách biệt hoàn toàn không bị đụng `baseUrl` của project khác như Restful-Booker).
+3. Nhấn **Run Collection** để chạy trực quan xanh 100% (bấm **Rerun** nhiều lần vẫn tự sinh mã `runTag` mới, không trùng dữ liệu).
 
 ---
 

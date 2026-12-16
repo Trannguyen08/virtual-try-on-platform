@@ -7,7 +7,7 @@
   },
   "variable": [
     {
-      "key": "baseUrl",
+      "key": "vfitBaseUrl",
       "value": "http://127.0.0.1:8000"
     },
     {
@@ -117,9 +117,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/health",
+              "raw": "{{vfitBaseUrl}}/health",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "health"
@@ -133,17 +133,16 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (!pm.collectionVariables.get('runTag')) {",
-                  "  const tag = Date.now().toString(36).slice(-6);",
-                  "  const now = new Date();",
-                  "  const start = new Date(now.getTime() - 3600 * 1000).toISOString();",
-                  "  const end = new Date(now.getTime() + 7 * 86400 * 1000).toISOString();",
-                  "  pm.collectionVariables.set('runTag', tag);",
-                  "  pm.collectionVariables.set('runTagUpper', tag.toUpperCase());",
-                  "  pm.collectionVariables.set('startsAt', start);",
-                  "  pm.collectionVariables.set('endsAt', end);",
-                  "  pm.collectionVariables.set('transferAt', now.toISOString());",
-                  "}"
+                  "// Always generate a fresh runTag per iteration so Postman Desktop 'Rerun' never collides",
+                  "const tag = (Date.now().toString(36) + Math.random().toString(36).slice(2, 5)).slice(-7);",
+                  "const now = new Date();",
+                  "const start = new Date(now.getTime() - 3600 * 1000).toISOString();",
+                  "const end = new Date(now.getTime() + 7 * 86400 * 1000).toISOString();",
+                  "pm.collectionVariables.set('runTag', tag);",
+                  "pm.collectionVariables.set('runTagUpper', tag.toUpperCase());",
+                  "pm.collectionVariables.set('startsAt', start);",
+                  "pm.collectionVariables.set('endsAt', end);",
+                  "pm.collectionVariables.set('transferAt', now.toISOString());"
                 ]
               }
             },
@@ -170,9 +169,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/auth/login",
+              "raw": "{{vfitBaseUrl}}/api/auth/login",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -215,9 +214,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/auth/permissions",
+              "raw": "{{vfitBaseUrl}}/api/auth/permissions",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -250,9 +249,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/auth/permissions",
+              "raw": "{{vfitBaseUrl}}/api/auth/permissions",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -290,9 +289,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/auth/admin/overview",
+              "raw": "{{vfitBaseUrl}}/api/auth/admin/overview",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -333,9 +332,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/users",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/users",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -379,9 +378,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/auth/login",
+              "raw": "{{vfitBaseUrl}}/api/auth/login",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -430,9 +429,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/users",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/users",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -475,9 +474,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/auth/login",
+              "raw": "{{vfitBaseUrl}}/api/auth/login",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -520,9 +519,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/products",
+              "raw": "{{vfitBaseUrl}}/api/v1/products",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -560,9 +559,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/products",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/products",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -609,9 +608,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/products",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/products",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -659,9 +658,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/products/{{prodId}}/variants",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/products/{{prodId}}/variants",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -714,9 +713,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/variants/{{variantId}}/inventory",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/variants/{{variantId}}/inventory",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -768,9 +767,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/variants/{{variantId}}/inventory",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/variants/{{variantId}}/inventory",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -824,9 +823,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/cart/items",
+              "raw": "{{vfitBaseUrl}}/api/v1/cart/items",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -876,9 +875,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/cart/items",
+              "raw": "{{vfitBaseUrl}}/api/v1/cart/items",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -928,9 +927,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/addresses",
+              "raw": "{{vfitBaseUrl}}/api/v1/addresses",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -985,9 +984,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/vouchers",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/vouchers",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -1035,9 +1034,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/checkout/preview",
+              "raw": "{{vfitBaseUrl}}/api/v1/checkout/preview",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -1094,9 +1093,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/orders",
+              "raw": "{{vfitBaseUrl}}/api/v1/orders",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -1153,9 +1152,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/orders",
+              "raw": "{{vfitBaseUrl}}/api/v1/orders",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -1208,9 +1207,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/orders",
+              "raw": "{{vfitBaseUrl}}/api/v1/orders",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -1256,9 +1255,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/orders/by-idempotency-key",
+              "raw": "{{vfitBaseUrl}}/api/v1/orders/by-idempotency-key",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -1304,9 +1303,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/status",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/orders/{{orderId}}/status",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -1355,9 +1354,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/status",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/orders/{{orderId}}/status",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -1402,9 +1401,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/payments",
+              "raw": "{{vfitBaseUrl}}/api/v1/orders/{{orderId}}/payments",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -1444,9 +1443,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/shipment",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/orders/{{orderId}}/shipment",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -1496,9 +1495,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/payments/{{paymentId}}/confirm-cod",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/payments/{{paymentId}}/confirm-cod",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -1547,9 +1546,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/shipments/{{shipmentId}}/events",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/shipments/{{shipmentId}}/events",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -1598,9 +1597,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/status",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/orders/{{orderId}}/status",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -1649,9 +1648,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/shipments/{{shipmentId}}/events",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/shipments/{{shipmentId}}/events",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -1700,9 +1699,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/orders/{{orderId}}/status",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/orders/{{orderId}}/status",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -1751,9 +1750,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/payments/{{paymentId}}/confirm-cod",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/payments/{{paymentId}}/confirm-cod",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -1806,9 +1805,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/return-policy",
+              "raw": "{{vfitBaseUrl}}/api/v1/orders/{{orderId}}/return-policy",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -1851,9 +1850,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/returns",
+              "raw": "{{vfitBaseUrl}}/api/v1/orders/{{orderId}}/returns",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -1907,9 +1906,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/returns/{{returnId}}/decision",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/returns/{{returnId}}/decision",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -1958,9 +1957,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/returns/{{returnId}}/receive",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/returns/{{returnId}}/receive",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -2009,9 +2008,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/returns/{{returnId}}/items/{{returnItemId}}/inspection",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/returns/{{returnId}}/items/{{returnItemId}}/inspection",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -2058,9 +2057,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/returns/{{returnId}}/refund",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/returns/{{returnId}}/refund",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -2109,9 +2108,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/refunds/{{refundId}}/transition",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/refunds/{{refundId}}/transition",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -2164,9 +2163,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/refunds/{{refundId}}/transition",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/refunds/{{refundId}}/transition",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -2219,9 +2218,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/refunds/{{refundId}}/transition",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/refunds/{{refundId}}/transition",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -2274,9 +2273,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/refunds/{{refundId}}/manual-evidence",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/refunds/{{refundId}}/manual-evidence",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -2332,9 +2331,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/refunds/{{refundId}}/manual-evidence",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/refunds/{{refundId}}/manual-evidence",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -2387,9 +2386,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/refunds",
+              "raw": "{{vfitBaseUrl}}/api/v1/orders/{{orderId}}/refunds",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -2434,9 +2433,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/analytics?period=day",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/analytics?period=day",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -2481,9 +2480,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/jobs?kind=tryon",
+              "raw": "{{vfitBaseUrl}}/api/v1/admin/jobs?kind=tryon",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -2523,9 +2522,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/ai/v2/evaluate-fit",
+              "raw": "{{vfitBaseUrl}}/api/ai/v2/evaluate-fit",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -2571,9 +2570,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/ai/recommend-size",
+              "raw": "{{vfitBaseUrl}}/api/ai/recommend-size",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -2615,9 +2614,9 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/ai/chat",
+              "raw": "{{vfitBaseUrl}}/api/ai/chat",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -2654,9 +2653,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/ai/shimeji-sprite?slug=../../../etc/passwd",
+              "raw": "{{vfitBaseUrl}}/api/ai/shimeji-sprite?slug=../../../etc/passwd",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
@@ -2690,9 +2689,9 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/ar-vton/status",
+              "raw": "{{vfitBaseUrl}}/api/ar-vton/status",
               "host": [
-                "{{baseUrl}}"
+                "{{vfitBaseUrl}}"
               ],
               "path": [
                 "api",
