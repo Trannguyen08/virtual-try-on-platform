@@ -23,6 +23,7 @@ from backend.core.security import ensure_utc, hash_password, utc_now, validate_p
 from backend.db.models import (
     AuthAuditLogRecord,
     BodyRecord,
+    CartItemRecord,
     ImageTryOnRecord,
     JobRecord,
     OrderItemRecord,
@@ -178,6 +179,7 @@ def _product_view(
 def admin_analytics(
     request: Request,
     days: int = Query(default=14, ge=7, le=90),
+    period: Literal["day", "week", "month", "year"] = Query(default="day"),
     _: UserRecord = Depends(require_permission("dashboard.read")),
 ):
     now = utc_now()
@@ -264,6 +266,195 @@ def admin_analytics(
                 "orders": bucket["orders"],
             }
             for day_key, bucket in daily_buckets.items()
+        ]
+
+        # Period-based series (day / week / month / year)
+        period_buckets: dict[str, dict[str, Any]] = {}
+        if period == "day":
+            period_start = start_day
+            for offset in range(days):
+                dt = start_day + timedelta(days=offset)
+                k = dt.strftime("%Y-%m-%d")
+                period_buckets[k] = {"label": dt.strftime("%d/%m"), "date": k, "revenue": 0, "orders": 0}
+        elif period == "week":
+            # 8 rolling ISO weeks ending this week (Monday-based)
+            monday = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+            period_start = monday - timedelta(weeks=7)
+            for w in range(8):
+                ws_dt = period_start + timedelta(weeks=w)
+                k = ws_dt.strftime("%Y-%m-%d")
+                period_buckets[k] = {"label": f"T{w + 1} ({ws_dt.strftime('%d/%m')})", "date": k, "revenue": 0, "orders": 0}
+        elif period == "month":
+            # 12 rolling months ending current month
+            cur_y, cur_m = now.year, now.month
+            months_list: list[tuple[int, int]] = []
+            for m_off in range(11, -1, -1):
+                total_m = cur_y * 12 + (cur_m - 1) - m_off
+                months_list.append((total_m // 12, (total_m % 12) + 1))
+            first_y, first_m = months_list[0]
+            period_start = now.replace(year=first_y, month=first_m, day=1, hour=0, minute=0, second=0, microsecond=0)
+            for yr, mo in months_list:
+                k = f"{yr:04d}-{mo:02d}"
+                period_buckets[k] = {"label": f"{mo:02d}/{yr}", "date": k, "revenue": 0, "orders": 0}
+        else:  # year (5 years)
+            start_year = now.year - 4
+            period_start = now.replace(year=start_year, month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+            for yr in range(start_year, now.year + 1):
+                k = f"{yr:04d}"
+                period_buckets[k] = {"label": k, "date": k, "revenue": 0, "orders": 0}
+
+        period_orders_rows = db.execute(
+            select(OrderRecord.created_at, OrderRecord.order_status, OrderRecord.total_amount)
+            .where(OrderRecord.created_at >= period_start)
+        ).all()
+        period_revenue_total = 0
+        period_orders_total = 0
+        for created_at, o_status, o_amount in period_orders_rows:
+            dt_utc = ensure_utc(created_at)
+            if period == "day":
+                bkey = dt_utc.strftime("%Y-%m-%d")
+            elif period == "week":
+                wk_monday = (dt_utc - timedelta(days=dt_utc.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+                bkey = wk_monday.strftime("%Y-%m-%d")
+            elif period == "month":
+                bkey = dt_utc.strftime("%Y-%m")
+            else:
+                bkey = dt_utc.strftime("%Y")
+            if bkey in period_buckets:
+                period_buckets[bkey]["orders"] += 1
+                period_orders_total += 1
+                if o_status != "cancelled":
+                    amt = int(o_amount or 0)
+                    period_buckets[bkey]["revenue"] += amt
+                    period_revenue_total += amt
+
+        period_series = [
+            {
+                "label": b["label"],
+                "date": b["date"],
+                "revenue": money_string(b["revenue"]),
+                "orders": b["orders"],
+            }
+            for b in period_buckets.values()
+        ]
+
+        # Category breakdown (sales in selected period + catalog product count)
+        cat_product_counts: dict[str, int] = {}
+        for cat_name, prod_cnt in db.execute(
+            select(ProductRecord.category, func.count(ProductRecord.id))
+            .where(ProductRecord.is_active.is_(True))
+            .group_by(ProductRecord.category)
+        ):
+            cat_product_counts[str(cat_name)] = int(prod_cnt or 0)
+
+        cat_sales: dict[str, dict[str, int]] = {}
+        for cat_name, units_sold, rev_sum, ord_cnt in db.execute(
+            select(
+                ProductRecord.category,
+                func.coalesce(func.sum(OrderItemRecord.quantity), 0),
+                func.coalesce(func.sum(OrderItemRecord.subtotal), 0),
+                func.count(func.distinct(OrderItemRecord.order_id)),
+            )
+            .join(OrderRecord, OrderItemRecord.order_id == OrderRecord.id)
+            .join(ProductVariantRecord, OrderItemRecord.variant_id == ProductVariantRecord.id)
+            .join(ProductRecord, ProductVariantRecord.product_id == ProductRecord.id)
+            .where(OrderRecord.order_status != "cancelled", OrderRecord.created_at >= period_start)
+            .group_by(ProductRecord.category)
+        ):
+            cat_sales[str(cat_name)] = {
+                "units_sold": int(units_sold or 0),
+                "revenue": int(rev_sum or 0),
+                "orders_count": int(ord_cnt or 0),
+            }
+
+        all_categories = sorted(set(cat_product_counts.keys()) | set(cat_sales.keys()))
+        category_breakdown = sorted(
+            [
+                {
+                    "category": cat,
+                    "units_sold": cat_sales.get(cat, {}).get("units_sold", 0),
+                    "revenue": money_string(cat_sales.get(cat, {}).get("revenue", 0)),
+                    "orders_count": cat_sales.get(cat, {}).get("orders_count", 0),
+                    "product_count": cat_product_counts.get(cat, 0),
+                }
+                for cat in all_categories
+            ],
+            key=lambda x: (int(x["revenue"]), x["units_sold"], x["product_count"]),
+            reverse=True,
+        )
+
+        # Pending orders awaiting approval
+        pending_order_rows = db.execute(
+            select(OrderRecord, UserRecord.full_name, UserRecord.email)
+            .outerjoin(UserRecord, OrderRecord.user_id == UserRecord.id)
+            .where(OrderRecord.order_status == "pending")
+            .order_by(OrderRecord.created_at.desc())
+            .limit(8)
+        ).all()
+        pending_orders_list = [
+            {
+                "id": ord_row.id,
+                "order_number": ord_row.order_number,
+                "customer_name": full_name or "Khách hàng",
+                "customer_email": u_email or "",
+                "total_amount": money_string(int(ord_row.total_amount or 0)),
+                "payment_method": ord_row.payment_method,
+                "payment_status": ord_row.payment_status,
+                "created_at": ensure_utc(ord_row.created_at).isoformat(),
+            }
+            for ord_row, full_name, u_email in pending_order_rows
+        ]
+
+        # Top buyers (customers with highest non-cancelled spend in selected period)
+        buyer_rows = db.execute(
+            select(
+                UserRecord.id,
+                UserRecord.full_name,
+                UserRecord.email,
+                func.count(OrderRecord.id).label("orders_count"),
+                func.coalesce(func.sum(OrderRecord.total_amount), 0).label("total_spent"),
+            )
+            .join(OrderRecord, OrderRecord.user_id == UserRecord.id)
+            .where(OrderRecord.order_status != "cancelled", OrderRecord.created_at >= period_start)
+            .group_by(UserRecord.id, UserRecord.full_name, UserRecord.email)
+            .order_by(func.sum(OrderRecord.total_amount).desc(), func.count(OrderRecord.id).desc())
+            .limit(6)
+        ).all()
+        top_buyers = [
+            {
+                "user_id": row[0],
+                "name": row[1],
+                "email": row[2],
+                "orders_count": int(row[3] or 0),
+                "total_spent": money_string(int(row[4] or 0)),
+            }
+            for row in buyer_rows
+        ]
+
+        # Top products added to cart
+        cart_rows = db.execute(
+            select(
+                ProductRecord.id,
+                ProductRecord.name,
+                ProductRecord.category,
+                func.count(CartItemRecord.id).label("cart_adds"),
+                func.coalesce(func.sum(CartItemRecord.quantity), 0).label("total_qty"),
+            )
+            .join(ProductVariantRecord, ProductVariantRecord.product_id == ProductRecord.id)
+            .join(CartItemRecord, CartItemRecord.variant_id == ProductVariantRecord.id)
+            .group_by(ProductRecord.id, ProductRecord.name, ProductRecord.category)
+            .order_by(func.sum(CartItemRecord.quantity).desc(), func.count(CartItemRecord.id).desc())
+            .limit(6)
+        ).all()
+        top_cart_products = [
+            {
+                "product_id": row[0],
+                "product_name": row[1],
+                "category": row[2],
+                "cart_adds": int(row[3] or 0),
+                "total_quantity": int(row[4] or 0),
+            }
+            for row in cart_rows
         ]
 
         top_rows = db.execute(
@@ -368,10 +559,13 @@ def admin_analytics(
         return SuccessResponse(
             data={
                 "days": days,
+                "period": period,
                 "commerce": {
                     "total_orders": total_orders,
                     "paid_revenue": money_string(paid_revenue),
                     "gmv_non_cancelled": money_string(gmv_non_cancelled),
+                    "period_revenue": money_string(period_revenue_total),
+                    "period_orders": period_orders_total,
                     "cod_confirmed_amount": money_string(cod_confirmed),
                     "cod_delivered_unpaid_amount": money_string(cod_delivered_unpaid),
                     "pending_refund_request_amount": money_string(pending_refunds),
@@ -381,6 +575,11 @@ def admin_analytics(
                     "refund_by_status": refund_by_status,
                     "orders_by_status": orders_by_status,
                     "daily_series": daily_series,
+                    "period_series": period_series,
+                    "category_breakdown": category_breakdown,
+                    "pending_orders_list": pending_orders_list,
+                    "top_buyers": top_buyers,
+                    "top_cart_products": top_cart_products,
                     "top_products": top_products,
                     "size_distribution": size_distribution,
                 },

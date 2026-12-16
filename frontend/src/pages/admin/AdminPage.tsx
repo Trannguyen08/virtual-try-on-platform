@@ -7,21 +7,26 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Cpu,
   Database,
   Download,
   ExternalLink,
   Eye,
+  Heart,
   LayoutDashboard,
   Lock,
   LockOpen,
   LogOut,
+  MapPin,
   Menu,
   Package,
   RefreshCw,
   Search,
   Shield,
   ShieldAlert,
+  ShoppingBag,
+  ShoppingCart,
   TrendingUp,
   UserCheck,
   UserPlus,
@@ -29,7 +34,15 @@ import {
   UserX,
   X,
 } from 'lucide-react';
-import { adminApi, AdminAnalyticsResponse, AdminUserSummary, downloadCsv } from '../../api/adminApi';
+import {
+  adminApi,
+  AdminAnalyticsResponse,
+  AdminProduct,
+  AdminUserSummary,
+  AnalyticsPeriod,
+  downloadCsv,
+} from '../../api/adminApi';
+import { favoriteStorage } from '../../services/favoriteStorage';
 import { OrderStatus } from '../../api/ordersApi';
 import { API_BASE_URL } from '../../api/config';
 import { privateFetch } from '../../api/privateClient';
@@ -185,8 +198,8 @@ const EMPTY_LOGS_PAGE: PaginatedResponse<AuditLogItem> = {
 
 const SECTION_META: Record<AdminSection, { title: string; subtitle: string }> = {
   overview: {
-    title: 'Tổng quan Hệ thống',
-    subtitle: 'Doanh thu, đơn hàng, tồn kho, lượt thử đồ 3D/AI và nhật ký hoạt động gần nhất',
+    title: 'Tổng quan Kinh doanh',
+    subtitle: 'Doanh thu, lượt mua hàng, danh mục, đơn chờ duyệt và bảng xếp hạng sản phẩm',
   },
   products: {
     title: 'Quản lý Sản phẩm',
@@ -262,6 +275,77 @@ function formatEventLabel(eventType: string): string {
 function formatRoleLabel(role: 'user' | 'admin'): string {
   return role === 'admin' ? 'Quản trị viên' : 'Thành viên';
 }
+
+const PERIOD_OPTIONS: { key: AnalyticsPeriod; label: string; title: string }[] = [
+  { key: 'day', label: 'Ngày', title: '14 ngày gần nhất' },
+  { key: 'week', label: 'Tuần', title: '8 tuần gần nhất' },
+  { key: 'month', label: 'Tháng', title: '12 tháng gần nhất' },
+  { key: 'year', label: 'Năm', title: '5 năm gần nhất' },
+];
+
+const CATEGORY_LABELS: Record<string, string> = {
+  tshirt: 'Áo thun',
+  t_shirt: 'Áo thun',
+  't-shirt': 'Áo thun',
+  shirt: 'Áo sơ mi',
+  polo: 'Áo polo',
+  hoodie: 'Áo hoodie',
+  jacket: 'Áo khoác',
+  coat: 'Áo choàng',
+  sweater: 'Áo len',
+  pants: 'Quần dài',
+  jeans: 'Quần jeans',
+  shorts: 'Quần short',
+  skirt: 'Chân váy',
+  dress: 'Váy đầm',
+  top: 'Áo kiểu',
+  bottom: 'Quần / Váy',
+  outerwear: 'Áo khoác ngoài',
+  accessories: 'Phụ kiện',
+};
+
+function formatCategoryLabel(category: string): string {
+  const key = (category || '').trim().toLowerCase();
+  return CATEGORY_LABELS[key] || category || 'Khác';
+}
+
+function formatCompactMoney(amount: number): string {
+  if (!Number.isFinite(amount) || amount <= 0) return '0';
+  if (amount >= 1_000_000_000) return `${(amount / 1_000_000_000).toFixed(1).replace(/\.0$/, '')}tỷ`;
+  if (amount >= 1_000_000) return `${(amount / 1_000_000).toFixed(1).replace(/\.0$/, '')}tr`;
+  if (amount >= 1_000) return `${Math.round(amount / 1_000)}k`;
+  return `${Math.round(amount)}`;
+}
+
+const ORDER_STATUS_LABELS: Record<string, { label: string; tone: string }> = {
+  pending: { label: 'Chờ duyệt', tone: 'warn' },
+  confirmed: { label: 'Đã xác nhận', tone: 'admin' },
+  processing: { label: 'Đang xử lý', tone: 'admin' },
+  shipping: { label: 'Đang giao', tone: 'admin' },
+  shipped: { label: 'Đang giao', tone: 'admin' },
+  delivered: { label: 'Đã giao', tone: 'ok' },
+  completed: { label: 'Hoàn tất', tone: 'ok' },
+  cancelled: { label: 'Đã hủy', tone: 'fail' },
+  refunded: { label: 'Đã hoàn tiền', tone: 'neutral' },
+};
+
+const PAYMENT_STATUS_LABELS: Record<string, { label: string; tone: string }> = {
+  paid: { label: 'Đã thanh toán', tone: 'ok' },
+  pending: { label: 'Chờ thanh toán', tone: 'warn' },
+  unpaid: { label: 'Chưa thanh toán', tone: 'warn' },
+  failed: { label: 'Thất bại', tone: 'fail' },
+  refunded: { label: 'Đã hoàn tiền', tone: 'neutral' },
+};
+
+const BODY_PROFILE_LABELS: Record<string, string> = {
+  height_cm: 'Chiều cao (cm)',
+  weight_kg: 'Cân nặng (kg)',
+  chest_cm: 'Vòng ngực (cm)',
+  waist_cm: 'Vòng eo (cm)',
+  hip_cm: 'Vòng hông (cm)',
+  shoulder_cm: 'Rộng vai (cm)',
+  gender: 'Giới tính',
+};
 
 function formatProviderLabel(provider: 'local' | 'google'): string {
   return provider === 'google' ? 'Google' : 'Email';
@@ -436,6 +520,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
   const [overview, setOverview] = useState<AdminOverviewStats | null>(null);
   const [analytics, setAnalytics] = useState<AdminAnalyticsResponse | null>(null);
+  const [analyticsPeriod, setAnalyticsPeriod] = useState<AnalyticsPeriod>('day');
+  const [chartMetric, setChartMetric] = useState<'revenue' | 'orders'>('revenue');
+  const [catalogProducts, setCatalogProducts] = useState<AdminProduct[]>([]);
   const [userSummary, setUserSummary] = useState<AdminUserSummary | null>(null);
   const [loadingUserSummary, setLoadingUserSummary] = useState(false);
   const [createUserOpen, setCreateUserOpen] = useState(false);
@@ -598,17 +685,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const loadOverview = useCallback(async () => {
     if (!isAdmin) return;
     try {
-      const [stats, biz] = await Promise.all([
+      const [stats, biz, prods] = await Promise.all([
         authService.adminGetOverview(token),
-        adminApi.getAnalytics(14).catch(() => null),
+        adminApi.getAnalytics(14, analyticsPeriod).catch(() => null),
+        adminApi.listProducts({ page: 1, page_size: 100 }).catch(() => null),
       ]);
       setOverview(stats);
       if (biz) setAnalytics(biz);
+      if (prods?.items) setCatalogProducts(prods.items);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Không thể tải thống kê tổng quan.';
       showToast(msg, 'error', 4000);
     }
-  }, [isAdmin, showToast, token]);
+  }, [analyticsPeriod, isAdmin, showToast, token]);
 
   const loadUsersPage = useCallback(async () => {
     if (!isAdmin) return;
@@ -728,6 +817,27 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     [usersById],
   );
 
+  const favoriteProducts = useMemo(() => {
+    const favIds = favoriteStorage.getFavorites();
+    if (!favIds.length) return [];
+    const byId = new Map(catalogProducts.map((p) => [p.id, p]));
+    return favIds
+      .map((id) => {
+        const matched = byId.get(id);
+        if (matched) {
+          return {
+            id: matched.id,
+            name: matched.name,
+            category: matched.category,
+            price: matched.price,
+          };
+        }
+        return null;
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null)
+      .slice(0, 6);
+  }, [catalogProducts]);
+
   const nowMs = Date.now();
   const uniqueEvents = overview?.event_types ?? [];
 
@@ -802,7 +912,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   };
 
-  const handleOpenUserSummary = async (target: AdminUser) => {
+  const handleOpenUserSummary = async (target: { id: string }) => {
     setLoadingUserSummary(true);
     try {
       const summary = await adminApi.getUserSummary(target.id);
@@ -899,14 +1009,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const totalUsers = overview?.total_users ?? 0;
   const activeCount = overview?.active_users ?? 0;
   const lockedCount = overview?.locked_users ?? 0;
-  const googleCount = overview?.google_users ?? 0;
-  const localCount = overview?.local_users ?? 0;
-  const verifiedCount = overview?.verified_users ?? 0;
-  const adminRoleCount = overview?.admin_users ?? 0;
   const totalLogsCount = overview?.total_audit_logs ?? 0;
   const riskLogsCount = overview?.risk_audit_logs ?? 0;
-  const recentLogs = overview?.recent_logs ?? [];
-  const pct = (part: number) => (totalUsers > 0 ? Math.round((part / totalUsers) * 100) : 0);
 
   return (
     <div className="adm-shell">
@@ -1138,48 +1242,50 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         </header>
 
         <main className="adm-content">
-          {/* KPI Strip */}
-          <div className="adm-kpi-grid">
-            <div className="adm-kpi-card">
-              <div>
-                <div className="adm-kpi-label">Tổng tài khoản</div>
-                <div className="adm-kpi-value">{totalUsers}</div>
+          {/* Account & Security KPI Strip — only shown on Security/Users/Logs tabs */}
+          {(section === 'users' || section === 'logs' || section === 'security') && (
+            <div className="adm-kpi-grid">
+              <div className="adm-kpi-card">
+                <div>
+                  <div className="adm-kpi-label">Tổng tài khoản</div>
+                  <div className="adm-kpi-value">{totalUsers}</div>
+                </div>
+                <div className="adm-kpi-icon slate">
+                  <Users className="vfit-svg-visible" size={18} />
+                </div>
               </div>
-              <div className="adm-kpi-icon slate">
-                <Users className="vfit-svg-visible" size={18} />
-              </div>
-            </div>
 
-            <div className="adm-kpi-card">
-              <div>
-                <div className="adm-kpi-label">Đang hoạt động</div>
-                <div className="adm-kpi-value">{activeCount}</div>
+              <div className="adm-kpi-card">
+                <div>
+                  <div className="adm-kpi-label">Đang hoạt động</div>
+                  <div className="adm-kpi-value">{activeCount}</div>
+                </div>
+                <div className="adm-kpi-icon emerald">
+                  <CheckCircle2 className="vfit-svg-visible" size={18} />
+                </div>
               </div>
-              <div className="adm-kpi-icon emerald">
-                <CheckCircle2 className="vfit-svg-visible" size={18} />
-              </div>
-            </div>
 
-            <div className="adm-kpi-card">
-              <div>
-                <div className="adm-kpi-label">Đang bị khóa (423)</div>
-                <div className="adm-kpi-value">{lockedCount}</div>
+              <div className="adm-kpi-card">
+                <div>
+                  <div className="adm-kpi-label">Đang bị khóa (423)</div>
+                  <div className="adm-kpi-value">{lockedCount}</div>
+                </div>
+                <div className="adm-kpi-icon rose">
+                  <Lock className="vfit-svg-visible" size={18} />
+                </div>
               </div>
-              <div className="adm-kpi-icon rose">
-                <Lock className="vfit-svg-visible" size={18} />
-              </div>
-            </div>
 
-            <div className="adm-kpi-card">
-              <div>
-                <div className="adm-kpi-label">Cảnh báo / Thất bại</div>
-                <div className="adm-kpi-value">{riskLogsCount}</div>
-              </div>
-              <div className="adm-kpi-icon amber">
-                <AlertTriangle className="vfit-svg-visible" size={18} />
+              <div className="adm-kpi-card">
+                <div>
+                  <div className="adm-kpi-label">Cảnh báo / Thất bại</div>
+                  <div className="adm-kpi-value">{riskLogsCount}</div>
+                </div>
+                <div className="adm-kpi-icon amber">
+                  <AlertTriangle className="vfit-svg-visible" size={18} />
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
           {section === 'products' && <AdminProducts canWrite={permissions?.includes('catalog.write')} />}
           {section === 'inventory' && (
@@ -1202,94 +1308,44 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           {/* SECTION 1: OVERVIEW */}
           {section === 'overview' && (
             <>
+              {/* Period Switcher Bar */}
+              <div className="adm-period-bar" role="region" aria-label="Chọn kỳ thống kê">
+                <div>
+                  <span style={{ fontSize: '0.88rem', fontWeight: 600, color: '#0f172a' }}>
+                    Chế độ xem:{' '}
+                  </span>
+                  <span style={{ fontSize: '0.84rem', color: '#64748b' }}>
+                    {PERIOD_OPTIONS.find((p) => p.key === analyticsPeriod)?.title}
+                  </span>
+                </div>
+                <div className="adm-period-tabs" role="tablist" aria-label="Kỳ thống kê">
+                  {PERIOD_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={analyticsPeriod === opt.key}
+                      className={`adm-period-tab${analyticsPeriod === opt.key ? ' active' : ''}`}
+                      onClick={() => setAnalyticsPeriod(opt.key)}
+                      data-testid={`admin-period-${opt.key}`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {analytics ? (
                 <>
-                  {/* Action Center: Việc cần xử lý ngay */}
-                  {analytics.action_center ? (
-                    <section className="adm-action-panel" aria-label="Việc cần xử lý ngay">
-                      <div className="adm-action-head">
-                        <div>
-                          <h2 className="adm-panel-title">Việc cần xử lý ngay</h2>
-                          <p className="adm-panel-sub">
-                            Nhấn vào từng thẻ để nhảy thẳng tới hàng đợi cần thao tác
-                          </p>
-                        </div>
-                        {analytics.action_center.reconciliation_refunds > 0 && canAccess('payments') ? (
-                          <button
-                            type="button"
-                            className="adm-tag warn"
-                            style={{ cursor: 'pointer' }}
-                            onClick={() => selectSection('payments')}
-                          >
-                            {analytics.action_center.reconciliation_refunds} hoàn tiền cần đối soát
-                          </button>
-                        ) : null}
-                      </div>
-                      <div className="adm-action-grid">
-                        <button
-                          type="button"
-                          className={`adm-action-card${analytics.action_center.pending_orders > 0 ? ' urgent' : ''}`}
-                          disabled={!canAccess('payments')}
-                          onClick={() => selectSection('payments', { orderStatus: 'pending' })}
-                          data-testid="admin-action-pending-orders"
-                        >
-                          <span className="adm-action-count tabular-nums">
-                            {analytics.action_center.pending_orders}
-                          </span>
-                          <span className="adm-action-label">Đơn chờ xác nhận</span>
-                          <span className="adm-action-meta">Mở đơn chờ duyệt →</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          className={`adm-action-card${analytics.action_center.pending_returns > 0 ? ' urgent' : ''}`}
-                          disabled={!canAccess('payments')}
-                          onClick={() => selectSection('payments')}
-                          data-testid="admin-action-pending-returns"
-                        >
-                          <span className="adm-action-count tabular-nums">
-                            {analytics.action_center.pending_returns}
-                          </span>
-                          <span className="adm-action-label">Ticket trả hàng chờ duyệt</span>
-                          <span className="adm-action-meta">Kiểm tra & duyệt hoàn →</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          className={`adm-action-card${analytics.action_center.low_or_out_stock_variants > 0 ? ' urgent' : ''}`}
-                          disabled={!canAccess('inventory')}
-                          onClick={() => selectSection('inventory', { lowStock: true })}
-                          data-testid="admin-action-low-stock"
-                        >
-                          <span className="adm-action-count tabular-nums">
-                            {analytics.action_center.low_or_out_stock_variants}
-                          </span>
-                          <span className="adm-action-label">SKU cần nhập kho</span>
-                          <span className="adm-action-meta">Lọc tồn kho thấp →</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          className={`adm-action-card${analytics.action_center.locked_users > 0 ? ' urgent' : ''}`}
-                          disabled={!canAccess('security')}
-                          onClick={() => selectSection('security')}
-                          data-testid="admin-action-locked-users"
-                        >
-                          <span className="adm-action-count tabular-nums">
-                            {analytics.action_center.locked_users}
-                          </span>
-                          <span className="adm-action-label">Tài khoản khóa (423)</span>
-                          <span className="adm-action-meta">Mở cảnh báo bảo mật →</span>
-                        </button>
-                      </div>
-                    </section>
-                  ) : null}
+                  {/* 4 Concise Business KPI Cards */}
                   <div className="adm-kpi-grid" style={{ marginBottom: '1.15rem' }}>
                     <div className="adm-kpi-card">
                       <div>
-                        <div className="adm-kpi-label">Đã ghi nhận thanh toán</div>
-                        <div className="adm-kpi-value" style={{ fontSize: '1.25rem' }}>
-                          {formatMoney(analytics.commerce.paid_revenue)}
+                        <div className="adm-kpi-label">
+                          Doanh thu ({PERIOD_OPTIONS.find((p) => p.key === analyticsPeriod)?.label})
+                        </div>
+                        <div className="adm-kpi-value tabular-nums" style={{ fontSize: '1.3rem' }}>
+                          {formatMoney(analytics.commerce.period_revenue ?? analytics.commerce.paid_revenue)}
                         </div>
                       </div>
                       <div className="adm-kpi-icon emerald">
@@ -1299,110 +1355,254 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
                     <div className="adm-kpi-card">
                       <div>
-                        <div className="adm-kpi-label">Tổng đơn hàng</div>
-                        <div className="adm-kpi-value">{analytics.commerce.total_orders}</div>
+                        <div className="adm-kpi-label">
+                          Lượt mua hàng ({PERIOD_OPTIONS.find((p) => p.key === analyticsPeriod)?.label})
+                        </div>
+                        <div className="adm-kpi-value tabular-nums">
+                          {analytics.commerce.period_orders ?? analytics.commerce.total_orders}
+                        </div>
                       </div>
                       <div className="adm-kpi-icon slate">
-                        <Database className="vfit-svg-visible" size={18} />
+                        <ShoppingBag className="vfit-svg-visible" size={18} />
                       </div>
                     </div>
 
-                    <div className="adm-kpi-card">
+                    <div
+                      className="adm-kpi-card"
+                      style={{ cursor: canAccess('payments') ? 'pointer' : 'default' }}
+                      onClick={() => {
+                        if (canAccess('payments')) {
+                          selectSection('payments', { orderStatus: 'pending' });
+                        }
+                      }}
+                      title="Nhấn để mở danh sách đơn chờ duyệt"
+                      data-testid="admin-kpi-pending-orders"
+                    >
                       <div>
-                        <div className="adm-kpi-label">SKU sắp hết / hết</div>
-                        <div className="adm-kpi-value">
-                          {analytics.catalog.low_stock_variants + analytics.catalog.out_of_stock_variants}
+                        <div className="adm-kpi-label">Đơn chờ duyệt</div>
+                        <div className="adm-kpi-value tabular-nums">
+                          {analytics.action_center?.pending_orders ?? analytics.commerce.orders_by_status.pending ?? 0}
                         </div>
                       </div>
                       <div className="adm-kpi-icon amber">
-                        <Boxes className="vfit-svg-visible" size={18} />
+                        <Clock className="vfit-svg-visible" size={18} />
                       </div>
                     </div>
 
                     <div className="adm-kpi-card">
                       <div>
-                        <div className="adm-kpi-label">Lượt Try-On 3D / Body</div>
-                        <div className="adm-kpi-value">
-                          {analytics.tryon.image_tryon_jobs_total + analytics.tryon.tryon_jobs_total + analytics.tryon.bodies_total}
+                        <div className="adm-kpi-label">Sản phẩm đang bán</div>
+                        <div className="adm-kpi-value tabular-nums">
+                          {analytics.catalog.active_products}
                         </div>
                       </div>
                       <div className="adm-kpi-icon slate">
-                        <Cpu className="vfit-svg-visible" size={18} />
+                        <Package className="vfit-svg-visible" size={18} />
                       </div>
                     </div>
                   </div>
 
+                  {/* Charts Row: Revenue/Orders + Category */}
                   <div className="adm-overview-grid" style={{ marginBottom: '1.15rem' }}>
                     <div className="adm-panel">
                       <div className="adm-panel-head">
                         <div>
-                          <h2 className="adm-panel-title">GMV theo ngày tạo đơn ({analytics.days} ngày)</h2>
-                          <p className="adm-panel-sub">Tổng GMV (không tính đơn hủy): {formatMoney(analytics.commerce.gmv_non_cancelled)}</p>
-                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '0.5rem', marginTop: '0.625rem' }}>
-                            <div style={{ padding: '0.5rem 0.65rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', backgroundColor: 'var(--color-bg)' }}>
-                              <div style={{ fontSize: '0.72rem', color: 'var(--color-text-secondary)' }}>COD đã xác nhận thủ công</div>
-                              <strong className="tabular-nums" style={{ fontSize: '0.9rem' }}>{formatMoney(analytics.commerce.cod_confirmed_amount)}</strong>
-                            </div>
-                            <div style={{ padding: '0.5rem 0.65rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', backgroundColor: 'var(--color-bg)' }}>
-                              <div style={{ fontSize: '0.72rem', color: 'var(--color-text-secondary)' }}>COD đã giao chưa xác nhận thu</div>
-                              <strong className="tabular-nums" style={{ fontSize: '0.9rem' }}>{formatMoney(analytics.commerce.cod_delivered_unpaid_amount)}</strong>
-                            </div>
-                            <div style={{ padding: '0.5rem 0.65rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', backgroundColor: '#fffbeb' }}>
-                              <div style={{ fontSize: '0.72rem', color: 'var(--color-text-secondary)' }}>Hạn mức hoàn đang giữ (Reserved)</div>
-                              <strong className="tabular-nums" style={{ fontSize: '0.9rem' }}>
-                                {formatMoney(analytics.commerce.refund_reserved_amount ?? analytics.commerce.pending_refund_request_amount)}
-                              </strong>
-                            </div>
-                            <div style={{ padding: '0.5rem 0.65rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', backgroundColor: 'var(--color-bg)' }}>
-                              <div style={{ fontSize: '0.72rem', color: 'var(--color-text-secondary)' }}>Hoàn tiền chờ duyệt ban đầu</div>
-                              <strong className="tabular-nums" style={{ fontSize: '0.9rem' }}>{formatMoney(analytics.commerce.pending_refund_request_amount)}</strong>
-                            </div>
-                            <div style={{ padding: '0.5rem 0.65rem', borderRadius: 'var(--radius-md)', border: '1px solid #fde68a', backgroundColor: '#fffbeb' }}>
-                              <div style={{ fontSize: '0.72rem', color: 'var(--color-text-secondary)' }}>Hoàn tiền cần đối soát</div>
-                              <strong className="tabular-nums" style={{ fontSize: '0.9rem' }}>
-                                {analytics.commerce.refund_requires_reconciliation_count ?? 0} yêu cầu · {formatMoney(analytics.commerce.refund_requires_reconciliation_amount ?? '0')}
-                              </strong>
-                            </div>
-                          </div>
-                          {analytics.commerce.refund_by_status && (
-                            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
-                              {Object.entries(analytics.commerce.refund_by_status)
-                                .filter(([, bucket]) => bucket.count > 0)
-                                .map(([st, bucket]) => (
-                                  <span key={st} className="adm-tag neutral tabular-nums">
-                                    {st}: {bucket.count} ({formatMoney(bucket.amount)})
-                                  </span>
-                                ))}
-                            </div>
-                          )}
-                          <p className="adm-panel-sub" style={{ marginTop: '0.5rem' }}>
-                            Hạn mức hoàn đang giữ (Reserved) cộng toàn bộ yêu cầu hoàn tiền trừ trạng thái bị từ chối, và không được trừ vào Đã ghi nhận thanh toán. Chưa hiển thị Hoàn tiền hoàn tất hoặc Doanh thu ròng khi chưa có xác minh độc lập và đối soát ngân hàng. COD xác nhận thủ công chưa chứng minh đối soát với hãng giao hàng.
+                          <h2 className="adm-panel-title">
+                            {chartMetric === 'revenue' ? 'Biểu đồ Doanh thu' : 'Biểu đồ Lượt mua hàng'}
+                          </h2>
+                          <p className="adm-panel-sub">
+                            {PERIOD_OPTIONS.find((p) => p.key === analyticsPeriod)?.title} · Tổng GMV:{' '}
+                            {formatMoney(analytics.commerce.gmv_non_cancelled)}
                           </p>
                         </div>
+                        <div className="adm-metric-toggle" role="group" aria-label="Chỉ số biểu đồ">
+                          <button
+                            type="button"
+                            className={`adm-metric-btn${chartMetric === 'revenue' ? ' active' : ''}`}
+                            onClick={() => setChartMetric('revenue')}
+                          >
+                            Doanh thu
+                          </button>
+                          <button
+                            type="button"
+                            className={`adm-metric-btn${chartMetric === 'orders' ? ' active' : ''}`}
+                            onClick={() => setChartMetric('orders')}
+                          >
+                            Lượt mua
+                          </button>
+                        </div>
                       </div>
+
                       {(() => {
-                        const maxRev = analytics.commerce.daily_series.reduce((max, d) => {
-                          const amount = parseMoney(d.revenue);
-                          return amount > max ? amount : max;
-                        }, 1n);
+                        const series =
+                          analytics.commerce.period_series && analytics.commerce.period_series.length > 0
+                            ? analytics.commerce.period_series
+                            : analytics.commerce.daily_series.map((d) => ({
+                                label: d.date.slice(5),
+                                date: d.date,
+                                revenue: d.revenue,
+                                orders: d.orders,
+                              }));
+
+                        const isRevenue = chartMetric === 'revenue';
+                        const strokeColor = isRevenue ? '#2563eb' : '#10b981';
+                        const labelColor = isRevenue ? '#1e40af' : '#047857';
+                        const gradId = isRevenue ? 'admRevAreaGrad' : 'admOrdersAreaGrad';
+
+                        const maxVal = series.reduce((acc, item) => {
+                          const v = isRevenue ? Number(parseMoney(item.revenue)) : item.orders;
+                          return v > acc ? v : acc;
+                        }, 1);
+
+                        const svgW = 560;
+                        const svgH = 215;
+                        const padL = 46;
+                        const padR = 16;
+                        const padT = 22;
+                        const padB = 30;
+                        const plotW = svgW - padL - padR;
+                        const plotH = svgH - padT - padB;
+                        const count = Math.max(1, series.length);
+                        const hasAnyVal = series.some((s) =>
+                          isRevenue ? Number(parseMoney(s.revenue)) > 0 : s.orders > 0,
+                        );
+                        const yMax = hasAnyVal ? maxVal : isRevenue ? 100_000 : 10;
+
+                        const points = series.map((item, idx) => {
+                          const val = isRevenue ? Number(parseMoney(item.revenue)) : item.orders;
+                          const x =
+                            count === 1
+                              ? padL + plotW / 2
+                              : padL + (idx / (count - 1)) * plotW;
+                          const y = padT + plotH - (val / yMax) * plotH;
+                          return { x, y, val, item };
+                        });
+
+                        const linePath = points
+                          .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
+                          .join(' ');
+
+                        const areaPath =
+                          points.length > 0
+                            ? `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
+                            : '';
+
+                        const yTicks = [0, 0.5, 1];
+                        const labelStep = count > 10 ? 2 : 1;
+
                         return (
-                          <div className="adm-chart-bars" aria-label="Biểu đồ GMV theo ngày tạo đơn">
-                            {analytics.commerce.daily_series.map((d) => {
-                              const val = parseMoney(d.revenue);
-                              const hPct = val > 0n ? Math.max(8, Number((val * 100n) / maxRev)) : 3;
-                              return (
-                                <div
-                                  key={d.date}
-                                  className="adm-chart-col"
-                                  title={`${d.date}: ${formatMoney(d.revenue)} (${d.orders} đơn)`}
-                                >
-                                  <div className="adm-chart-bar-track">
-                                    <div className="adm-chart-bar-fill" style={{ height: `${hPct}%` }} />
-                                  </div>
-                                  <span className="adm-chart-label">{d.date.slice(5)}</span>
-                                </div>
-                              );
-                            })}
+                          <div
+                            className="adm-line-chart-wrap"
+                            aria-label={
+                              isRevenue
+                                ? 'Biểu đồ đường doanh thu theo kỳ'
+                                : 'Biểu đồ đường lượt mua hàng theo kỳ'
+                            }
+                          >
+                            <svg
+                              viewBox={`0 0 ${svgW} ${svgH}`}
+                              className="adm-line-chart-svg vfit-svg-visible"
+                              role="img"
+                              aria-label={isRevenue ? 'Biểu đồ đường doanh thu' : 'Biểu đồ đường lượt mua hàng'}
+                            >
+                              <defs>
+                                <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+                                  <stop offset="0%" stopColor={strokeColor} stopOpacity="0.22" />
+                                  <stop offset="100%" stopColor={strokeColor} stopOpacity="0.01" />
+                                </linearGradient>
+                              </defs>
+
+                              {/* Horizontal grid lines & Y-axis labels */}
+                              {yTicks.map((ratio) => {
+                                const y = padT + plotH - ratio * plotH;
+                                const tickVal = Math.round(yMax * ratio);
+                                const tickText =
+                                  hasAnyVal || ratio === 0
+                                    ? isRevenue
+                                      ? formatCompactMoney(tickVal)
+                                      : `${tickVal}`
+                                    : '—';
+                                return (
+                                  <g key={ratio}>
+                                    <line
+                                      x1={padL}
+                                      y1={y}
+                                      x2={svgW - padR}
+                                      y2={y}
+                                      stroke="#e2e8f0"
+                                      strokeWidth="1"
+                                      strokeDasharray={ratio === 0 ? undefined : '4 4'}
+                                    />
+                                    <text
+                                      x={padL - 8}
+                                      y={y + 4}
+                                      textAnchor="end"
+                                      fontSize="10.5"
+                                      fill="#94a3b8"
+                                    >
+                                      {tickText}
+                                    </text>
+                                  </g>
+                                );
+                              })}
+
+                              {/* Area gradient fill */}
+                              {areaPath && <path d={areaPath} fill={`url(#${gradId})`} />}
+
+                              {/* Line */}
+                              {linePath && (
+                                <path
+                                  d={linePath}
+                                  fill="none"
+                                  stroke={strokeColor}
+                                  strokeWidth="2.5"
+                                  strokeLinejoin="round"
+                                  strokeLinecap="round"
+                                />
+                              )}
+
+                              {/* Data points & X-axis labels */}
+                              {points.map((pt, idx) => (
+                                <g key={`${pt.item.date}-${pt.item.label}`}>
+                                  <circle
+                                    cx={pt.x}
+                                    cy={pt.y}
+                                    r={pt.val > 0 ? 4.2 : 3}
+                                    fill={pt.val > 0 ? strokeColor : '#cbd5e1'}
+                                    stroke="#ffffff"
+                                    strokeWidth="2"
+                                    className="adm-line-dot"
+                                  >
+                                    <title>
+                                      {`${pt.item.label}: ${formatMoney(pt.item.revenue)} (${pt.item.orders} đơn)`}
+                                    </title>
+                                  </circle>
+                                  {pt.val > 0 && (
+                                    <text
+                                      x={pt.x}
+                                      y={Math.max(12, pt.y - 9)}
+                                      textAnchor="middle"
+                                      fontSize="10"
+                                      fontWeight="600"
+                                      fill={labelColor}
+                                    >
+                                      {isRevenue ? formatCompactMoney(pt.val) : `${pt.val}`}
+                                    </text>
+                                  )}
+                                  {(idx % labelStep === 0 || idx === points.length - 1) && (
+                                    <text
+                                      x={pt.x}
+                                      y={svgH - 8}
+                                      textAnchor="middle"
+                                      fontSize="10.5"
+                                      fill="#64748b"
+                                    >
+                                      {pt.item.label}
+                                    </text>
+                                  )}
+                                </g>
+                              ))}
+                            </svg>
                           </div>
                         );
                       })()}
@@ -1411,30 +1611,337 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     <div className="adm-panel">
                       <div className="adm-panel-head">
                         <div>
-                          <h2 className="adm-panel-title">Sản phẩm bán chạy & Try-On</h2>
+                          <h2 className="adm-panel-title">Thống kê theo Danh mục (Category)</h2>
                           <p className="adm-panel-sub">
-                            Body 3D: {analytics.tryon.bodies_total} · Image Try-On: {analytics.tryon.image_tryon_jobs_total} · Fit Job: {analytics.tryon.tryon_jobs_total}
+                            Tỷ trọng doanh thu, sản lượng bán và số sản phẩm theo từng nhóm hàng
                           </p>
                         </div>
                       </div>
+
+                      {(() => {
+                        const cats = analytics.commerce.category_breakdown ?? [];
+                        if (cats.length === 0) {
+                          return <div className="adm-empty-box">Chưa có dữ liệu danh mục sản phẩm.</div>;
+                        }
+                        const totalRev = cats.reduce((acc, c) => acc + Number(parseMoney(c.revenue)), 0);
+                        const totalProd = cats.reduce((acc, c) => acc + c.product_count, 0) || 1;
+                        const barColors = ['#2563eb', '#0f172a', '#10b981', '#f59e0b', '#6366f1', '#64748b'];
+
+                        return cats.slice(0, 6).map((c, idx) => {
+                          const revNum = Number(parseMoney(c.revenue));
+                          const share =
+                            totalRev > 0
+                              ? Math.round((revNum / totalRev) * 100)
+                              : Math.round((c.product_count / totalProd) * 100);
+                          return (
+                            <div
+                              key={c.category}
+                              className="adm-bar-row"
+                              style={idx === Math.min(cats.length, 6) - 1 ? { marginBottom: 0 } : undefined}
+                            >
+                              <div className="adm-bar-head">
+                                <span>
+                                  <strong>{formatCategoryLabel(c.category)}</strong>{' '}
+                                  <span style={{ color: '#94a3b8', fontWeight: 400 }}>
+                                    ({c.product_count} SP)
+                                  </span>
+                                </span>
+                                <span className="tabular-nums">
+                                  {c.units_sold > 0
+                                    ? `${c.units_sold} đã bán · ${formatMoney(c.revenue)}`
+                                    : `${share}% danh mục`}
+                                </span>
+                              </div>
+                              <div className="adm-bar-track">
+                                <div
+                                  className="adm-bar-fill"
+                                  style={{
+                                    width: `${Math.max(4, share)}%`,
+                                    backgroundColor: barColors[idx % barColors.length],
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        });
+                      })()}
+                    </div>
+                  </div>
+
+                  {/* Pending Orders Table */}
+                  <div className="adm-panel" style={{ marginBottom: '1.15rem' }}>
+                    <div className="adm-panel-head">
+                      <div>
+                        <h2 className="adm-panel-title">Đơn hàng chờ duyệt</h2>
+                        <p className="adm-panel-sub">
+                          Các đơn hàng mới đang chờ xác nhận xử lý
+                        </p>
+                      </div>
+                      {canAccess('payments') && (
+                        <button
+                          type="button"
+                          className="adm-link-btn"
+                          onClick={() => selectSection('payments', { orderStatus: 'pending' })}
+                          data-testid="admin-action-pending-orders"
+                        >
+                          <span>Mở quản lý đơn hàng</span>
+                          <ArrowRight className="vfit-svg-visible" size={14} />
+                        </button>
+                      )}
+                    </div>
+
+                    {!analytics.commerce.pending_orders_list ||
+                    analytics.commerce.pending_orders_list.length === 0 ? (
+                      <div className="adm-empty-box">Hiện không có đơn hàng nào đang chờ duyệt.</div>
+                    ) : (
+                      <div className="adm-table-wrap">
+                        <table className="adm-table">
+                          <thead>
+                            <tr>
+                              <th>Mã đơn</th>
+                              <th>Khách hàng</th>
+                              <th>Tổng tiền</th>
+                              <th>Thanh toán</th>
+                              <th>Thời gian đặt</th>
+                              <th>Thao tác</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {analytics.commerce.pending_orders_list.map((o) => (
+                              <tr key={o.id}>
+                                <td>
+                                  <strong style={{ color: '#0f172a' }}>{o.order_number}</strong>
+                                </td>
+                                <td>
+                                  <div className="adm-user-name">{o.customer_name}</div>
+                                  <div className="adm-user-email">{o.customer_email}</div>
+                                </td>
+                                <td className="tabular-nums" style={{ fontWeight: 600 }}>
+                                  {formatMoney(o.total_amount)}
+                                </td>
+                                <td>
+                                  <span className="adm-tag warn">{o.payment_method.toUpperCase()}</span>
+                                </td>
+                                <td style={{ fontSize: '0.8rem', color: '#64748b', whiteSpace: 'nowrap' }}>
+                                  {new Date(o.created_at).toLocaleString('vi-VN')}
+                                </td>
+                                <td>
+                                  <div className="adm-actions">
+                                    <button
+                                      type="button"
+                                      className="adm-icon-btn"
+                                      onClick={() => selectSection('payments', { orderStatus: 'pending' })}
+                                      title="Đi tới duyệt đơn hàng"
+                                      aria-label={`Duyệt đơn ${o.order_number}`}
+                                    >
+                                      <ArrowRight className="vfit-svg-visible" size={15} />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 4 Top Lists (2x2 Grid) */}
+                  <div className="adm-top-grid">
+                    {/* 1. Top Buyers */}
+                    <div className="adm-panel">
+                      <div className="adm-panel-head">
+                        <div>
+                          <h2 className="adm-panel-title">Top khách hàng mua nhiều</h2>
+                          <p className="adm-panel-sub">Xếp hạng theo tổng chi tiêu trong kỳ</p>
+                        </div>
+                        <Users className="vfit-svg-visible" size={18} color="#64748b" />
+                      </div>
+                      {!analytics.commerce.top_buyers || analytics.commerce.top_buyers.length === 0 ? (
+                        <div className="adm-empty-box">Chưa có dữ liệu khách hàng mua hàng trong kỳ này.</div>
+                      ) : (
+                        <div className="adm-table-wrap">
+                          <table className="adm-table">
+                            <thead>
+                              <tr>
+                                <th>Khách hàng</th>
+                                <th>Số đơn</th>
+                                <th>Tổng chi</th>
+                                <th>Chi tiết</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {analytics.commerce.top_buyers.map((b, idx) => (
+                                <tr key={b.user_id}>
+                                  <td>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                                      <span className={`adm-rank-badge${idx < 3 ? ` top${idx + 1}` : ''}`}>
+                                        {idx + 1}
+                                      </span>
+                                      <div>
+                                        <div className="adm-user-name">{b.name}</div>
+                                        <div className="adm-user-email">{b.email}</div>
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className="tabular-nums"><strong>{b.orders_count}</strong></td>
+                                  <td className="tabular-nums" style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>
+                                    {formatMoney(b.total_spent)}
+                                  </td>
+                                  <td>
+                                    <div className="adm-actions">
+                                      <button
+                                        type="button"
+                                        className="adm-icon-btn"
+                                        disabled={loadingUserSummary}
+                                        onClick={() => void handleOpenUserSummary({ id: b.user_id })}
+                                        title="Xem chi tiết & đơn hàng đã mua"
+                                        aria-label={`Chi tiết ${b.email}`}
+                                      >
+                                        <Eye className="vfit-svg-visible" size={15} />
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 2. Top Selling Products */}
+                    <div className="adm-panel">
+                      <div className="adm-panel-head">
+                        <div>
+                          <h2 className="adm-panel-title">Top sản phẩm mua nhiều</h2>
+                          <p className="adm-panel-sub">Sản phẩm có số lượng bán cao nhất</p>
+                        </div>
+                        <ShoppingBag className="vfit-svg-visible" size={18} color="#64748b" />
+                      </div>
                       {analytics.commerce.top_products.length === 0 ? (
-                        <div className="adm-empty-box">Chưa có dữ liệu đơn hàng bán chạy.</div>
+                        <div className="adm-empty-box">Chưa có dữ liệu sản phẩm bán chạy.</div>
                       ) : (
                         <div className="adm-table-wrap">
                           <table className="adm-table">
                             <thead>
                               <tr>
                                 <th>Sản phẩm</th>
-                                <th>SL bán</th>
-                                <th>Giá trị sản phẩm trong đơn chưa hủy</th>
+                                <th>Đã bán</th>
+                                <th>Doanh thu</th>
                               </tr>
                             </thead>
                             <tbody>
-                              {analytics.commerce.top_products.map((tp) => (
+                              {analytics.commerce.top_products.slice(0, 6).map((tp, idx) => (
                                 <tr key={tp.product_name}>
-                                  <td>{tp.product_name}</td>
-                                  <td><strong>{tp.units_sold}</strong></td>
-                                  <td style={{ whiteSpace: 'nowrap' }}>{formatMoney(tp.revenue)}</td>
+                                  <td>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                                      <span className={`adm-rank-badge${idx < 3 ? ` top${idx + 1}` : ''}`}>
+                                        {idx + 1}
+                                      </span>
+                                      <span style={{ fontWeight: 500, color: '#0f172a' }}>{tp.product_name}</span>
+                                    </div>
+                                  </td>
+                                  <td className="tabular-nums"><strong>{tp.units_sold}</strong></td>
+                                  <td className="tabular-nums" style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>
+                                    {formatMoney(tp.revenue)}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 3. Top Added to Cart Products */}
+                    <div className="adm-panel">
+                      <div className="adm-panel-head">
+                        <div>
+                          <h2 className="adm-panel-title">Top sản phẩm thêm vào giỏ</h2>
+                          <p className="adm-panel-sub">Sản phẩm đang được khách hàng quan tâm nhất</p>
+                        </div>
+                        <ShoppingCart className="vfit-svg-visible" size={18} color="#64748b" />
+                      </div>
+                      {!analytics.commerce.top_cart_products ||
+                      analytics.commerce.top_cart_products.length === 0 ? (
+                        <div className="adm-empty-box">Chưa có sản phẩm nào trong giỏ hàng người dùng.</div>
+                      ) : (
+                        <div className="adm-table-wrap">
+                          <table className="adm-table">
+                            <thead>
+                              <tr>
+                                <th>Sản phẩm</th>
+                                <th>Danh mục</th>
+                                <th>SL trong giỏ</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {analytics.commerce.top_cart_products.map((cp, idx) => (
+                                <tr key={cp.product_id}>
+                                  <td>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                                      <span className={`adm-rank-badge${idx < 3 ? ` top${idx + 1}` : ''}`}>
+                                        {idx + 1}
+                                      </span>
+                                      <span style={{ fontWeight: 500, color: '#0f172a' }}>{cp.product_name}</span>
+                                    </div>
+                                  </td>
+                                  <td>
+                                    <span className="adm-tag neutral">{formatCategoryLabel(cp.category)}</span>
+                                  </td>
+                                  <td className="tabular-nums">
+                                    <strong>{cp.total_quantity}</strong>{' '}
+                                    <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                                      ({cp.cart_adds} lượt)
+                                    </span>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 4. Top Favorited Products */}
+                    <div className="adm-panel">
+                      <div className="adm-panel-head">
+                        <div>
+                          <h2 className="adm-panel-title">Top sản phẩm yêu thích</h2>
+                          <p className="adm-panel-sub">Sản phẩm được lưu vào danh sách yêu thích</p>
+                        </div>
+                        <Heart className="vfit-svg-visible" size={18} color="#64748b" />
+                      </div>
+                      {favoriteProducts.length === 0 ? (
+                        <div className="adm-empty-box">Chưa có dữ liệu sản phẩm yêu thích.</div>
+                      ) : (
+                        <div className="adm-table-wrap">
+                          <table className="adm-table">
+                            <thead>
+                              <tr>
+                                <th>Sản phẩm</th>
+                                <th>Danh mục</th>
+                                <th>Giá bán</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {favoriteProducts.map((fp, idx) => (
+                                <tr key={fp.id}>
+                                  <td>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                                      <span className={`adm-rank-badge${idx < 3 ? ` top${idx + 1}` : ''}`}>
+                                        {idx + 1}
+                                      </span>
+                                      <span style={{ fontWeight: 500, color: '#0f172a' }}>{fp.name}</span>
+                                    </div>
+                                  </td>
+                                  <td>
+                                    <span className="adm-tag neutral">{formatCategoryLabel(fp.category)}</span>
+                                  </td>
+                                  <td className="tabular-nums" style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>
+                                    {formatMoney(fp.price)}
+                                  </td>
                                 </tr>
                               ))}
                             </tbody>
@@ -1443,213 +1950,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       )}
                     </div>
                   </div>
-
-                  {/* Size & 3D Catalog Insights */}
-                  <div className="adm-overview-grid" style={{ marginBottom: '1.15rem' }}>
-                    <div className="adm-panel">
-                      <div className="adm-panel-head">
-                        <div>
-                          <h2 className="adm-panel-title">Phân bố Size bán chạy</h2>
-                          <p className="adm-panel-sub">
-                            Tổng số lượng bán ra theo từng kích cỡ (không tính đơn đã hủy)
-                          </p>
-                        </div>
-                      </div>
-                      {(() => {
-                        const dist = analytics.commerce.size_distribution ?? [];
-                        const totalUnits = dist.reduce((acc, item) => acc + item.units_sold, 0);
-                        if (dist.length === 0 || totalUnits === 0) {
-                          return (
-                            <div className="adm-empty-box">
-                              Chưa có dữ liệu phân bố size từ đơn hàng.
-                            </div>
-                          );
-                        }
-                        return dist.slice(0, 6).map((row, idx) => {
-                          const share = Math.round((row.units_sold / totalUnits) * 100);
-                          return (
-                            <div
-                              key={row.size}
-                              className="adm-bar-row"
-                              style={idx === Math.min(dist.length, 6) - 1 ? { marginBottom: 0 } : undefined}
-                            >
-                              <div className="adm-bar-head">
-                                <span>Size {row.size}</span>
-                                <span className="tabular-nums">
-                                  {row.units_sold} sp ({share}%) · {formatMoney(row.revenue)}
-                                </span>
-                              </div>
-                              <div className="adm-bar-track">
-                                <div
-                                  className="adm-bar-fill"
-                                  style={{ width: `${Math.max(4, share)}%`, backgroundColor: '#2563eb' }}
-                                />
-                              </div>
-                            </div>
-                          );
-                        });
-                      })()}
-                    </div>
-
-                    <div className="adm-panel">
-                      <div className="adm-panel-head">
-                        <div>
-                          <h2 className="adm-panel-title">Độ phủ Catalog 3D</h2>
-                          <p className="adm-panel-sub">
-                            Tỷ lệ sản phẩm đang bán đã gắn Asset 3D để thử đồ trực tiếp
-                          </p>
-                        </div>
-                        {canAccess('products') ? (
-                          <button
-                            type="button"
-                            className="adm-link-btn"
-                            onClick={() => selectSection('products')}
-                          >
-                            <span>Quản lý sản phẩm</span>
-                            <ArrowRight className="vfit-svg-visible" size={14} />
-                          </button>
-                        ) : null}
-                      </div>
-                      {(() => {
-                        const activeProducts = analytics.catalog.active_products || 0;
-                        const with3d = analytics.catalog.products_with_3d ?? 0;
-                        const coverage = activeProducts > 0 ? Math.min(100, Math.round((with3d / activeProducts) * 100)) : 0;
-                        return (
-                          <>
-                            <div className="adm-bar-row">
-                              <div className="adm-bar-head">
-                                <span>Sản phẩm đã gắn Asset 3D</span>
-                                <span className="tabular-nums">
-                                  {with3d} / {activeProducts} ({coverage}%)
-                                </span>
-                              </div>
-                              <div className="adm-bar-track">
-                                <div
-                                  className="adm-bar-fill"
-                                  style={{ width: `${coverage}%`, backgroundColor: '#10b981' }}
-                                />
-                              </div>
-                            </div>
-                            <div className="adm-detail-grid" style={{ marginTop: '0.75rem' }}>
-                              <div>
-                                <strong>Body 3D đã tạo:</strong> {analytics.tryon.bodies_total}
-                              </div>
-                              <div>
-                                <strong>Image Try-On:</strong> {analytics.tryon.image_tryon_jobs_total}
-                              </div>
-                              <div>
-                                <strong>Fit Job 3D:</strong> {analytics.tryon.tryon_jobs_total}
-                              </div>
-                              <div>
-                                <strong>Tổng biến thể SKU:</strong> {analytics.catalog.total_variants}
-                              </div>
-                            </div>
-                          </>
-                        );
-                      })()}
-                    </div>
-                  </div>
                 </>
-              ) : null}
-
-            <div className="adm-overview-grid">
-              <div className="adm-panel">
-                <div className="adm-panel-head">
-                  <div>
-                    <h2 className="adm-panel-title">Phân bố tài khoản</h2>
-                    <p className="adm-panel-sub">Tỷ lệ xác thực, phương thức đăng nhập và vai trò</p>
-                  </div>
+              ) : (
+                <div className="adm-panel">
+                  <div className="adm-empty-box">Đang tải dữ liệu thống kê kinh doanh…</div>
                 </div>
-
-                <div className="adm-bar-row">
-                  <div className="adm-bar-head">
-                    <span>Email / Mật khẩu (Local)</span>
-                    <span>{localCount} ({pct(localCount)}%)</span>
-                  </div>
-                  <div className="adm-bar-track">
-                    <div className="adm-bar-fill" style={{ width: `${pct(localCount)}%`, backgroundColor: '#0f172a' }} />
-                  </div>
-                </div>
-
-                <div className="adm-bar-row">
-                  <div className="adm-bar-head">
-                    <span>Google OAuth</span>
-                    <span>{googleCount} ({pct(googleCount)}%)</span>
-                  </div>
-                  <div className="adm-bar-track">
-                    <div className="adm-bar-fill" style={{ width: `${pct(googleCount)}%`, backgroundColor: '#2563eb' }} />
-                  </div>
-                </div>
-
-                <div className="adm-bar-row">
-                  <div className="adm-bar-head">
-                    <span>Đã xác thực Email / OTP</span>
-                    <span>{verifiedCount} ({pct(verifiedCount)}%)</span>
-                  </div>
-                  <div className="adm-bar-track">
-                    <div className="adm-bar-fill" style={{ width: `${pct(verifiedCount)}%`, backgroundColor: '#10b981' }} />
-                  </div>
-                </div>
-
-                <div className="adm-bar-row" style={{ marginBottom: 0 }}>
-                  <div className="adm-bar-head">
-                    <span>Quản trị viên (Admin)</span>
-                    <span>{adminRoleCount} ({pct(adminRoleCount)}%)</span>
-                  </div>
-                  <div className="adm-bar-track">
-                    <div className="adm-bar-fill" style={{ width: `${pct(adminRoleCount)}%`, backgroundColor: '#6366f1' }} />
-                  </div>
-                </div>
-              </div>
-
-              <div className="adm-panel">
-                <div className="adm-panel-head">
-                  <div>
-                    <h2 className="adm-panel-title">Hoạt động gần nhất</h2>
-                    <p className="adm-panel-sub">6 sự kiện xác thực mới nhất</p>
-                  </div>
-                  <button
-                    type="button"
-                    className="adm-link-btn"
-                    onClick={() => selectSection('logs')}
-                  >
-                    <span>Xem tất cả</span>
-                    <ArrowRight className="vfit-svg-visible" size={14} />
-                  </button>
-                </div>
-
-                <div className="adm-table-wrap">
-                  <table className="adm-table">
-                    <thead>
-                      <tr>
-                        <th>Hoạt động</th>
-                        <th>Tài khoản</th>
-                        <th>Kết quả</th>
-                        <th>Thời gian</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {recentLogs.map((log) => (
-                        <tr key={log.id}>
-                          <td>
-                            <span className="adm-tag neutral">{formatEventLabel(log.event_type)}</span>
-                          </td>
-                          <td>{resolveLogEmail(log)}</td>
-                          <td>
-                            <span className={`adm-tag ${log.success ? 'ok' : 'fail'}`}>
-                              {log.success ? 'Thành công' : 'Thất bại'}
-                            </span>
-                          </td>
-                          <td style={{ fontSize: '0.78rem', color: '#64748b', whiteSpace: 'nowrap' }}>
-                            {new Date(log.created_at).toLocaleString('vi-VN')}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
+              )}
             </>
           )}
 
@@ -1770,12 +2076,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                           </td>
                           <td>
                             <div className="adm-actions">
-                              {permissions?.includes('users.sensitive') && permissions?.includes('orders.read') && <button
+                              {(isAdmin || (permissions?.includes('users.sensitive') && permissions?.includes('orders.read'))) && <button
                                 type="button"
                                 className="adm-icon-btn"
                                 disabled={loadingUserSummary}
                                 onClick={() => void handleOpenUserSummary(u)}
-                                title="Xem hồ sơ & đơn hàng"
+                                title="Xem chi tiết & đơn hàng đã mua"
                                 aria-label={`Chi tiết ${u.email}`}
                               >
                                 <Eye className="vfit-svg-visible" size={16} />
@@ -2171,75 +2477,192 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       ) : null}
 
       {userSummary ? (
-        <div className="adm-modal-backdrop" role="dialog" aria-modal="true" aria-label="Chi tiết người dùng">
-          <div className="adm-modal adm-modal--wide">
-            <div className="adm-modal-head">
-              <h3>Hồ sơ người dùng: {userSummary.name}</h3>
-              <button type="button" className="adm-icon-btn" onClick={() => setUserSummary(null)} aria-label="Đóng">
-                <X size={16} />
+        <div
+          className="adm-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Chi tiết người dùng"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setUserSummary(null);
+          }}
+        >
+          <div className="adm-umodal">
+            {/* Hero Identity Header */}
+            <div className="adm-umodal-hero">
+              <div className="adm-umodal-identity">
+                <Avatar name={userSummary.name} size={48} />
+                <div style={{ minWidth: 0 }}>
+                  <div className="adm-umodal-name-row">
+                    <h3 className="adm-umodal-name">{userSummary.name}</h3>
+                    <span className={`adm-tag ${userSummary.role === 'admin' ? 'admin' : 'neutral'}`}>
+                      {formatRoleLabel(userSummary.role)}
+                    </span>
+                    <span className={`adm-tag ${userSummary.is_active ? 'ok' : 'fail'}`}>
+                      {userSummary.is_active ? 'Hoạt động' : 'Vô hiệu hóa'}
+                    </span>
+                  </div>
+                  <div className="adm-umodal-meta">
+                    <span>{userSummary.email}</span>
+                    <span>•</span>
+                    <span>Đăng nhập qua {formatProviderLabel(userSummary.provider)}</span>
+                    <span>•</span>
+                    <span>{userSummary.is_verified ? 'Đã xác thực' : 'Chờ OTP'}</span>
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="adm-icon-btn"
+                onClick={() => setUserSummary(null)}
+                aria-label="Đóng"
+                title="Đóng"
+              >
+                <X className="vfit-svg-visible" size={16} />
               </button>
             </div>
-            <div className="adm-modal-body">
-              <div className="adm-detail-grid">
-                <div><strong>Email:</strong> {userSummary.email}</div>
-                <div><strong>Vai trò:</strong> {formatRoleLabel(userSummary.role)}</div>
-                <div><strong>Số đơn hàng:</strong> {userSummary.orders_count}</div>
-                <div><strong>Đã ghi nhận thanh toán (chưa trừ yêu cầu hoàn):</strong> {formatMoney(userSummary.total_spent)}</div>
-                <div><strong>Ngày tạo:</strong> {new Date(userSummary.created_at).toLocaleString('vi-VN')}</div>
-                <div><strong>Đăng nhập cuối:</strong> {userSummary.last_login_at ? new Date(userSummary.last_login_at).toLocaleString('vi-VN') : '—'}</div>
+
+            <div className="adm-umodal-body">
+              {/* 3-Column Summary Stats */}
+              <div className="adm-umodal-stats">
+                <div className="adm-umodal-stat">
+                  <div className="adm-umodal-stat-label">Tổng đơn hàng</div>
+                  <div className="adm-umodal-stat-val tabular-nums">{userSummary.orders_count}</div>
+                  <div className="adm-umodal-stat-sub">Đơn đã đặt trên hệ thống</div>
+                </div>
+                <div className="adm-umodal-stat">
+                  <div className="adm-umodal-stat-label">Tổng chi tiêu</div>
+                  <div className="adm-umodal-stat-val money tabular-nums">
+                    {formatMoney(userSummary.total_spent)}
+                  </div>
+                  <div className="adm-umodal-stat-sub">Đã ghi nhận thanh toán</div>
+                </div>
+                <div className="adm-umodal-stat">
+                  <div className="adm-umodal-stat-label">Hoạt động tài khoản</div>
+                  <div className="adm-umodal-stat-val tabular-nums" style={{ fontSize: '0.88rem' }}>
+                    {userSummary.last_login_at
+                      ? new Date(userSummary.last_login_at).toLocaleString('vi-VN')
+                      : 'Chưa đăng nhập'}
+                  </div>
+                  <div className="adm-umodal-stat-sub">
+                    Tạo ngày {new Date(userSummary.created_at).toLocaleDateString('vi-VN')}
+                  </div>
+                </div>
               </div>
 
-              {userSummary.body_profile ? (
-                <div style={{ marginTop: '0.9rem' }}>
-                  <h4 style={{ margin: '0 0 0.35rem', fontSize: '0.85rem' }}>Hồ sơ số đo Body</h4>
-                  <pre className="adm-code-pre">{JSON.stringify(userSummary.body_profile, null, 2)}</pre>
+              {/* Body Profile Section (only if present) */}
+              {userSummary.body_profile && Object.keys(userSummary.body_profile).length > 0 ? (
+                <div className="adm-umodal-section">
+                  <div className="adm-umodal-sec-head">
+                    <h4 className="adm-umodal-sec-title">
+                      <Users className="vfit-svg-visible" size={15} color="#475569" />
+                      <span>Hồ sơ số đo Body</span>
+                    </h4>
+                  </div>
+                  <div className="adm-umodal-sec-body">
+                    <div className="adm-umodal-body-grid">
+                      {Object.entries(userSummary.body_profile)
+                        .filter(([, v]) => v !== null && v !== undefined && v !== '')
+                        .map(([k, v]) => (
+                          <div key={k} className="adm-umodal-measure">
+                            <div className="adm-umodal-measure-k">{BODY_PROFILE_LABELS[k] || k}</div>
+                            <div className="adm-umodal-measure-v tabular-nums">{String(v)}</div>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
                 </div>
               ) : null}
 
-              <div style={{ marginTop: '0.9rem' }}>
-                <h4 style={{ margin: '0 0 0.35rem', fontSize: '0.85rem' }}>Địa chỉ giao hàng ({userSummary.addresses.length})</h4>
-                {userSummary.addresses.length === 0 ? (
-                  <p className="adm-panel-sub">Chưa lưu địa chỉ nào.</p>
-                ) : (
-                  <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.82rem', color: '#334155' }}>
-                    {userSummary.addresses.map((a) => (
-                      <li key={a.id}>
-                        <strong>{a.recipient_name}</strong> ({a.phone}) — {a.full_address}
-                        {a.is_default ? ' [Mặc định]' : ''}
-                      </li>
-                    ))}
-                  </ul>
-                )}
+              {/* Shipping Addresses Section */}
+              <div className="adm-umodal-section">
+                <div className="adm-umodal-sec-head">
+                  <h4 className="adm-umodal-sec-title">
+                    <MapPin className="vfit-svg-visible" size={15} color="#475569" />
+                    <span>Địa chỉ giao hàng</span>
+                  </h4>
+                  <span className="adm-tag neutral">{userSummary.addresses.length}</span>
+                </div>
+                <div className="adm-umodal-sec-body">
+                  {userSummary.addresses.length === 0 ? (
+                    <div className="adm-umodal-empty">Người dùng chưa lưu địa chỉ giao hàng nào.</div>
+                  ) : (
+                    <div className="adm-umodal-addr-list">
+                      {userSummary.addresses.map((a) => (
+                        <div key={a.id} className="adm-umodal-addr-card">
+                          <div className="adm-umodal-addr-top">
+                            <div>
+                              <strong style={{ color: '#0f172a' }}>{a.recipient_name}</strong>
+                              <span style={{ color: '#64748b', marginLeft: '0.5rem' }}>{a.phone}</span>
+                            </div>
+                            {a.is_default ? <span className="adm-tag admin">Mặc định</span> : null}
+                          </div>
+                          <div style={{ color: '#475569' }}>{a.full_address}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
 
-              <div style={{ marginTop: '0.9rem' }}>
-                <h4 style={{ margin: '0 0 0.35rem', fontSize: '0.85rem' }}>Đơn hàng gần nhất</h4>
-                {userSummary.recent_orders.length === 0 ? (
-                  <p className="adm-panel-sub">Chưa có đơn hàng nào.</p>
-                ) : (
-                  <div className="adm-table-wrap">
-                    <table className="adm-table">
-                      <thead>
-                        <tr>
-                          <th>Mã đơn</th>
-                          <th>Trạng thái</th>
-                          <th>Thanh toán</th>
-                          <th>Tổng tiền</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {userSummary.recent_orders.map((o) => (
-                          <tr key={o.id}>
-                            <td><code>{o.order_number}</code></td>
-                            <td>{o.order_status}</td>
-                            <td>{o.payment_status}</td>
-                            <td>{formatMoney(o.total_amount)}</td>
+              {/* Purchased Orders Section */}
+              <div className="adm-umodal-section">
+                <div className="adm-umodal-sec-head">
+                  <h4 className="adm-umodal-sec-title">
+                    <ShoppingBag className="vfit-svg-visible" size={15} color="#475569" />
+                    <span>Đơn hàng đã mua</span>
+                  </h4>
+                  <span className="adm-tag neutral">{userSummary.recent_orders.length}</span>
+                </div>
+                <div className="adm-umodal-sec-body">
+                  {userSummary.recent_orders.length === 0 ? (
+                    <div className="adm-umodal-empty">Người dùng chưa có đơn hàng nào.</div>
+                  ) : (
+                    <div className="adm-table-wrap">
+                      <table className="adm-table">
+                        <thead>
+                          <tr>
+                            <th>Mã đơn</th>
+                            <th>Trạng thái</th>
+                            <th>Thanh toán</th>
+                            <th>Ngày đặt</th>
+                            <th>Tổng tiền</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                        </thead>
+                        <tbody>
+                          {userSummary.recent_orders.map((o) => {
+                            const ordMeta = ORDER_STATUS_LABELS[o.order_status] ?? {
+                              label: o.order_status,
+                              tone: 'neutral',
+                            };
+                            const payMeta = PAYMENT_STATUS_LABELS[o.payment_status] ?? {
+                              label: o.payment_status,
+                              tone: 'neutral',
+                            };
+                            return (
+                              <tr key={o.id}>
+                                <td>
+                                  <strong style={{ color: '#0f172a' }}>{o.order_number}</strong>
+                                </td>
+                                <td>
+                                  <span className={`adm-tag ${ordMeta.tone}`}>{ordMeta.label}</span>
+                                </td>
+                                <td>
+                                  <span className={`adm-tag ${payMeta.tone}`}>{payMeta.label}</span>
+                                </td>
+                                <td style={{ fontSize: '0.78rem', color: '#64748b', whiteSpace: 'nowrap' }}>
+                                  {new Date(o.created_at).toLocaleDateString('vi-VN')}
+                                </td>
+                                <td className="tabular-nums" style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
+                                  {formatMoney(o.total_amount)}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </div>

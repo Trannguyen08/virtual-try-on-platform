@@ -7,12 +7,17 @@ interface ApiEnvelope<T> {
   error: { code: string; message: string } | null;
 }
 
+export type AnalyticsPeriod = 'day' | 'week' | 'month' | 'year';
+
 export interface AdminAnalyticsResponse {
   days: number;
+  period?: AnalyticsPeriod;
   commerce: {
     total_orders: number;
     paid_revenue: Money;
     gmv_non_cancelled: Money;
+    period_revenue?: Money;
+    period_orders?: number;
     cod_confirmed_amount: Money;
     cod_delivered_unpaid_amount: Money;
     pending_refund_request_amount: Money;
@@ -22,6 +27,38 @@ export interface AdminAnalyticsResponse {
     refund_by_status?: Record<string, { count: number; amount: Money }>;
     orders_by_status: Record<string, number>;
     daily_series: { date: string; revenue: Money; orders: number }[];
+    period_series?: { label: string; date: string; revenue: Money; orders: number }[];
+    category_breakdown?: {
+      category: string;
+      units_sold: number;
+      revenue: Money;
+      orders_count: number;
+      product_count: number;
+    }[];
+    pending_orders_list?: {
+      id: string;
+      order_number: string;
+      customer_name: string;
+      customer_email: string;
+      total_amount: Money;
+      payment_method: string;
+      payment_status: string;
+      created_at: string;
+    }[];
+    top_buyers?: {
+      user_id: string;
+      name: string;
+      email: string;
+      orders_count: number;
+      total_spent: Money;
+    }[];
+    top_cart_products?: {
+      product_id: string;
+      product_name: string;
+      category: string;
+      cart_adds: number;
+      total_quantity: number;
+    }[];
     top_products: { product_name: string; units_sold: number; revenue: Money }[];
     size_distribution?: { size: string; units_sold: number; revenue: Money }[];
   };
@@ -279,8 +316,8 @@ export function resolveAdminImageUrl(url: string): string {
 }
 
 export const adminApi = {
-  getAnalytics: async (days = 14): Promise<AdminAnalyticsResponse> => {
-    const data = await adminRequest<AdminAnalyticsResponse>(`/admin/analytics${buildQuery({ days })}`);
+  getAnalytics: async (days = 14, period: AnalyticsPeriod = 'day'): Promise<AdminAnalyticsResponse> => {
+    const data = await adminRequest<AdminAnalyticsResponse>(`/admin/analytics${buildQuery({ days, period })}`);
     parseMoney(data.commerce.paid_revenue);
     parseMoney(data.commerce.gmv_non_cancelled);
     if (data.commerce.pending_refund_request_amount !== undefined) {
