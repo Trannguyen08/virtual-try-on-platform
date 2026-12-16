@@ -22,6 +22,7 @@ import { Avatar } from '../ui/Avatar';
 export type AppTab =
   | 'home'
   | 'catalog'
+  | 'favorites'
   | 'try-on'
   | 'ar-tryon'
   | 'model'
@@ -177,7 +178,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="ds-icon-btn"
               title="Danh sách yêu thích"
               aria-label={`Danh sách yêu thích (${favCount} sản phẩm)`}
-              onClick={() => navigate('catalog')}
+              onClick={() => navigate('favorites')}
             >
               <Heart size={19} strokeWidth={1.75} aria-hidden="true" />
               {favCount > 0 ? <span className="ds-count-badge">{favCount > 99 ? '99+' : favCount}</span> : null}

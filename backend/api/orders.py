@@ -41,6 +41,7 @@ class CheckoutInput(BaseModel):
     address_id: str = Field(min_length=1, max_length=36)
     customer_note: str | None = Field(default=None, max_length=500)
     voucher_code: str | None = Field(default=None, min_length=1, max_length=50, pattern=r"^[A-Z0-9_-]+$")
+    selected_item_ids: list[str] | None = Field(default=None)
 
     @field_validator("voucher_code", mode="before")
     @classmethod
@@ -50,6 +51,7 @@ class CheckoutInput(BaseModel):
 
 class CreateOrderInput(CheckoutInput):
     cart_snapshot: str | None = Field(default=None, pattern=r'^[a-f0-9]{64}$')
+    payment_method: Literal["cod", "online"] = "cod"
 
 
 class TransitionInput(BaseModel):

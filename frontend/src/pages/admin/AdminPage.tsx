@@ -27,6 +27,7 @@ import {
   ShieldAlert,
   ShoppingBag,
   ShoppingCart,
+  Star,
   TrendingUp,
   UserCheck,
   UserPlus,
@@ -37,12 +38,11 @@ import {
 import {
   adminApi,
   AdminAnalyticsResponse,
-  AdminProduct,
   AdminUserSummary,
   AnalyticsPeriod,
   downloadCsv,
 } from '../../api/adminApi';
-import { favoriteStorage } from '../../services/favoriteStorage';
+import { AdminReviews } from './AdminReviews';
 import { OrderStatus } from '../../api/ordersApi';
 import { API_BASE_URL } from '../../api/config';
 import { privateFetch } from '../../api/privateClient';
@@ -71,6 +71,7 @@ const ADMIN_SECTION_PATHS: Record<AdminSection, string> = {
   inventory: '/admin/inventory',
   payments: '/admin/payments',
   jobs: '/admin/jobs',
+  reviews: '/admin/reviews',
   users: '/admin/users',
   logs: '/admin/logs',
   security: '/admin/security',
@@ -102,6 +103,7 @@ function readAdminRouteState(): {
   if (path === '/admin/products') section = 'products';
   else if (path === '/admin/inventory') section = 'inventory';
   else if (path === '/admin/jobs') section = 'jobs';
+  else if (path === '/admin/reviews') section = 'reviews';
   else if (path === '/admin/users') section = 'users';
   else if (path === '/admin/logs') section = 'logs';
   else if (path === '/admin/security') section = 'security';
@@ -216,6 +218,10 @@ const SECTION_META: Record<AdminSection, { title: string; subtitle: string }> = 
   jobs: {
     title: 'Giám sát Hàng đợi 3D / AI',
     subtitle: 'Theo dõi job tạo Body 3D, thử đồ từ ảnh và xử lý Fit theo thời gian thực',
+  },
+  reviews: {
+    title: 'Quản lý Đánh giá',
+    subtitle: 'Kiểm duyệt, ẩn hoặc xóa đánh giá sản phẩm từ khách hàng',
   },
   users: {
     title: 'Quản lý Người dùng',
@@ -522,7 +528,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [analytics, setAnalytics] = useState<AdminAnalyticsResponse | null>(null);
   const [analyticsPeriod, setAnalyticsPeriod] = useState<AnalyticsPeriod>('day');
   const [chartMetric, setChartMetric] = useState<'revenue' | 'orders'>('revenue');
-  const [catalogProducts, setCatalogProducts] = useState<AdminProduct[]>([]);
   const [userSummary, setUserSummary] = useState<AdminUserSummary | null>(null);
   const [loadingUserSummary, setLoadingUserSummary] = useState(false);
   const [createUserOpen, setCreateUserOpen] = useState(false);
@@ -685,14 +690,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const loadOverview = useCallback(async () => {
     if (!isAdmin) return;
     try {
-      const [stats, biz, prods] = await Promise.all([
+      const [stats, biz] = await Promise.all([
         authService.adminGetOverview(token),
         adminApi.getAnalytics(14, analyticsPeriod).catch(() => null),
-        adminApi.listProducts({ page: 1, page_size: 100 }).catch(() => null),
       ]);
       setOverview(stats);
       if (biz) setAnalytics(biz);
-      if (prods?.items) setCatalogProducts(prods.items);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Không thể tải thống kê tổng quan.';
       showToast(msg, 'error', 4000);
@@ -816,27 +819,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     },
     [usersById],
   );
-
-  const favoriteProducts = useMemo(() => {
-    const favIds = favoriteStorage.getFavorites();
-    if (!favIds.length) return [];
-    const byId = new Map(catalogProducts.map((p) => [p.id, p]));
-    return favIds
-      .map((id) => {
-        const matched = byId.get(id);
-        if (matched) {
-          return {
-            id: matched.id,
-            name: matched.name,
-            category: matched.category,
-            price: matched.price,
-          };
-        }
-        return null;
-      })
-      .filter((item): item is NonNullable<typeof item> => item !== null)
-      .slice(0, 6);
-  }, [catalogProducts]);
 
   const nowMs = Date.now();
   const uniqueEvents = overview?.event_types ?? [];
@@ -1112,6 +1094,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             </button>
             )}
 
+            {canAccess('reviews') && (
+            <button
+              type="button"
+              className={`adm-nav-item ${section === 'reviews' ? 'active' : ''}`}
+              onClick={() => selectSection('reviews')}
+              data-testid="admin-nav-reviews"
+            >
+              <span className="adm-nav-left">
+                <Star className="vfit-svg-visible" size={17} />
+                <span>Đánh giá</span>
+              </span>
+            </button>
+            )}
+
             <div className="adm-nav-label" style={{ marginTop: '0.85rem' }}>Hệ thống & Bảo mật</div>
 
             {canAccess('users') && (
@@ -1305,6 +1301,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             />
           )}
           {section === 'jobs' && <AdminJobs canWrite={permissions?.includes('jobs.write')} />}
+          {section === 'reviews' && <AdminReviews canWrite={permissions?.includes('catalog.write')} />}
           {/* SECTION 1: OVERVIEW */}
           {section === 'overview' && (
             <>
@@ -1939,7 +1936,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         </div>
                         <Heart className="vfit-svg-visible" size={18} color="#64748b" />
                       </div>
-                      {favoriteProducts.length === 0 ? (
+                      {!analytics.commerce.top_favorited_products ||
+                      analytics.commerce.top_favorited_products.length === 0 ? (
                         <div className="adm-empty-box">Chưa có dữ liệu sản phẩm yêu thích.</div>
                       ) : (
                         <div className="adm-table-wrap">
@@ -1948,25 +1946,28 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               <tr>
                                 <th>Sản phẩm</th>
                                 <th>Danh mục</th>
-                                <th>Giá bán</th>
+                                <th>Lượt thích</th>
                               </tr>
                             </thead>
                             <tbody>
-                              {favoriteProducts.map((fp, idx) => (
-                                <tr key={fp.id}>
+                              {analytics.commerce.top_favorited_products.map((fp, idx) => (
+                                <tr key={fp.product_id}>
                                   <td>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
                                       <span className={`adm-rank-badge${idx < 3 ? ` top${idx + 1}` : ''}`}>
                                         {idx + 1}
                                       </span>
-                                      <span style={{ fontWeight: 500, color: '#0f172a' }}>{fp.name}</span>
+                                      <span style={{ fontWeight: 500, color: '#0f172a' }}>{fp.product_name}</span>
                                     </div>
                                   </td>
                                   <td>
                                     <span className="adm-tag neutral">{formatCategoryLabel(fp.category)}</span>
                                   </td>
-                                  <td className="tabular-nums" style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>
-                                    {formatMoney(fp.price)}
+                                  <td className="tabular-nums">
+                                    <strong>{fp.favorites_count}</strong>{' '}
+                                    <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                                      · {formatMoney(fp.price)}
+                                    </span>
                                   </td>
                                 </tr>
                               ))}
@@ -2688,6 +2689,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       </table>
                     </div>
                   )}
+                </div>
+              </div>
+
+              {/* User Reviews Section */}
+              <div className="adm-umodal-section">
+                <div className="adm-umodal-sec-head">
+                  <h4 className="adm-umodal-sec-title">
+                    <Star className="vfit-svg-visible" size={15} color="#475569" />
+                    <span>Đánh giá đã viết</span>
+                  </h4>
+                </div>
+                <div className="adm-umodal-sec-body">
+                  <AdminReviews userId={userSummary.id} compact canWrite={permissions?.includes('catalog.write')} />
                 </div>
               </div>
             </div>

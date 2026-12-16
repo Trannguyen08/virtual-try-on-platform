@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Download, Eye, History, RefreshCw, RotateCcw, Search, X, XCircle } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, Download, Eye, History, RefreshCw, RotateCcw, Search, X, XCircle } from 'lucide-react';
 import { API_BASE_URL } from '../../api/config';
 import { privateFetch } from '../../api/privateClient';
 import { downloadCsv } from '../../api/adminApi';
@@ -19,6 +19,20 @@ import {
 } from '../../api/paymentsApi';
 import { authService } from '../../api/authService';
 import { adminRefundIntent } from '../../services/adminRefundIntent';
+
+function getVisiblePages(current: number, total: number): Array<number | 'ellipsis'> {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, idx) => idx + 1);
+  }
+  const pages: Array<number | 'ellipsis'> = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) pages.push('ellipsis');
+  for (let p = start; p <= end; p += 1) pages.push(p);
+  if (end < total - 1) pages.push('ellipsis');
+  pages.push(total);
+  return pages;
+}
 
 const ORDER_STATUS_LABELS: Record<string, string> = {
   pending: 'Chờ xác nhận',
@@ -503,7 +517,7 @@ export function AdminPayments({
   return (
     <div className="adm-payments-layout">
       <div className="adm-panel">
-        <div className="adm-panel-header">
+        <div className="adm-panel-head">
           <div>
             <h2 className="adm-panel-title">Đơn hàng và thanh toán</h2>
             <p className="adm-panel-sub">Quản lý vòng đời đơn hàng, yêu cầu hoàn tiền toàn hệ thống, đối soát và xác nhận thu tiền COD.</p>
@@ -516,7 +530,7 @@ export function AdminPayments({
                 disabled={busy || loading || !orders.length}
                 onClick={handleExportCsv}
               >
-                <Download size={14} strokeWidth={1.75} aria-hidden="true" />
+                <Download className="vfit-svg-visible" size={14} strokeWidth={1.75} aria-hidden="true" />
                 <span>Xuất CSV</span>
               </button>
             )}
@@ -534,13 +548,13 @@ export function AdminPayments({
                 )
               }
             >
-              <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
+              <RefreshCw className="vfit-svg-visible" size={14} strokeWidth={1.75} aria-hidden="true" />
               <span>Làm mới</span>
             </button>
           </div>
         </div>
 
-        <div style={{ padding: '0 1.25rem 0.75rem' }}>
+        <div style={{ marginBottom: '1rem' }}>
           <div className="adm-subtabs">
             <button
               type="button"
@@ -567,7 +581,7 @@ export function AdminPayments({
         </div>
 
         {error ? (
-          <div style={{ padding: '0 1.25rem 1rem' }}>
+          <div style={{ marginBottom: '1rem' }}>
             <p role="alert" className="ds-alert ds-alert--error" style={{ margin: 0 }}>
               {error}
             </p>
@@ -576,39 +590,28 @@ export function AdminPayments({
 
         {subTab === 'orders' ? (
           <>
-            <div className="adm-toolbar" style={{ padding: '0 1.25rem 1rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'end' }}>
-              <div className="ds-field" style={{ flex: '1 1 220px', maxWidth: '300px' }}>
-                <label htmlFor="adm-order-search" className="ds-label">
-                  Mã đơn hàng
-                </label>
-                <div style={{ position: 'relative' }}>
-                  <Search
-                    size={15}
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                    style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', pointerEvents: 'none' }}
-                  />
-                  <input
-                    id="adm-order-search"
-                    className="ds-input"
-                    style={{ paddingLeft: '2.125rem' }}
-                    placeholder="Nhập mã đơn hàng…"
-                    value={search}
-                    onChange={(e) => {
-                      setSearch(e.target.value);
-                      setPage(1);
-                    }}
-                  />
-                </div>
+            <div className="adm-toolbar">
+              <div className="adm-search-wrap">
+                <span className="adm-search-icon">
+                  <Search className="vfit-svg-visible" size={15} />
+                </span>
+                <input
+                  id="adm-order-search"
+                  type="text"
+                  className="adm-input"
+                  placeholder="Tìm theo mã đơn hàng..."
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(1);
+                  }}
+                />
               </div>
 
-              <div className="ds-field" style={{ minWidth: '170px' }}>
-                <label htmlFor="adm-order-status-filter" className="ds-label">
-                  Trạng thái đơn
-                </label>
+              <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
                 <select
                   id="adm-order-status-filter"
-                  className="ds-select"
+                  className="adm-select"
                   value={statusFilter}
                   onChange={(e) => {
                     setStatusFilter(e.target.value as OrderStatus | '');
@@ -622,15 +625,10 @@ export function AdminPayments({
                     </option>
                   ))}
                 </select>
-              </div>
 
-              <div className="ds-field" style={{ minWidth: '170px' }}>
-                <label htmlFor="adm-payment-status-filter" className="ds-label">
-                  Thanh toán
-                </label>
                 <select
                   id="adm-payment-status-filter"
-                  className="ds-select"
+                  className="adm-select"
                   value={paymentStatusFilter}
                   onChange={(e) => {
                     setPaymentStatusFilter(e.target.value as 'unpaid' | 'pending' | 'paid' | '');
@@ -678,9 +676,13 @@ export function AdminPayments({
                           </span>
                         </td>
                         <td>
-                          {o.payment_method === 'cod'
-                            ? 'COD'
-                            : o.payment_method || 'Chưa xác định'}
+                          <span className={`adm-tag ${o.payment_method === 'online' ? 'admin' : 'neutral'}`}>
+                            {o.payment_method === 'cod'
+                              ? 'COD'
+                              : o.payment_method === 'online'
+                                ? 'PayOS'
+                                : o.payment_method || 'Khác'}
+                          </span>
                         </td>
                         <td>
                           <span className={`adm-tag ${paymentStatusClass(o.payment_status)}`}>
@@ -691,15 +693,18 @@ export function AdminPayments({
                           {formatMoney(o.total_amount)}
                         </td>
                         <td>
-                          <button
-                            type="button"
-                            className="ds-btn ds-btn--secondary ds-btn--sm"
-                            disabled={busy}
-                            onClick={() => void detail(o.id)}
-                          >
-                            <Eye size={14} strokeWidth={1.75} aria-hidden="true" />
-                            <span>Chi tiết</span>
-                          </button>
+                          <div className="adm-actions">
+                            <button
+                              type="button"
+                              className="adm-icon-btn"
+                              disabled={busy}
+                              onClick={() => void detail(o.id)}
+                              title="Xem chi tiết đơn hàng"
+                              aria-label={`Chi tiết đơn ${o.order_number}`}
+                            >
+                              <Eye className="vfit-svg-visible" size={16} />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -708,26 +713,53 @@ export function AdminPayments({
               </div>
             )}
 
-            <div className="adm-pagination" style={{ padding: '1rem 1.25rem' }}>
-              <button
-                type="button"
-                className="ds-btn ds-btn--secondary ds-btn--sm"
-                disabled={page <= 1}
-                onClick={() => setPage(page - 1)}
-              >
-                Trang trước
-              </button>
-              <span className="tabular-nums" style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
-                Trang {page} / {totalPages}
-              </span>
-              <button
-                type="button"
-                className="ds-btn ds-btn--secondary ds-btn--sm"
-                disabled={page * 10 >= total}
-                onClick={() => setPage(page + 1)}
-              >
-                Trang sau
-              </button>
+            <div className="adm-pagination" data-testid="admin-orders-pagination">
+              <div className="adm-pagination-info">
+                {total === 0 ? (
+                  <span>Không có bản ghi nào</span>
+                ) : (
+                  <span>
+                    Hiển thị <strong>{(page - 1) * 10 + 1}–{Math.min(total, page * 10)}</strong> /{' '}
+                    <strong>{total}</strong> bản ghi (10 bản/trang)
+                  </span>
+                )}
+              </div>
+              <div className="adm-pagination-controls">
+                <button
+                  type="button"
+                  className="adm-page-btn"
+                  disabled={loading || page <= 1}
+                  onClick={() => setPage(page - 1)}
+                  aria-label="Trang trước"
+                >
+                  <ChevronLeft className="vfit-svg-visible" size={15} />
+                </button>
+                {getVisiblePages(page, totalPages).map((p, idx) =>
+                  p === 'ellipsis' ? (
+                    <span key={`eo-${idx}`} className="adm-page-ellipsis">…</span>
+                  ) : (
+                    <button
+                      key={p}
+                      type="button"
+                      className={`adm-page-btn${p === page ? ' active' : ''}`}
+                      disabled={loading}
+                      onClick={() => setPage(p)}
+                      aria-current={p === page ? 'page' : undefined}
+                    >
+                      {p}
+                    </button>
+                  ),
+                )}
+                <button
+                  type="button"
+                  className="adm-page-btn"
+                  disabled={loading || page >= totalPages}
+                  onClick={() => setPage(page + 1)}
+                  aria-label="Trang sau"
+                >
+                  <ChevronRight className="vfit-svg-visible" size={15} />
+                </button>
+              </div>
             </div>
           </>
         ) : subTab === 'refunds' ? (
@@ -883,26 +915,53 @@ export function AdminPayments({
               </div>
             )}
 
-            <div className="adm-pagination" style={{ padding: '1rem 1.25rem' }}>
-              <button
-                type="button"
-                className="ds-btn ds-btn--secondary ds-btn--sm"
-                disabled={allRefundsPage <= 1}
-                onClick={() => setAllRefundsPage((p) => p - 1)}
-              >
-                Trang trước
-              </button>
-              <span className="tabular-nums" style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
-                Trang {allRefundsPage} / {totalRefundPages}
-              </span>
-              <button
-                type="button"
-                className="ds-btn ds-btn--secondary ds-btn--sm"
-                disabled={allRefundsPage * 10 >= allRefundsTotal}
-                onClick={() => setAllRefundsPage((p) => p + 1)}
-              >
-                Trang sau
-              </button>
+            <div className="adm-pagination" data-testid="admin-refunds-pagination">
+              <div className="adm-pagination-info">
+                {allRefundsTotal === 0 ? (
+                  <span>Không có bản ghi nào</span>
+                ) : (
+                  <span>
+                    Hiển thị <strong>{(allRefundsPage - 1) * 10 + 1}–{Math.min(allRefundsTotal, allRefundsPage * 10)}</strong> /{' '}
+                    <strong>{allRefundsTotal}</strong> bản ghi (10 bản/trang)
+                  </span>
+                )}
+              </div>
+              <div className="adm-pagination-controls">
+                <button
+                  type="button"
+                  className="adm-page-btn"
+                  disabled={loading || allRefundsPage <= 1}
+                  onClick={() => setAllRefundsPage((p) => p - 1)}
+                  aria-label="Trang trước"
+                >
+                  <ChevronLeft className="vfit-svg-visible" size={15} />
+                </button>
+                {getVisiblePages(allRefundsPage, totalRefundPages).map((p, idx) =>
+                  p === 'ellipsis' ? (
+                    <span key={`er-${idx}`} className="adm-page-ellipsis">…</span>
+                  ) : (
+                    <button
+                      key={p}
+                      type="button"
+                      className={`adm-page-btn${p === allRefundsPage ? ' active' : ''}`}
+                      disabled={loading}
+                      onClick={() => setAllRefundsPage(p)}
+                      aria-current={p === allRefundsPage ? 'page' : undefined}
+                    >
+                      {p}
+                    </button>
+                  ),
+                )}
+                <button
+                  type="button"
+                  className="adm-page-btn"
+                  disabled={loading || allRefundsPage >= totalRefundPages}
+                  onClick={() => setAllRefundsPage((p) => p + 1)}
+                  aria-label="Trang sau"
+                >
+                  <ChevronRight className="vfit-svg-visible" size={15} />
+                </button>
+              </div>
             </div>
           </>
         ) : (
@@ -1068,7 +1127,7 @@ export function AdminPayments({
                   }}
                   aria-label="Đóng chi tiết đơn hàng"
                 >
-                  <X size={16} />
+                  <X className="vfit-svg-visible" size={16} />
                 </button>
               </div>
             </div>
@@ -1121,13 +1180,31 @@ export function AdminPayments({
             }
 
             return (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', margin: '0.75rem 0 1rem' }}>
-                <div>
-                  <strong className="tabular-nums" style={{ fontSize: '1.125rem' }}>
-                    Số tiền: {formatMoney(selected.total_amount)}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '1rem',
+                  margin: '0.85rem 0 1.15rem',
+                  padding: '0.95rem 1.15rem',
+                  borderRadius: '12px',
+                  backgroundColor: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                }}
+              >
+                <div style={{ flex: '1 1 280px', minWidth: 0 }}>
+                  <div style={{ fontSize: '0.73rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                    Tổng giá trị đơn hàng
+                  </div>
+                  <strong className="tabular-nums" style={{ fontSize: '1.2rem', color: '#0f172a' }}>
+                    {formatMoney(selected.total_amount)}
                   </strong>
                   {stepHint ? (
-                    <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: '0.2rem' }}>{stepHint}</div>
+                    <div style={{ fontSize: '0.79rem', color: blocksPacking ? '#b45309' : '#475569', marginTop: '0.25rem' }}>
+                      {stepHint}
+                    </div>
                   ) : null}
                 </div>
 
@@ -1141,7 +1218,7 @@ export function AdminPayments({
                       Vận đơn đang hoàn hàng — không thể bàn giao vận chuyển
                     </span>
                   ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.35rem' }}>
+                    <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.35rem' }}>
                       <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                         {selected.order_status === 'shipping' && shipmentStatus === 'in_transit' ? (
                           <button
@@ -1193,11 +1270,7 @@ export function AdminPayments({
                           </button>
                         )}
                       </div>
-                      {blocksPacking ? (
-                        <span style={{ fontSize: '0.75rem', color: '#92400e' }}>
-                          Cần thêm đơn vị vận chuyển trước khi chuyển sang Đóng gói
-                        </span>
-                      ) : blocksDelivered && shipmentStatus !== 'delivery_failed' ? (
+                      {blocksDelivered && shipmentStatus !== 'delivery_failed' ? (
                         <span style={{ fontSize: '0.75rem', color: '#92400e' }}>
                           Vận đơn đang ở trạng thái &ldquo;{shipmentStatus}&rdquo; — chưa thể đánh dấu đã giao
                         </span>
@@ -1209,50 +1282,106 @@ export function AdminPayments({
             );
           })()}
 
-          <ShipmentPanel
-            key={`${selected.id}-${shipmentVersion}`}
-            orderId={selected.id}
-            orderStatus={selected.order_status}
-            admin
-            hideTransitionControls
-            canWrite={canWriteOrders}
-            canReconcile={canWritePayments}
-            paymentStatus={selected.payment_status}
-            paymentMethod={selected.payment_method}
-            totalAmount={selected.total_amount}
-            onShipmentChange={handleShipmentChange}
-          />
-          <ReturnPanel
-            key={`return-${selected.id}`}
-            order={selected}
-            admin
-            canDecide={canWriteOrders}
-            canReceive={canReceiveReturns}
-            canRefund={canWritePayments}
-            onRequireCodConfirm={handleRequireCodConfirm}
-          />
-          {selected.shipping_address_snapshot ? (
-            <div style={{ padding: '0.875rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--color-bg)', border: '1px solid var(--color-border)', marginBottom: '1rem', fontSize: '0.875rem' }}>
-              <strong style={{ display: 'block', marginBottom: '0.25rem' }}>Người nhận & Địa chỉ</strong>
-              <span>
-                {selected.shipping_address_snapshot.recipient_name} · {selected.shipping_address_snapshot.phone}
-                <br />
-                {selected.shipping_address_snapshot.address_detail}, {selected.shipping_address_snapshot.ward},{' '}
-                {selected.shipping_address_snapshot.district}, {selected.shipping_address_snapshot.province}
-              </span>
+          {/* 2-Column Order Overview: Products + Shipping Address FIRST */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+              gap: '1rem',
+              marginBottom: '1.15rem',
+            }}
+          >
+            {selected.items && selected.items.length > 0 ? (
+              <div style={{ padding: '1rem 1.1rem', borderRadius: '12px', backgroundColor: '#ffffff', border: '1px solid #e2e8f0' }}>
+                <h3 style={{ margin: '0 0 0.7rem', fontSize: '0.86rem', fontWeight: 700, color: '#0f172a' }}>
+                  Sản phẩm trong đơn ({selected.items.length})
+                </h3>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                  {selected.items.map((item) => (
+                    <div
+                      key={item.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        gap: '0.65rem',
+                        paddingBottom: '0.55rem',
+                        borderBottom: '1px solid #f1f5f9',
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 600, fontSize: '0.84rem', color: '#0f172a' }}>
+                          {item.product_name_snapshot}
+                        </div>
+                        <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '0.15rem' }}>
+                          Size {item.size_snapshot} · {item.color_snapshot} × {item.quantity}
+                        </div>
+                      </div>
+                      <strong className="tabular-nums" style={{ fontSize: '0.84rem', color: '#0f172a', whiteSpace: 'nowrap' }}>
+                        {formatMoney(item.subtotal)}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {selected.shipping_address_snapshot ? (
+              <div style={{ padding: '1rem 1.1rem', borderRadius: '12px', backgroundColor: '#ffffff', border: '1px solid #e2e8f0' }}>
+                <h3 style={{ margin: '0 0 0.7rem', fontSize: '0.86rem', fontWeight: 700, color: '#0f172a' }}>
+                  Người nhận & Địa chỉ giao hàng
+                </h3>
+                <div style={{ fontSize: '0.85rem', color: '#334155', lineHeight: 1.6 }}>
+                  <div style={{ fontWeight: 600, color: '#0f172a' }}>
+                    {selected.shipping_address_snapshot.recipient_name}{' '}
+                    <span style={{ fontWeight: 500, color: '#64748b' }}>
+                      · {selected.shipping_address_snapshot.phone}
+                    </span>
+                  </div>
+                  <div style={{ marginTop: '0.2rem' }}>
+                    {selected.shipping_address_snapshot.address_detail}, {selected.shipping_address_snapshot.ward},{' '}
+                    {selected.shipping_address_snapshot.district}, {selected.shipping_address_snapshot.province}
+                  </div>
+                  {selected.customer_note ? (
+                    <div style={{ marginTop: '0.55rem', padding: '0.45rem 0.65rem', borderRadius: '8px', background: '#f8fafc', fontSize: '0.78rem', color: '#475569' }}>
+                      <strong>Ghi chú:</strong> {selected.customer_note}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Shipment & Return panels only when relevant to the current stage */}
+          {selected.order_status !== 'pending' ? (
+            <div style={{ marginBottom: '1rem' }}>
+              <ShipmentPanel
+                key={`${selected.id}-${shipmentVersion}`}
+                orderId={selected.id}
+                orderStatus={selected.order_status}
+                admin
+                hideTransitionControls
+                canWrite={canWriteOrders}
+                canReconcile={canWritePayments}
+                paymentStatus={selected.payment_status}
+                paymentMethod={selected.payment_method}
+                totalAmount={selected.total_amount}
+                onShipmentChange={handleShipmentChange}
+              />
             </div>
           ) : null}
 
-          {selected.items && selected.items.length > 0 ? (
+          {selected.order_status === 'delivered' || selected.payment_status === 'paid' ? (
             <div style={{ marginBottom: '1rem' }}>
-              <h3 style={{ margin: '0 0 0.5rem', fontSize: '0.875rem' }}>Sản phẩm ({selected.items.length})</h3>
-              <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
-                {selected.items.map((item) => (
-                  <li key={item.id}>
-                    <strong>{item.product_name_snapshot}</strong> ({item.size_snapshot} · {item.color_snapshot}) × {item.quantity} — {formatMoney(item.subtotal)}
-                  </li>
-                ))}
-              </ul>
+              <ReturnPanel
+                key={`return-${selected.id}`}
+                order={selected}
+                admin
+                canDecide={canWriteOrders}
+                canReceive={canReceiveReturns}
+                canRefund={canWritePayments}
+                onRequireCodConfirm={handleRequireCodConfirm}
+              />
             </div>
           ) : null}
 

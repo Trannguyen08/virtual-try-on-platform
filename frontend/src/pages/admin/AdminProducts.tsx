@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Download, Edit3, Eye, EyeOff, Plus, RefreshCw, Search, Trash2, Upload, X } from 'lucide-react';
+import { Download, Edit3, Eye, EyeOff, Plus, RefreshCw, Search, Star, Trash2, Upload, X } from 'lucide-react';
+import { AdminReviews } from './AdminReviews';
 import {
   adminApi,
   AdminProduct,
@@ -144,6 +145,7 @@ export const AdminProducts: React.FC<{ canWrite?: boolean }> = ({ canWrite = fal
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [reviewProduct, setReviewProduct] = useState<AdminProduct | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ProductFormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
@@ -562,6 +564,15 @@ export const AdminProducts: React.FC<{ canWrite?: boolean }> = ({ canWrite = fal
                   </td>
                   <td>
                     <div className="adm-actions">
+                      <button
+                        type="button"
+                        className="adm-icon-btn"
+                        onClick={() => setReviewProduct(p)}
+                        title="Xem đánh giá sản phẩm"
+                        aria-label={`Đánh giá ${p.name}`}
+                      >
+                        <Star className="vfit-svg-visible" size={15} />
+                      </button>
                       {canWrite && <button
                         type="button"
                         className="adm-icon-btn"
@@ -1017,6 +1028,30 @@ export const AdminProducts: React.FC<{ canWrite?: boolean }> = ({ canWrite = fal
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      ) : null}
+
+      {reviewProduct ? (
+        <div
+          className="adm-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Đánh giá của ${reviewProduct.name}`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setReviewProduct(null);
+          }}
+        >
+          <div className="adm-modal adm-modal--wide">
+            <div className="adm-modal-head">
+              <h3>Đánh giá sản phẩm: {reviewProduct.name}</h3>
+              <button type="button" className="adm-icon-btn" onClick={() => setReviewProduct(null)} aria-label="Đóng">
+                <X className="vfit-svg-visible" size={16} />
+              </button>
+            </div>
+            <div className="adm-modal-body">
+              <AdminReviews productId={reviewProduct.id} compact canWrite={canWrite} />
+            </div>
           </div>
         </div>
       ) : null}

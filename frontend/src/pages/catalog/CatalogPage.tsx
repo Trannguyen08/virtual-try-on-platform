@@ -62,7 +62,19 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   const [maxPriceLimit, setMaxPriceLimit] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>(initialSearch);
   const [sortBy, setSortBy] = useState<'popular' | 'newest' | 'price-asc' | 'price-desc'>('popular');
-  const [catalogViewTab, setCatalogViewTab] = useState<'all' | 'favorites' | 'custom'>('all');
+  const [catalogViewTab, setCatalogViewTab] = useState<'all' | 'favorites' | 'custom'>(() =>
+    window.location.pathname.replace(/\/+$/, '') === '/favorites' ? 'favorites' : 'all',
+  );
+
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const p = window.location.pathname.replace(/\/+$/, '');
+      if (p === '/favorites') setCatalogViewTab('favorites');
+      else if (p === '/catalog') setCatalogViewTab('all');
+    };
+    window.addEventListener('popstate', syncFromUrl);
+    return () => window.removeEventListener('popstate', syncFromUrl);
+  }, []);
   const [displayMode, setDisplayMode] = useState<'grid' | 'showroom'>('grid');
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState<boolean>(false);
   const [page, setPage] = useState<number>(1);
@@ -302,6 +314,9 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                 className={`cat-view-tab ${catalogViewTab === 'all' ? 'is-active' : ''}`}
                 onClick={() => {
                   setCatalogViewTab('all');
+                  if (window.location.pathname !== '/catalog') {
+                    window.history.pushState(null, '', '/catalog');
+                  }
                   setPage(1);
                 }}
               >
@@ -314,6 +329,9 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                 className={`cat-view-tab ${catalogViewTab === 'favorites' ? 'is-active' : ''}`}
                 onClick={() => {
                   setCatalogViewTab('favorites');
+                  if (window.location.pathname !== '/favorites') {
+                    window.history.pushState(null, '', '/favorites');
+                  }
                   setPage(1);
                 }}
               >

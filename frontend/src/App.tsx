@@ -7,8 +7,10 @@ import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ToastContainer } from './components/common/ToastContainer';
 import { ProductDetailModal } from './components/catalog/ProductDetailModal';
 import { ShimejiCompanion } from './components/chat/ShimejiCompanion';
+import { favoriteStorage } from './services/favoriteStorage';
 import { AuthProvider } from './context/AuthContext';
 import { useAuth } from './hooks/useAuth';
+import { useGarmentProducts } from './hooks/useGarmentProducts';
 import { ToastProvider } from './context/ToastContext';
 import { MOCK_PRODUCTS, Product } from './data/mockProducts';
 import { TryOnHistoryItem } from './data/mockHistory';
@@ -51,6 +53,7 @@ const ArLiveTryOnPage = React.lazy(() =>
 const TAB_PATHS: Record<AppTab, string> = {
   home: '/',
   catalog: '/catalog',
+  favorites: '/favorites',
   'try-on': '/try-on',
   'ar-tryon': '/ar-tryon',
   model: '/model',
@@ -80,6 +83,7 @@ const authViewFromPath = (): AuthView => {
 
 const tabFromPath = (): AppTab => {
   const path = window.location.pathname;
+  if (path === '/favorites') return 'catalog';
   if (path === '/admin' || path.startsWith('/admin/')) return 'admin';
   if (path === '/profile' || path.startsWith('/profile/')) return 'profile';
   if (Object.values(AUTH_PATHS).includes(path)) return 'auth';
@@ -96,6 +100,7 @@ const RouteFallback: React.FC<{ label: string }> = ({ label }) => (
 
 const MainContent: React.FC = () => {
   const { user: activeUser } = useAuth();
+  const { products: liveCatalogProducts } = useGarmentProducts();
   const [currentTab, setCurrentTab] = useState<AppTab>(tabFromPath);
   const [authView, setAuthView] = useState<AuthView>(authViewFromPath);
   const [pendingOtpEmail, setPendingOtpEmail] = useState<string>('');
@@ -103,6 +108,14 @@ const MainContent: React.FC = () => {
   const [selectedSize, setSelectedSize] = useState<string | undefined>();
   const [modalProduct, setModalProduct] = useState<Product | null>(null);
   const [catalogSearchQuery, setCatalogSearchQuery] = useState<string>('');
+
+  useEffect(() => {
+    if (activeUser) {
+      void favoriteStorage.syncFromServer();
+    } else {
+      favoriteStorage.clear();
+    }
+  }, [activeUser]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -114,6 +127,24 @@ const MainContent: React.FC = () => {
   }, []);
 
   const navigate = (tab: AppTab) => {
+    if (tab === 'favorites') {
+      if (window.location.pathname !== '/favorites') {
+        window.history.pushState(null, '', '/favorites');
+      }
+      setCurrentTab('catalog');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      return;
+    }
+    if (tab === 'orders') {
+      if (window.location.pathname !== '/profile/orders') {
+        window.history.pushState(null, '', '/profile/orders');
+      }
+      setCurrentTab('profile');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      return;
+    }
     if (tab === 'auth') {
       setAuthView('login');
       setPendingOtpEmail('');
@@ -155,6 +186,15 @@ const MainContent: React.FC = () => {
   const handleSearchCatalog = (query: string) => {
     setCatalogSearchQuery(query);
     navigate('catalog');
+  };
+
+  const handleOpenProductById = (productId: string) => {
+    const found =
+      liveCatalogProducts.find((p) => p.id === productId) ||
+      MOCK_PRODUCTS.find((p) => p.id === productId);
+    if (found) {
+      setModalProduct(found);
+    }
   };
 
   const handleView3DFromHistory = (item: TryOnHistoryItem) => {
@@ -327,7 +367,12 @@ const MainContent: React.FC = () => {
         ) : null}
 
         {isCommerceFlow ? (
-          <CommercePage key={activeUser?.id ?? 'guest'} mode={currentTab} navigate={navigate} />
+          <CommercePage
+            key={activeUser?.id ?? 'guest'}
+            mode={currentTab}
+            navigate={navigate}
+            onOpenProductById={handleOpenProductById}
+          />
         ) : null}
 
         {currentTab === 'profile' ? (
@@ -336,6 +381,7 @@ const MainContent: React.FC = () => {
             onNavigateAuth={() => navigate('auth')}
             onNavigateOrders={() => navigate('orders')}
             onNavigateCart={() => navigate('cart')}
+            onOpenProductById={handleOpenProductById}
           />
         ) : null}
       </main>
@@ -349,6 +395,10 @@ const MainContent: React.FC = () => {
           onNavigateCart={() => {
             setModalProduct(null);
             navigate('cart');
+          }}
+          onBuyNow={() => {
+            setModalProduct(null);
+            navigate('checkout');
           }}
         />
       ) : null}

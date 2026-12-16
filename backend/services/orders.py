@@ -6,7 +6,7 @@ from sqlalchemy import delete, func, select
 from backend.core.errors import AppException
 from backend.core.money import MAX_MONEY, money_string
 from backend.db.models import (OrderRecord, OrderItemRecord, OrderHistoryRecord, CartRecord, CartItemRecord,
-    ProductVariantRecord, ProductRecord, UserAddressRecord, InventoryMovementRecord, AuthAuditLogRecord, PaymentRecord, PaymentEventRecord, utc_now)
+    ProductVariantRecord, ProductRecord, ProductReviewRecord, UserAddressRecord, InventoryMovementRecord, AuthAuditLogRecord, PaymentRecord, PaymentEventRecord, utc_now)
 from backend.services.shopping import lock_user, price
 from backend.services.vouchers import quote_voucher
 from backend.db.models import VoucherRedemptionRecord, ShipmentRecord
@@ -19,7 +19,7 @@ def fail(code, message, status=409):
     raise AppException(status, code, message)
 
 
-def cart_snapshot(db, user_id, address_id, shipping_fee, promotion=None):
+def cart_snapshot(db, user_id, address_id, shipping_fee, promotion=None, selected_item_ids=None):
     """Fingerprint server-owned cart and delivery snapshot while the user row is locked."""
     cart = db.scalar(select(CartRecord).where(CartRecord.user_id == user_id, CartRecord.status == 'active'))
     if cart is None:
@@ -27,7 +27,10 @@ def cart_snapshot(db, user_id, address_id, shipping_fee, promotion=None):
     address = db.scalar(select(UserAddressRecord).where(UserAddressRecord.id == address_id, UserAddressRecord.user_id == user_id))
     if not address:
         fail('ADDRESS_NOT_FOUND', 'Address not found', 404)
-    items = list(db.scalars(select(CartItemRecord).where(CartItemRecord.cart_id == cart.id).order_by(CartItemRecord.variant_id, CartItemRecord.id)))
+    item_stmt = select(CartItemRecord).where(CartItemRecord.cart_id == cart.id)
+    if selected_item_ids is not None:
+        item_stmt = item_stmt.where(CartItemRecord.id.in_(selected_item_ids))
+    items = list(db.scalars(item_stmt.order_by(CartItemRecord.variant_id, CartItemRecord.id)))
     variants = list(db.execute(select(ProductVariantRecord, ProductRecord)
         .join(ProductRecord, ProductRecord.id == ProductVariantRecord.product_id)
         .where(ProductVariantRecord.id.in_([item.variant_id for item in items]))
@@ -50,10 +53,30 @@ def order_view(db, order):
     def fields(row, keys):
         return {key: money_string(getattr(row, key)) if key in monetary else getattr(row, key) for key in keys}
     payment = db.scalar(select(PaymentRecord).where(PaymentRecord.order_id == order.id).order_by(PaymentRecord.created_at.desc(), PaymentRecord.id.desc()).limit(1))
+    variant_ids = [item.variant_id for item in items]
+    variant_product_map = {}
+    if variant_ids:
+        for vid, pid, pimg in db.execute(
+            select(ProductVariantRecord.id, ProductVariantRecord.product_id, ProductRecord.image_url)
+            .join(ProductRecord, ProductRecord.id == ProductVariantRecord.product_id)
+            .where(ProductVariantRecord.id.in_(variant_ids))
+        ):
+            variant_product_map[vid] = (pid, pimg)
+    reviewed_product_ids = list(
+        db.scalars(select(ProductReviewRecord.product_id).where(ProductReviewRecord.order_id == order.id, ProductReviewRecord.user_id == order.user_id))
+    )
     return fields(order, ("id", "order_number", "order_status", "payment_status", "payment_method", "subtotal", "shipping_fee", "discount_amount", "total_amount", "shipping_address_snapshot", "customer_note", "created_at", "updated_at")) | {
         "promotion_snapshot": order.promotion_snapshot,
         "payment_id": payment.id if payment else None,
-        "items": [fields(item, ("id", "variant_id", "product_name_snapshot", "sku_snapshot", "size_snapshot", "color_snapshot", "unit_price", "quantity", "subtotal")) for item in items],
+        "reviewed_product_ids": reviewed_product_ids,
+        "items": [
+            fields(item, ("id", "variant_id", "product_name_snapshot", "sku_snapshot", "size_snapshot", "color_snapshot", "unit_price", "quantity", "subtotal"))
+            | {
+                "product_id": variant_product_map.get(item.variant_id, (None, None))[0],
+                "product_image": variant_product_map.get(item.variant_id, (None, None))[1],
+            }
+            for item in items
+        ],
         "history": [{key: getattr(item, key) for key in ("old_status", "new_status", "changed_by", "note", "created_at")} for item in histories]}
 
 
@@ -62,9 +85,16 @@ def build_checkout(db, user_id, payload, shipping_fee, lock=False):
     if not address:
         fail("ADDRESS_NOT_FOUND", "Address not found", 404)
     cart = db.scalar(select(CartRecord).where(CartRecord.user_id == user_id, CartRecord.status == "active"))
-    items = list(db.scalars(select(CartItemRecord).where(CartItemRecord.cart_id == cart.id).order_by(CartItemRecord.variant_id))) if cart else []
+    selected_ids = getattr(payload, "selected_item_ids", None)
+    if cart:
+        item_stmt = select(CartItemRecord).where(CartItemRecord.cart_id == cart.id)
+        if selected_ids is not None:
+            item_stmt = item_stmt.where(CartItemRecord.id.in_(selected_ids))
+        items = list(db.scalars(item_stmt.order_by(CartItemRecord.variant_id)))
+    else:
+        items = []
     if not items:
-        fail("CART_EMPTY", "Cart is empty")
+        fail("CART_EMPTY", "Vui lòng chọn ít nhất một sản phẩm trong giỏ hàng")
     result, warnings = [], []
     variants = {}
     products = {}
@@ -109,7 +139,7 @@ def preview(sessions, uid, payload, fee):
             "shipping_address": address, "subtotal": money_string(subtotal), "shipping_fee": money_string(fee), "discount_amount": money_string(discount),
             "total_amount": money_string(subtotal + fee - discount), "warnings": warnings, "checkout_valid": True,
             "promotion_snapshot": promotion,
-            "cart_snapshot": cart_snapshot(db, uid, payload.address_id, fee, promotion)}
+            "cart_snapshot": cart_snapshot(db, uid, payload.address_id, fee, promotion, getattr(payload, "selected_item_ids", None))}
 
 
 def create_order(sessions, uid, payload, key, fee):
@@ -118,7 +148,13 @@ def create_order(sessions, uid, payload, key, fee):
         data.pop('cart_snapshot', None)  # Preserve idempotency of orders created before this contract.
     if data.get('voucher_code') is None:
         data.pop('voucher_code', None)  # Preserve hashes for all orders before voucher support.
+    if data.get('selected_item_ids') is None:
+        data.pop('selected_item_ids', None)
+    if data.get('payment_method') == 'cod':
+        data.pop('payment_method', None)
     digest = hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+    selected_ids = getattr(payload, "selected_item_ids", None)
+    pay_method = getattr(payload, "payment_method", "cod") or "cod"
     with sessions.begin() as db:
         lock_user(db, uid)
         existing = db.scalar(select(OrderRecord).where(OrderRecord.user_id == uid, OrderRecord.idempotency_key == key))
@@ -132,11 +168,11 @@ def create_order(sessions, uid, payload, key, fee):
         if payload.voucher_code:
             _, _, _, subtotal_before, _ = build_checkout(db, uid, payload, fee)
             _, promotion = quote_voucher(db, payload.voucher_code, uid, subtotal_before)
-        if cart_snapshot(db, uid, payload.address_id, fee, promotion) != payload.cart_snapshot:
+        if cart_snapshot(db, uid, payload.address_id, fee, promotion, selected_ids) != payload.cart_snapshot:
             fail('CART_CHANGED', 'Cart or delivery details changed; review checkout again')
         cart, rows, address, subtotal, warnings = build_checkout(db, uid, payload, fee, lock=True)
         voucher, promotion = quote_voucher(db, payload.voucher_code, uid, subtotal, lock=True)
-        if cart_snapshot(db, uid, payload.address_id, fee, promotion) != payload.cart_snapshot:
+        if cart_snapshot(db, uid, payload.address_id, fee, promotion, selected_ids) != payload.cart_snapshot:
             fail('CART_CHANGED', 'Cart or product details changed; review checkout again')
         if any(w["code"] == "PRICE_CHANGED" for w in warnings):
             fail("PRICE_CHANGED", "Cart price changed; review and update the cart before ordering")
@@ -144,7 +180,7 @@ def create_order(sessions, uid, payload, key, fee):
         discount = int(promotion['discount_amount']) if promotion else 0
         order = OrderRecord(id=identifier, order_number="ORD-" + uuid4().hex.upper(), user_id=uid,
             idempotency_key=key, request_hash=digest, subtotal=subtotal, shipping_fee=fee, discount_amount=discount,
-            total_amount=subtotal + fee - discount, order_status="pending", payment_status="unpaid", payment_method="cod",
+            total_amount=subtotal + fee - discount, order_status="pending", payment_status="unpaid", payment_method=pay_method,
             promotion_snapshot=promotion, shipping_address_snapshot=address, customer_note=payload.customer_note)
         db.add(order)
         db.flush()
@@ -152,7 +188,8 @@ def create_order(sessions, uid, payload, key, fee):
             voucher.usage_count += 1
             db.add(VoucherRedemptionRecord(id=str(uuid4()), voucher_id=voucher.id, user_id=uid,
                                           order_id=identifier, discount_amount=discount))
-        db.add(PaymentRecord(id=str(uuid4()), order_id=identifier, payment_method="cod", amount=order.total_amount, currency="VND", status="unpaid"))
+        if pay_method == "cod":
+            db.add(PaymentRecord(id=str(uuid4()), order_id=identifier, payment_method="cod", amount=order.total_amount, currency="VND", status="unpaid"))
         for item, variant, product, unit in rows:
             variant.stock_quantity -= item.quantity
             variant.updated_at = utc_now()
@@ -162,7 +199,11 @@ def create_order(sessions, uid, payload, key, fee):
             db.add(InventoryMovementRecord(id=str(uuid4()), variant_id=variant.id, quantity=-item.quantity,
                 balance_after=variant.stock_quantity, reason=f"order:{identifier}:decrement", created_by=uid))
         db.add(OrderHistoryRecord(id=str(uuid4()), order_id=identifier, old_status=None, new_status="pending", changed_by=uid))
-        db.execute(delete(CartItemRecord).where(CartItemRecord.cart_id == cart.id))
+        ordered_cart_item_ids = [item.id for item, _, _, _ in rows]
+        if selected_ids is not None:
+            db.execute(delete(CartItemRecord).where(CartItemRecord.cart_id == cart.id, CartItemRecord.id.in_(ordered_cart_item_ids)))
+        else:
+            db.execute(delete(CartItemRecord).where(CartItemRecord.cart_id == cart.id))
         db.flush()
         return order_view(db, order)
 
@@ -180,7 +221,7 @@ def transition_in_transaction(db, uid, identifier, target, note, admin=False):
     if not order:
         fail("ORDER_NOT_FOUND", "Order not found", 404)
     old = order.order_status
-    if target not in TRANSITIONS.get(old, set()) or (not admin and (target != "cancelled" or old != "pending")):
+    if target not in TRANSITIONS.get(old, set()) or (not admin and (target != "cancelled" or old not in ("pending", "confirmed", "packing"))):
         fail("INVALID_ORDER_TRANSITION", "Order transition is not permitted")
     shipment = db.scalar(select(ShipmentRecord).where(ShipmentRecord.order_id == identifier).with_for_update())
     if target == "shipping" and shipment and shipment.status in ("voided", "returning", "returned"):
@@ -197,11 +238,12 @@ def transition_in_transaction(db, uid, identifier, target, note, admin=False):
             fail("PAYMENT_ALREADY_PAID", "Paid orders cannot be cancelled without an adjustment workflow")
         if order.payment_method == "online":
             history = list(db.scalars(select(PaymentRecord).where(PaymentRecord.order_id == order.id).with_for_update()))
-            if any(p.status != "failed" or not p.provider_transaction_id for p in history):
+            non_payos = [p for p in history if p.provider != "payos"]
+            if any(p.status != "failed" or not p.provider_transaction_id for p in non_payos):
                 fail("PAYMENT_RECONCILIATION_REQUIRED", "Online payment must be reconciled before cancellation")
         payment = db.scalar(select(PaymentRecord).where(PaymentRecord.order_id == order.id, PaymentRecord.status.in_(["unpaid", "created", "pending", "requires_reconciliation"])).with_for_update())
         if payment:
-            if payment.payment_method == "online" and payment.status in ("created", "pending", "requires_reconciliation"):
+            if payment.payment_method == "online" and payment.provider != "payos" and payment.status in ("created", "pending", "requires_reconciliation"):
                 fail("PAYMENT_RECONCILIATION_REQUIRED", "Online payment must be reconciled before cancellation")
             previous_payment_status = payment.status
             payment.status = "cancelled"

@@ -59,6 +59,13 @@ export interface AdminAnalyticsResponse {
       cart_adds: number;
       total_quantity: number;
     }[];
+    top_favorited_products?: {
+      product_id: string;
+      product_name: string;
+      category: string;
+      price: Money;
+      favorites_count: number;
+    }[];
     top_products: { product_name: string; units_sold: number; revenue: Money }[];
     size_distribution?: { size: string; units_sold: number; revenue: Money }[];
   };

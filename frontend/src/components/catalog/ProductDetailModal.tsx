@@ -1,6 +1,8 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import {
   Check,
+  ChevronLeft,
+  ChevronRight,
   Compass,
   Heart,
   Layers,
@@ -9,12 +11,17 @@ import {
   Ruler,
   ShoppingBag,
   Sparkles,
+  Star,
   X,
+  Zap,
 } from 'lucide-react';
 import { compareMoney, formatMoney, parseMoney } from '../../api/money';
 import { cartApi } from '../../api/shoppingApi';
 import { getVariants, Variant } from '../../api/paymentsApi';
+import { ProductReviewsResponse, reviewsApi } from '../../api/reviewsApi';
 import { useAuth } from '../../hooks/useAuth';
+import { useToast } from '../../context/ToastContext';
+import { Avatar } from '../ui/Avatar';
 import { Product } from '../../data/mockProducts';
 import { AiSizeAdvisorModal } from '../ai/AiSizeAdvisorModal';
 import { emitCartUpdated } from '../../services/cartEvents';
@@ -28,6 +35,7 @@ interface ProductDetailModalProps {
   onSetAnchorForPairing?: (product: Product) => void;
   onAddToDock?: (product: Product, size: string) => void;
   onNavigateCart?: () => void;
+  onBuyNow?: () => void;
 }
 
 function getSlotLabel(p: Product): string {
@@ -64,8 +72,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   onSetAnchorForPairing,
   onAddToDock,
   onNavigateCart,
+  onBuyNow,
 }) => {
   const titleId = useId();
+  const { showToast } = useToast();
   const [selectedSize, setSelectedSize] = useState<string>(product.sizes[0] || 'M');
   const [selectedColor, setSelectedColor] = useState<string>(product.colors[0]?.name || '');
   const [quantity, setQuantity] = useState<number>(1);
@@ -74,20 +84,44 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const [variantsLoading, setVariantsLoading] = useState(true);
   const [variantError, setVariantError] = useState(false);
   const [cartBusy, setCartBusy] = useState(false);
+  const [buyNowBusy, setBuyNowBusy] = useState(false);
   const { isAuthenticated, user } = useAuth();
   const [isAiSizeModalOpen, setIsAiSizeModalOpen] = useState<boolean>(false);
   const [aiRecommendedSize, setAiRecommendedSize] = useState<string | null>(null);
   const [isFavorite, setIsFavorite] = useState<boolean>(() => favoriteStorage.isFavorite(product.id));
   const [inDock, setInDock] = useState<boolean>(false);
-  const [feedback, setFeedback] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
+  const [reviewsData, setReviewsData] = useState<ProductReviewsResponse | null>(null);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewStarFilter, setReviewStarFilter] = useState<number | undefined>(undefined);
+  const [reviewPage, setReviewPage] = useState(1);
 
   useEffect(() => {
     setSelectedSize(product.sizes[0] || 'M');
     setSelectedColor(product.colors[0]?.name || '');
     setQuantity(1);
     setAddedToCart(false);
-    setFeedback(null);
+    setReviewStarFilter(undefined);
+    setReviewPage(1);
   }, [product.id, product.sizes, product.colors]);
+
+  useEffect(() => {
+    let active = true;
+    setReviewsLoading(true);
+    reviewsApi
+      .listByProduct(product.id, { rating: reviewStarFilter, page: reviewPage, page_size: 5 })
+      .then((res) => {
+        if (active) setReviewsData(res);
+      })
+      .catch(() => {
+        if (active) setReviewsData(null);
+      })
+      .finally(() => {
+        if (active) setReviewsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [product.id, reviewStarFilter, reviewPage]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -161,42 +195,77 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   const handleAddCart = async () => {
     if (!isAuthenticated) {
-      setFeedback({ text: 'Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng.', tone: 'error' });
+      showToast('Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng.', 'warning');
       return;
     }
     if (user && sessionStorage.getItem(`vfit-checkout-pending-v1:${user.id}`)) {
-      setFeedback({ text: 'Vui lòng kiểm tra yêu cầu đặt hàng đang chờ trước khi thay đổi giỏ.', tone: 'error' });
+      showToast('Vui lòng kiểm tra yêu cầu đặt hàng đang chờ trước khi thay đổi giỏ.', 'warning');
       return;
     }
     if (!selectedVariant?.available || cartBusy) {
-      setFeedback({ text: 'Biến thể này hiện không có sẵn hàng.', tone: 'error' });
+      showToast('Biến thể này hiện không có sẵn hàng.', 'error');
       return;
     }
     setCartBusy(true);
-    setFeedback(null);
     try {
       const updatedCart = await cartApi.add(selectedVariant.id, quantity);
       const totalQty = updatedCart?.items?.reduce((sum, item) => sum + item.quantity, 0);
       emitCartUpdated(totalQty);
       setAddedToCart(true);
-      setFeedback({ text: `Đã thêm ${quantity} sản phẩm (${selectedSize} / ${selectedColor}) vào giỏ hàng.`, tone: 'success' });
+      showToast(`Đã thêm ${quantity} sản phẩm (${selectedSize} / ${selectedColor}) vào giỏ hàng.`, 'success');
     } catch (error) {
-      setFeedback({
-        text: error instanceof Error ? error.message : 'Không thể thêm vào giỏ hàng.',
-        tone: 'error',
-      });
+      showToast(error instanceof Error ? error.message : 'Không thể thêm vào giỏ hàng.', 'error');
     } finally {
       setCartBusy(false);
     }
   };
 
-  const handleToggleFav = () => {
-    const nextState = favoriteStorage.toggleFavorite(product.id);
-    setIsFavorite(nextState);
-    setFeedback({
-      text: nextState ? 'Đã lưu sản phẩm vào danh sách yêu thích.' : 'Đã gỡ sản phẩm khỏi danh sách yêu thích.',
-      tone: 'success',
-    });
+  const handleBuyNow = async () => {
+    if (!isAuthenticated) {
+      showToast('Vui lòng đăng nhập để mua ngay sản phẩm.', 'warning');
+      return;
+    }
+    if (!selectedVariant?.available || buyNowBusy) {
+      showToast('Biến thể này hiện không có sẵn hàng.', 'error');
+      return;
+    }
+    setBuyNowBusy(true);
+    try {
+      const updatedCart = await cartApi.add(selectedVariant.id, quantity);
+      const totalQty = updatedCart?.items?.reduce((sum, item) => sum + item.quantity, 0);
+      emitCartUpdated(totalQty);
+      const matched = updatedCart.items.find((it) => it.variant_id === selectedVariant.id);
+      if (matched) {
+        sessionStorage.setItem('vfit-checkout-selected-items', JSON.stringify([matched.id]));
+      }
+      showToast('Đang chuyển tới trang thanh toán…', 'info', 2500);
+      if (onBuyNow) {
+        onBuyNow();
+      } else if (onNavigateCart) {
+        onNavigateCart();
+      }
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Không thể thực hiện mua ngay.', 'error');
+    } finally {
+      setBuyNowBusy(false);
+    }
+  };
+
+  const handleToggleFav = async () => {
+    if (!isAuthenticated) {
+      showToast('Vui lòng đăng nhập để lưu sản phẩm yêu thích.', 'warning');
+      return;
+    }
+    try {
+      const nextState = await favoriteStorage.toggleFavoriteAsync(product.id);
+      setIsFavorite(nextState);
+      showToast(
+        nextState ? 'Đã lưu sản phẩm vào danh sách yêu thích.' : 'Đã gỡ sản phẩm khỏi danh sách yêu thích.',
+        'success',
+      );
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Không thể cập nhật yêu thích.', 'error');
+    }
   };
 
   const handleAddToDock = () => {
@@ -206,7 +275,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       outfitDockStorage.setItem(product, selectedSize);
     }
     setInDock(true);
-    setFeedback({ text: `Đã đưa vào khay phối đồ (vị trí ${slotName}).`, tone: 'success' });
+    showToast(`Đã đưa vào khay phối đồ (vị trí ${slotName}).`, 'success');
   };
 
   const handleSetPairing = () => {
@@ -420,31 +489,24 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               </div>
             ) : null}
 
-            {feedback ? (
-              <div
-                className={`pdm-feedback-bar ${feedback.tone === 'error' ? 'pdm-feedback-bar--error' : ''}`}
-                role={feedback.tone === 'error' ? 'alert' : 'status'}
-              >
-                <span>{feedback.text}</span>
-                {addedToCart && onNavigateCart ? (
-                  <button
-                    type="button"
-                    className="ds-btn ds-btn--secondary ds-btn--sm"
-                    onClick={onNavigateCart}
-                  >
-                    Xem giỏ hàng
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-
             <div className="pdm-cta-stack">
               <div className="pdm-cta-primary-row">
                 <button
                   type="button"
                   className="ds-btn ds-btn--primary ds-btn--lg"
-                  onClick={handleAddCart}
-                  disabled={cartBusy || variantsLoading || !selectedVariant?.available}
+                  onClick={() => void handleBuyNow()}
+                  disabled={buyNowBusy || cartBusy || variantsLoading || !selectedVariant?.available}
+                  data-testid="pdm-buy-now-btn"
+                >
+                  <Zap size={17} strokeWidth={2} aria-hidden="true" />
+                  <span>{buyNowBusy ? 'Đang xử lý…' : 'Mua ngay'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="ds-btn ds-btn--secondary ds-btn--lg"
+                  onClick={() => void handleAddCart()}
+                  disabled={cartBusy || buyNowBusy || variantsLoading || !selectedVariant?.available}
                 >
                   {addedToCart ? (
                     <Check size={17} strokeWidth={2} aria-hidden="true" />
@@ -453,25 +515,26 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   )}
                   <span>{cartButtonLabel}</span>
                 </button>
-
-                <button
-                  type="button"
-                  className="ds-btn ds-btn--accent ds-btn--lg"
-                  onClick={() => {
-                    onClose();
-                    onSelectProductForTryOn(product, selectedSize);
-                  }}
-                >
-                  <Sparkles size={17} strokeWidth={1.75} aria-hidden="true" />
-                  <span>Thử trên Model 3D</span>
-                </button>
               </div>
+
+              <button
+                type="button"
+                className="ds-btn ds-btn--accent ds-btn--md"
+                style={{ width: '100%' }}
+                onClick={() => {
+                  onClose();
+                  onSelectProductForTryOn(product, selectedSize);
+                }}
+              >
+                <Sparkles size={16} strokeWidth={1.75} aria-hidden="true" />
+                <span>Thử trên Model 3D</span>
+              </button>
 
               <div className="pdm-tools-row">
                 <button
                   type="button"
                   className="ds-btn ds-btn--secondary ds-btn--sm"
-                  onClick={handleToggleFav}
+                  onClick={() => void handleToggleFav()}
                 >
                   <Heart
                     size={15}
@@ -502,6 +565,147 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Product Reviews Section with Star Filter & Pagination */}
+        <div className="pdm-reviews-section" data-testid="pdm-reviews-section">
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '0.75rem',
+              marginBottom: '0.9rem',
+            }}
+          >
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#0f172a' }}>
+                Đánh giá từ khách hàng
+              </h3>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginTop: '0.25rem', fontSize: '0.84rem', color: '#475569' }}>
+                <Star size={15} fill="#f59e0b" color="#f59e0b" className="vfit-svg-visible" />
+                <strong style={{ color: '#0f172a' }}>{reviewsData?.average_rating?.toFixed(1) ?? '0.0'}</strong>
+                <span>/ 5 ({reviewsData?.total_reviews ?? 0} đánh giá)</span>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className={`ds-btn ds-btn--sm ${reviewStarFilter === undefined ? 'ds-btn--primary' : 'ds-btn--secondary'}`}
+                onClick={() => {
+                  setReviewStarFilter(undefined);
+                  setReviewPage(1);
+                }}
+              >
+                Tất cả ({reviewsData?.total_reviews ?? 0})
+              </button>
+              {[5, 4, 3, 2, 1].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  className={`ds-btn ds-btn--sm ${reviewStarFilter === star ? 'ds-btn--primary' : 'ds-btn--secondary'}`}
+                  onClick={() => {
+                    setReviewStarFilter(star);
+                    setReviewPage(1);
+                  }}
+                >
+                  {star} ★ ({reviewsData?.rating_counts?.[String(star)] ?? 0})
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {reviewsLoading ? (
+            <p style={{ fontSize: '0.85rem', color: '#64748b' }}>Đang tải đánh giá…</p>
+          ) : !reviewsData || reviewsData.items.length === 0 ? (
+            <div
+              style={{
+                padding: '1.15rem',
+                borderRadius: '10px',
+                border: '1px dashed #cbd5e1',
+                background: '#f8fafc',
+                textAlign: 'center',
+                color: '#64748b',
+                fontSize: '0.85rem',
+              }}
+            >
+              {reviewStarFilter
+                ? `Chưa có đánh giá ${reviewStarFilter} sao nào cho sản phẩm này.`
+                : 'Chưa có đánh giá nào cho sản phẩm này.'}
+            </div>
+          ) : (
+            <>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                {reviewsData.items.map((rev) => (
+                  <div
+                    key={rev.id}
+                    style={{
+                      padding: '0.85rem 1rem',
+                      borderRadius: '10px',
+                      border: '1px solid #e2e8f0',
+                      background: '#ffffff',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                        <Avatar src={rev.user_avatar ?? undefined} name={rev.user_name} size={30} />
+                        <div>
+                          <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#0f172a' }}>{rev.user_name}</div>
+                          <div style={{ display: 'flex', gap: '0.15rem' }}>
+                            {[1, 2, 3, 4, 5].map((s) => (
+                              <Star
+                                key={s}
+                                size={12}
+                                className="vfit-svg-visible"
+                                fill={s <= rev.rating ? '#f59e0b' : 'none'}
+                                color={s <= rev.rating ? '#f59e0b' : '#cbd5e1'}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                      <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                        {new Date(rev.created_at).toLocaleDateString('vi-VN')}
+                      </span>
+                    </div>
+                    {rev.comment ? (
+                      <p style={{ margin: '0.55rem 0 0', fontSize: '0.86rem', color: '#334155', lineHeight: 1.5 }}>
+                        {rev.comment}
+                      </p>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+
+              {reviewsData.total_pages > 1 ? (
+                <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.5rem', marginTop: '0.85rem' }}>
+                  <button
+                    type="button"
+                    className="ds-btn ds-btn--secondary ds-btn--sm"
+                    disabled={reviewPage <= 1}
+                    onClick={() => setReviewPage((p) => Math.max(1, p - 1))}
+                  >
+                    <ChevronLeft size={14} className="vfit-svg-visible" />
+                    <span>Trước</span>
+                  </button>
+                  <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                    Trang {reviewsData.page} / {reviewsData.total_pages}
+                  </span>
+                  <button
+                    type="button"
+                    className="ds-btn ds-btn--secondary ds-btn--sm"
+                    disabled={reviewPage >= reviewsData.total_pages}
+                    onClick={() => setReviewPage((p) => Math.min(reviewsData.total_pages, p + 1))}
+                  >
+                    <span>Sau</span>
+                    <ChevronRight size={14} className="vfit-svg-visible" />
+                  </button>
+                </div>
+              ) : null}
+            </>
+          )}
         </div>
       </div>
 
