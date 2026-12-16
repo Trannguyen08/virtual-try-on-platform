@@ -88,7 +88,7 @@ export function ShipmentPanel({ orderId, admin = false, canWrite = false, canRec
     {!loading && !shipment && <p>Chưa có vận đơn.</p>}
     {shipment && <>
       <p>{shipment.carrier} · Mã vận đơn: {shipment.tracking_number}</p>
-      <p>Trạng thái vận chuyển: <strong>{labels[shipment.status]}</strong></p>
+      <p style={{ fontWeight: 500 }}>Trạng thái vận chuyển: {labels[shipment.status]}</p>
       <ol>{shipment.events.map((event, index) => <li key={`${event.created_at}-${index}`}>
         {new Date(event.created_at).toLocaleString('vi-VN')} — {labels[event.status]}{event.note ? `: ${event.note}` : ''}
       </li>)}</ol>

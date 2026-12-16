@@ -25,7 +25,7 @@ def test_admin_login_standalone_overview_tc_e2e_admin_01(page: Page, e2e_env: di
 
     expect(page.locator(".adm-sidebar")).to_be_visible(timeout=6000)
     expect(page.locator(".adm-cache-pill")).to_be_visible(timeout=6000)
-    expect(page.get_by_text("Tổng quan Hệ thống")).to_be_visible(timeout=6000)
+    expect(page.get_by_role("heading", name="Tổng quan Kinh doanh")).to_be_visible(timeout=6000)
 
 
 @allure.epic("UI E2E (Playwright)")

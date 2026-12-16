@@ -1047,7 +1047,7 @@ export function AdminPayments({
           <div className="adm-modal adm-modal--wide" style={{ maxWidth: '880px' }}>
             <div className="adm-modal-head">
               <div>
-                <h3 style={{ margin: 0 }}>{selected.order_number}</h3>
+                <h2 className="adm-panel-title" style={{ margin: 0 }}>{selected.order_number}</h2>
                 <p style={{ margin: '0.2rem 0 0', fontSize: '0.78rem', color: 'var(--color-text-secondary)' }}>
                   Phương thức: {selected.payment_method === 'cod' ? 'Thanh toán khi nhận hàng' : selected.payment_method || 'Chưa xác định'}
                 </p>

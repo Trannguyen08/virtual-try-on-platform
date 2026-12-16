@@ -21,6 +21,7 @@ from backend.db.session import make_engine
 from backend.main import create_app
 from fit.engine_v2 import evaluate_regions, recommend_sizes
 from fit.measurement_contract import FabricProperties, Measurement, normalize_measurement
+from tests.phase0_helpers import authenticate, grant
 
 POS = dict(bust="full_bust", shoulder="across_shoulder", waist="natural_waist", hip="full_hip")
 
@@ -197,7 +198,10 @@ def test_import_and_api_tc_fit_v2_04(migrated_database):
     payload = dict(body_id=body_id, size="M", product_id="tc-fit-demo", body_measurements=body)
     specs = {k:v.model_dump() for k,v in dimensions(dict(bust=96, shoulder=43, waist=82), garment=True).items()}
     client = TestClient(app)
-    assert client.post("/api/tryon/fit", json={"body_id":"x","garment_id":"demo-tshirt","size":"M"}).status_code == 403
+    assert client.post("/api/tryon/fit", json={"body_id":"x","garment_id":"demo-tshirt","size":"M"}).status_code == 401
+    authenticate(client)
+    grant(client, "body", body_id)
+    assert client.post("/api/tryon/fit", json={"body_id":body_id,"garment_id":"demo-tshirt","size":"M"}).status_code == 403
     assert client.post("/api/fit/v2/evaluate", json=payload).json()["data"]["status"] == "insufficient_data"
     assert client.post("/api/ai/v2/evaluate-fit", json=dict(
         category="tshirt", body_measurements=body, garment_measurements=specs)).json()["fit_class"] == "Good"

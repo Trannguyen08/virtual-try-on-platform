@@ -1402,6 +1402,32 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     </div>
                   </div>
 
+                  {/* Financial Reconciliation & Refund Reservation Summary (SQL Verified) */}
+                  <div className="adm-panel" style={{ marginBottom: '1.15rem', padding: '0.9rem 1.15rem' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.6rem' }}>
+                      <div style={{ padding: '0.5rem 0.7rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', backgroundColor: 'var(--color-bg)' }}>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>Đã ghi nhận thanh toán</div>
+                        <strong className="tabular-nums" style={{ fontSize: '0.95rem' }}>{formatMoney(analytics.commerce.paid_revenue)}</strong>
+                      </div>
+                      <div style={{ padding: '0.5rem 0.7rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', backgroundColor: 'var(--color-bg)' }}>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>COD đã xác nhận thủ công</div>
+                        <strong className="tabular-nums" style={{ fontSize: '0.95rem' }}>{formatMoney(analytics.commerce.cod_confirmed_amount)}</strong>
+                      </div>
+                      <div style={{ padding: '0.5rem 0.7rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', backgroundColor: '#fffbeb' }}>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>Hạn mức hoàn đang giữ (Reserved)</div>
+                        <strong className="tabular-nums" style={{ fontSize: '0.95rem' }}>
+                          {formatMoney(analytics.commerce.refund_reserved_amount ?? analytics.commerce.pending_refund_request_amount)}
+                        </strong>
+                      </div>
+                      <div style={{ padding: '0.5rem 0.7rem', borderRadius: 'var(--radius-md)', border: '1px solid #fde68a', backgroundColor: '#fffbeb' }}>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>Hoàn tiền cần đối soát</div>
+                        <strong className="tabular-nums" style={{ fontSize: '0.95rem' }}>
+                          {analytics.commerce.refund_requires_reconciliation_count ?? 0} yêu cầu · {formatMoney(analytics.commerce.refund_requires_reconciliation_amount ?? '0')}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+
                   {/* Charts Row: Revenue/Orders + Category */}
                   <div className="adm-overview-grid" style={{ marginBottom: '1.15rem' }}>
                     <div className="adm-panel">

@@ -18,19 +18,19 @@ def _login_as_admin(page: Page, base: str) -> None:
 
 @allure.epic("UI E2E (Playwright)")
 @allure.feature("Admin Console UI")
-@allure.title("TC-E2E-ADMIN-05: Overview displays business/Try-On KPIs and 14-day revenue chart")
+@allure.title("TC-E2E-ADMIN-05: Overview displays period KPIs, financial reconciliation, line chart, and top lists")
 def test_admin_overview_analytics_ui_tc_e2e_admin_05(page: Page, e2e_env: dict) -> None:
     base = e2e_env["frontend_url"]
     _login_as_admin(page, base)
 
     expect(page.get_by_text("Đã ghi nhận thanh toán", exact=True)).to_be_visible(timeout=8000)
-    expect(page.get_by_text("Tổng đơn hàng")).to_be_visible(timeout=8000)
-    expect(page.get_by_text("SKU sắp hết / hết")).to_be_visible(timeout=8000)
-    expect(page.get_by_text("Lượt Try-On 3D / Body")).to_be_visible(timeout=8000)
-    expect(page.locator('[aria-label="Biểu đồ GMV theo ngày tạo đơn"]')).to_be_visible(timeout=8000)
-    expect(page.get_by_role("heading", name="Việc cần xử lý ngay")).to_be_visible(timeout=8000)
-    expect(page.get_by_role("heading", name="Phân bố Size bán chạy")).to_be_visible(timeout=8000)
-    expect(page.get_by_role("heading", name="Độ phủ Catalog 3D")).to_be_visible(timeout=8000)
+    expect(page.get_by_text("Hạn mức hoàn đang giữ (Reserved)", exact=True)).to_be_visible(timeout=8000)
+    expect(page.get_by_text("Đơn chờ duyệt", exact=True)).to_be_visible(timeout=8000)
+    expect(page.get_by_text("Sản phẩm đang bán", exact=True)).to_be_visible(timeout=8000)
+    expect(page.locator('[aria-label="Biểu đồ đường doanh thu theo kỳ"]')).to_be_visible(timeout=8000)
+    expect(page.get_by_role("heading", name="Thống kê theo Danh mục (Category)")).to_be_visible(timeout=8000)
+    expect(page.get_by_role("heading", name="Đơn hàng chờ duyệt")).to_be_visible(timeout=8000)
+    expect(page.get_by_role("heading", name="Top khách hàng mua nhiều")).to_be_visible(timeout=8000)
 
 
 @allure.epic("UI E2E (Playwright)")
@@ -169,8 +169,9 @@ def test_admin_users_create_and_summary_ui_tc_e2e_admin_10(page: Page, e2e_env: 
     expect(page.locator(".adm-table tbody").get_by_text("Playwright Staff")).to_be_visible(timeout=6000)
     page.locator('button[aria-label="Chi tiết pw.staff@tryon.dev"]').click()
 
-    summary_dialog = page.locator('[role="dialog"]')
-    expect(summary_dialog.get_by_text("Hồ sơ người dùng: Playwright Staff")).to_be_visible(timeout=6000)
+    summary_dialog = page.locator('[role="dialog"][aria-label="Chi tiết người dùng"]')
+    expect(summary_dialog.get_by_role("heading", name="Playwright Staff")).to_be_visible(timeout=6000)
+    expect(summary_dialog.get_by_text("Đơn hàng đã mua")).to_be_visible(timeout=6000)
     summary_dialog.locator('button[aria-label="Đóng"]').click()
 
     # Self role change button for admin@tryon.dev must be disabled

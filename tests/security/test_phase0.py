@@ -197,7 +197,7 @@ def test_owned_body_asset_and_job_tc_p0_03(secured, png_bytes):
 
 
 def test_blender_recovery_url_tc_p0_06(secured, tmp_path, monkeypatch):
-    """Test Case ID: TC-P0-06. Recovered disk job points to an authenticated, working endpoint."""
+    """Test Case ID: TC-P0-06. Recovered disk job requires native sidecar and points to authenticated endpoint."""
     from backend.services import blender_body
     monkeypatch.setattr(blender_body, "OUTPUT", tmp_path)
     body_id = "c" * 32
@@ -205,6 +205,8 @@ def test_blender_recovery_url_tc_p0_06(secured, tmp_path, monkeypatch):
     (tmp_path / f"{body_id}.glb").write_bytes(content)
     authenticate(secured)
     grant(secured, "blender_job", body_id)
+    assert secured.get(f"/api/body-builder/jobs/{body_id}").status_code == 404
+    (tmp_path / f"{body_id}.blend").write_bytes(b"BLENDER-v300")
     result = secured.get(f"/api/body-builder/jobs/{body_id}").json()["data"]
     assert result["asset_url"] == f"/api/body-builder/assets/{body_id}.glb"
     assert secured.get(result["asset_url"]).content == content

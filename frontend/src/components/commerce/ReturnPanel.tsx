@@ -36,22 +36,103 @@ type Policy = { eligible: boolean; reason: string | null; window_days: number; d
 type Pending = { key: string; body: { reason: string; items: { order_item_id: string; quantity: number }[] } };
 
 function getReturnStatusLabel(row: ReturnRow): { label: string; tone: 'ok' | 'warn' | 'danger' | 'neutral' } {
-  if (row.status === 'requested') return { label: 'Chờ người bán duyệt', tone: 'warn' };
-  if (row.status === 'approved') return { label: 'Chờ hàng về', tone: 'warn' };
+  if (row.status === 'requested') return { label: 'Chờ duyệt yêu cầu trả hàng', tone: 'warn' };
+  if (row.status === 'approved') return { label: 'Đã duyệt · Chờ hàng về', tone: 'warn' };
   if (row.status === 'rejected') return { label: 'Đã hủy / Từ chối', tone: 'danger' };
   if (row.status === 'cancelled') return { label: 'Khách đã hủy', tone: 'neutral' };
-  if (row.status === 'received') return { label: 'Đã nhận, chờ xử lý', tone: 'warn' };
-  if (row.status === 'refund_requested') return { label: 'Hoàn tiền thành công', tone: 'ok' };
+  if (row.status === 'received') return { label: 'Đã nhận, chờ kiểm định', tone: 'warn' };
+  if (row.status === 'refund_requested') return { label: 'Đã tạo yêu cầu hoàn tiền (chờ xử lý)', tone: 'ok' };
   if (row.status === 'inspected') {
+    const items = Array.isArray(row.items) ? row.items : [];
     const allRejected =
-      row.items.length > 0 &&
-      row.items.every((it) => it.inspection && it.inspection.rejected === it.quantity);
+      items.length > 0 &&
+      items.every((it) => it.inspection && it.inspection.rejected === it.quantity);
     if (allRejected) {
       return { label: 'Đã gửi lại hàng cho khách', tone: 'danger' };
     }
-    return { label: 'Đã nhận hàng, chờ hoàn tiền', tone: 'ok' };
+    return { label: 'Đã kiểm định, chờ tạo yêu cầu hoàn tiền', tone: 'ok' };
   }
   return { label: row.status, tone: 'neutral' };
+}
+
+function InspectionForm({
+  item,
+  busy,
+  submit,
+}: {
+  item: ReturnItem;
+  busy: boolean;
+  submit: (body: { sellable: number; damaged: number; rejected: number; note: string }) => Promise<void>;
+}) {
+  const [counts, setCounts] = useState({ sellable: 0, damaged: 0, rejected: 0 });
+  const [note, setNote] = useState('');
+  const total = counts.sellable + counts.damaged + counts.rejected;
+
+  return (
+    <form
+      aria-label="Kiểm định sản phẩm trả"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit({ ...counts, note: note.trim() });
+      }}
+      style={{
+        marginTop: '0.5rem',
+        padding: '0.65rem',
+        borderRadius: 6,
+        border: '1px solid #cbd5e1',
+        backgroundColor: '#ffffff',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '0.45rem',
+      }}
+    >
+      <p style={{ margin: 0, fontSize: '0.78rem', color: '#334155' }}>
+        Phân loại đủ {item.quantity} sản phẩm. Chỉ hàng bán lại được mới nhập tồn bán.
+      </p>
+      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+        {(
+          [
+            ['sellable', 'Số lượng bán lại được'],
+            ['damaged', 'Số lượng hàng hỏng'],
+            ['rejected', 'Số lượng từ chối'],
+          ] as const
+        ).map(([key, label]) => (
+          <label key={key} style={{ fontSize: '0.78rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+            {label}
+            <input
+              type="number"
+              className="ds-input"
+              required
+              min={0}
+              max={item.quantity}
+              step={1}
+              value={counts[key]}
+              onChange={(e) => setCounts((current) => ({ ...current, [key]: Number(e.target.value) }))}
+            />
+          </label>
+        ))}
+      </div>
+      <label style={{ fontSize: '0.78rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+        Ghi chú kiểm định
+        <input
+          className="ds-input"
+          required
+          value={note}
+          maxLength={255}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </label>
+      <div>
+        <button
+          type="submit"
+          className="ds-btn ds-btn--primary ds-btn--sm"
+          disabled={busy || total !== item.quantity || !note.trim()}
+        >
+          Lưu kiểm định
+        </button>
+      </div>
+    </form>
+  );
 }
 
 export function ReturnPanel({
@@ -111,14 +192,15 @@ export function ReturnPanel({
   }
 
   async function load() {
-    setRows(await call(path));
+    const data = await call(path);
+    setRows(Array.isArray(data) ? data : []);
   }
 
   useEffect(() => {
     let active = true;
     call(path)
       .then((data) => {
-        if (active) setRows(data);
+        if (active) setRows(Array.isArray(data) ? data : []);
       })
       .catch((err) => {
         if (active) setError(err.message);
@@ -167,7 +249,8 @@ export function ReturnPanel({
     if (row.status === 'approved') {
       await call(`/api/v1/admin/returns/${encodeURIComponent(row.id)}/receive`, 'POST', { restock: false });
     }
-    for (const item of row.items) {
+    const items = Array.isArray(row.items) ? row.items : [];
+    for (const item of items) {
       if (!item.inspection) {
         await call(
           `/api/v1/admin/returns/${encodeURIComponent(row.id)}/items/${encodeURIComponent(item.id)}/inspection`,
@@ -183,9 +266,9 @@ export function ReturnPanel({
     }
     if (canRefund && order.payment_status === 'paid') {
       await call(`/api/v1/admin/returns/${encodeURIComponent(row.id)}/refund`, 'POST');
-      setNotice('Đã nhận hàng, nhập lại kho và hoàn tiền thành công.');
+      setNotice('Đã nhận hàng, nhập lại kho và tạo yêu cầu hoàn tiền (chờ đối soát).');
     } else if (order.payment_status !== 'paid') {
-      setNotice('Đã nhận hàng & nhập lại kho. Hãy xác nhận đã thu tiền COD ở khung màu xanh bên dưới để tạo lệnh hoàn tiền.');
+      setNotice('Đã nhận hàng & nhập lại kho. Hãy xác nhận đã thu tiền COD ở khung màu xanh bên dưới để tạo yêu cầu hoàn tiền.');
       onRequireCodConfirm?.();
     } else {
       setNotice('Đã nhận hàng & nhập lại kho thành công.');
@@ -198,7 +281,8 @@ export function ReturnPanel({
     if (row.status === 'approved') {
       await call(`/api/v1/admin/returns/${encodeURIComponent(row.id)}/receive`, 'POST', { restock: false });
     }
-    for (const item of row.items) {
+    const items = Array.isArray(row.items) ? row.items : [];
+    for (const item of items) {
       if (!item.inspection) {
         await call(
           `/api/v1/admin/returns/${encodeURIComponent(row.id)}/items/${encodeURIComponent(item.id)}/inspection`,
@@ -215,6 +299,8 @@ export function ReturnPanel({
     setSendBackReason('');
     setNotice(`Đã ghi nhận gửi lại hàng cho khách (${cleanReason}).`);
   }
+
+  const safeRows = Array.isArray(rows) ? rows : [];
 
   return (
     <section className="cm-panel" aria-label="Trả hàng và hoàn tiền">
@@ -249,13 +335,23 @@ export function ReturnPanel({
           {notice}
         </p>
       )}
-      {rows.length === 0 && <p>Chưa có yêu cầu trả hàng.</p>}
+      {safeRows.length === 0 && <p>Chưa có yêu cầu trả hàng.</p>}
 
-      {rows.map((row) => {
+      {safeRows.map((row) => {
+        const items = Array.isArray(row.items) ? row.items : [];
         const badge = getReturnStatusLabel(row);
+        const allRejected =
+          items.length > 0 &&
+          items.every((it) => it.inspection && it.inspection.rejected === it.quantity);
         const canTriggerRefund =
           row.status === 'inspected' &&
-          row.items.some((it) => Number(it.eligible_refund_amount || '0') > 0);
+          !allRejected &&
+          (items.length === 0 ||
+            items.some((it) =>
+              it.eligible_refund_amount != null
+                ? Number(it.eligible_refund_amount) > 0
+                : Number(it.refund_amount || '0') > 0,
+            ));
 
         return (
           <div
@@ -282,17 +378,36 @@ export function ReturnPanel({
             )}
 
             <ul style={{ margin: '0.4rem 0', paddingLeft: '1.15rem', fontSize: '0.82rem' }}>
-              {row.items.map((item) => (
+              {items.map((item) => (
                 <li key={item.order_item_id}>
                   <strong>
                     {order.items?.find((original) => original.id === item.order_item_id)?.product_name_snapshot || 'Sản phẩm'}
                   </strong>{' '}
                   × {item.quantity} · Dự kiến hoàn {formatMoney(item.refund_amount)}
-                  {item.inspection?.note ? (
+                  {item.inspection ? (
                     <div style={{ color: '#475569', fontSize: '0.78rem' }}>
-                      Kết quả nhận hàng: {item.inspection.note}
+                      Bán lại được: {item.inspection.sellable} · Hỏng: {item.inspection.damaged} · Từ chối: {item.inspection.rejected}
+                      {item.inspection.note ? ` · ${item.inspection.note}` : ''}
+                      {item.eligible_refund_amount != null
+                        ? ` · Đủ điều kiện đề nghị hoàn ${formatMoney(item.eligible_refund_amount)}`
+                        : ''}
                     </div>
                   ) : null}
+                  {admin && canReceive && row.status === 'received' && !item.inspection && (
+                    <InspectionForm
+                      item={item}
+                      busy={busy}
+                      submit={(payload) =>
+                        action(() =>
+                          call(
+                            `/api/v1/admin/returns/${encodeURIComponent(row.id)}/items/${encodeURIComponent(item.id)}/inspection`,
+                            'POST',
+                            payload,
+                          ),
+                        )
+                      }
+                    />
+                  )}
                 </li>
               ))}
             </ul>
@@ -348,14 +463,16 @@ export function ReturnPanel({
             {admin && canDecide && row.status === 'requested' && (
               <div style={{ marginTop: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <div className="ds-field">
-                  <label className="ds-label">Lý do chấp nhận / hủy</label>
-                  <input
-                    className="ds-input"
-                    value={decisionReason}
-                    maxLength={255}
-                    placeholder="Ví dụ: Đồng ý trả hàng / Không đủ điều kiện đổi trả…"
-                    onChange={(e) => setDecisionReason(e.target.value)}
-                  />
+                  <label className="ds-label">
+                    Lý do duyệt hoặc từ chối
+                    <input
+                      className="ds-input"
+                      value={decisionReason}
+                      maxLength={255}
+                      placeholder="Ví dụ: Đồng ý trả hàng / Không đủ điều kiện đổi trả…"
+                      onChange={(e) => setDecisionReason(e.target.value)}
+                    />
+                  </label>
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                   <button
@@ -371,7 +488,7 @@ export function ReturnPanel({
                       )
                     }
                   >
-                    Chấp nhận (Chờ hàng về)
+                    Duyệt
                   </button>
                   <button
                     type="button"
@@ -387,39 +504,50 @@ export function ReturnPanel({
                       )
                     }
                   >
-                    Hủy / Từ chối
+                    Từ chối
                   </button>
                 </div>
               </div>
             )}
 
-            {/* Bước 3 (Admin): Trạng thái Chờ hàng về -> Nhận & Hoàn tiền HOẶC Gửi lại kèm lý do */}
-            {admin && canReceive && (row.status === 'approved' || row.status === 'received') && (
+            {/* Bước 3 (Admin): Nhận hàng chờ kiểm định chi tiết HOẶC thao tác nhanh nguyên vẹn */}
+            {admin && canReceive && row.status === 'approved' && (
               <div style={{ marginTop: '0.7rem', display: 'flex', flexDirection: 'column', gap: '0.65rem', paddingTop: '0.65rem', borderTop: '1px solid #e2e8f0' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  <span style={{ fontSize: '0.8rem', color: '#334155' }}>
-                    Khi hàng hoàn về tới kho, chọn 1 trong 2 thao tác:
-                  </span>
+                  <button
+                    type="button"
+                    className="ds-btn ds-btn--secondary ds-btn--sm"
+                    disabled={busy}
+                    onClick={() =>
+                      void action(() =>
+                        call(`/api/v1/admin/returns/${encodeURIComponent(row.id)}/receive`, 'POST', { restock: false }),
+                      )
+                    }
+                  >
+                    Xác nhận đã nhận hàng, chờ kiểm định
+                  </button>
                   <button
                     type="button"
                     className="ds-btn ds-btn--primary ds-btn--sm"
                     disabled={busy}
                     onClick={() => void action(() => handleAcceptReturnAndRefund(row))}
                   >
-                    Đã nhận hàng & Hoàn tiền
+                    Nhận nguyên vẹn &amp; tạo yêu cầu hoàn tiền
                   </button>
                 </div>
 
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'end' }}>
                   <div className="ds-field" style={{ flex: '1 1 220px' }}>
-                    <label className="ds-label">Hoặc gửi lại cho khách (nhập lý do bắt buộc)</label>
-                    <input
-                      className="ds-input"
-                      value={sendBackReason}
-                      maxLength={220}
-                      placeholder="Ví dụ: Sản phẩm đã qua sử dụng / rách tem mác…"
-                      onChange={(e) => setSendBackReason(e.target.value)}
-                    />
+                    <label className="ds-label">
+                      Hoặc gửi lại cho khách (nhập lý do bắt buộc)
+                      <input
+                        className="ds-input"
+                        value={sendBackReason}
+                        maxLength={220}
+                        placeholder="Ví dụ: Sản phẩm đã qua sử dụng / rách tem mác…"
+                        onChange={(e) => setSendBackReason(e.target.value)}
+                      />
+                    </label>
                   </div>
                   <button
                     type="button"
@@ -434,7 +562,7 @@ export function ReturnPanel({
               </div>
             )}
 
-            {/* Trường hợp đã nhận hàng trước đó nhưng chưa hoàn tiền */}
+            {/* Trường hợp đã kiểm định nhưng chưa tạo yêu cầu hoàn tiền */}
             {admin && canRefund && canTriggerRefund && (
               <div style={{ marginTop: '0.6rem' }}>
                 <button
@@ -445,7 +573,7 @@ export function ReturnPanel({
                     void action(() => call(`/api/v1/admin/returns/${encodeURIComponent(row.id)}/refund`, 'POST'))
                   }
                 >
-                  Hoàn tiền ngay
+                  Tạo yêu cầu hoàn tiền
                 </button>
               </div>
             )}

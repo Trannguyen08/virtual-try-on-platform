@@ -103,7 +103,8 @@ def test_money_migration_safe_tc_money32a_02():
             with pytest.raises(RuntimeError, match='exceeds INTEGER range'):
                 migration('downgrade', '20261210_0008')
             with scoped.begin() as db:
-                assert db.scalar(text('SELECT version_num FROM alembic_version')) == '20261210_0009'
+                versions = set(db.scalars(text('SELECT version_num FROM alembic_version')))
+                assert '20261210_0009' in versions and '20261210_0008' not in versions
                 db.execute(text(f'UPDATE {table} SET {column}=:value WHERE id=:id'), {'id': identifier, 'value': previous})
         migration('downgrade', '20261210_0008')
         migration('upgrade', 'head')

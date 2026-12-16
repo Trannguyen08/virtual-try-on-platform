@@ -52,6 +52,7 @@ yarn-error.log*
 .idea/
 *.swp
 *.swo
+~$*
 
 # Large Data & Output Folders (KHONG commit)
 data/temp/
