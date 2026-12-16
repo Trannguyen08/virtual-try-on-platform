@@ -60,12 +60,14 @@ export function ReturnPanel({
   canDecide = false,
   canReceive = false,
   canRefund = false,
+  onRequireCodConfirm,
 }: {
   order: OrderDetail;
   admin?: boolean;
   canDecide?: boolean;
   canReceive?: boolean;
   canRefund?: boolean;
+  onRequireCodConfirm?: () => void;
 }) {
   const [rows, setRows] = useState<ReturnRow[]>([]);
   const [reason, setReason] = useState('');
@@ -183,7 +185,8 @@ export function ReturnPanel({
       await call(`/api/v1/admin/returns/${encodeURIComponent(row.id)}/refund`, 'POST');
       setNotice('Đã nhận hàng, nhập lại kho và hoàn tiền thành công.');
     } else if (order.payment_status !== 'paid') {
-      setNotice('Đã nhận hàng & nhập lại kho. Đơn chưa xác nhận thu tiền COD nên chưa thể tạo lệnh hoàn tiền.');
+      setNotice('Đã nhận hàng & nhập lại kho. Hãy xác nhận đã thu tiền COD ở khung màu xanh bên dưới để tạo lệnh hoàn tiền.');
+      onRequireCodConfirm?.();
     } else {
       setNotice('Đã nhận hàng & nhập lại kho thành công.');
     }

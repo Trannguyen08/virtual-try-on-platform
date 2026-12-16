@@ -30,6 +30,7 @@ from backend.db.models import (
     PaymentRefundRecord,
     ProductRecord,
     ProductVariantRecord,
+    ReturnRequestRecord,
     UserAddressRecord,
     UserRecord,
 )
@@ -139,6 +140,8 @@ class AdminCreateUserInput(BaseModel):
 
 ALLOWED_IMAGE_FORMATS = {"PNG": ".png", "JPEG": ".jpg", "WEBP": ".webp"}
 MAX_UPLOAD_IMAGE_BYTES = 5 * 1024 * 1024
+MAX_UPLOAD_IMAGE_PIXELS = 25_000_000
+MAX_UPLOAD_IMAGE_DIM = 1600
 
 
 def _product_view(
@@ -288,6 +291,51 @@ def admin_analytics(
         active_products = int(
             db.scalar(select(func.count(ProductRecord.id)).where(ProductRecord.is_active.is_(True))) or 0
         )
+        products_with_3d = int(
+            db.scalar(
+                select(func.count(ProductRecord.id)).where(
+                    ProductRecord.is_active.is_(True),
+                    ProductRecord.asset_3d_id.is_not(None),
+                    ProductRecord.asset_3d_id != "",
+                )
+            )
+            or 0
+        )
+        size_rows = db.execute(
+            select(
+                OrderItemRecord.size_snapshot,
+                func.sum(OrderItemRecord.quantity).label("units"),
+                func.sum(OrderItemRecord.subtotal).label("revenue"),
+            )
+            .join(OrderRecord, OrderItemRecord.order_id == OrderRecord.id)
+            .where(OrderRecord.order_status != "cancelled")
+            .group_by(OrderItemRecord.size_snapshot)
+            .order_by(func.sum(OrderItemRecord.quantity).desc())
+            .limit(8)
+        ).all()
+        size_distribution = [
+            {
+                "size": str(row[0]),
+                "units_sold": int(row[1] or 0),
+                "revenue": money_string(int(row[2] or 0)),
+            }
+            for row in size_rows
+        ]
+        pending_returns = int(
+            db.scalar(
+                select(func.count(ReturnRequestRecord.id)).where(ReturnRequestRecord.status == "requested")
+            )
+            or 0
+        )
+        locked_users = int(
+            db.scalar(
+                select(func.count(UserRecord.id)).where(
+                    UserRecord.locked_until.is_not(None),
+                    UserRecord.locked_until > now,
+                )
+            )
+            or 0
+        )
         total_variants = int(db.scalar(select(func.count(ProductVariantRecord.id))) or 0)
         low_stock_variants = int(
             db.scalar(
@@ -334,14 +382,23 @@ def admin_analytics(
                     "orders_by_status": orders_by_status,
                     "daily_series": daily_series,
                     "top_products": top_products,
+                    "size_distribution": size_distribution,
                 },
                 "catalog": {
                     "total_products": total_products,
                     "active_products": active_products,
+                    "products_with_3d": products_with_3d,
                     "total_variants": total_variants,
                     "low_stock_variants": low_stock_variants,
                     "out_of_stock_variants": out_of_stock_variants,
                     "low_stock_threshold": LOW_STOCK_THRESHOLD,
+                },
+                "action_center": {
+                    "pending_orders": orders_by_status.get("pending", 0),
+                    "pending_returns": pending_returns,
+                    "low_or_out_stock_variants": low_stock_variants + out_of_stock_variants,
+                    "locked_users": locked_users,
+                    "reconciliation_refunds": refund_requires_reconciliation_count,
                 },
                 "tryon": {
                     "bodies_total": sum(body_stats.values()),
@@ -707,9 +764,18 @@ async def admin_upload_product_image(
         raise AppException(413, "IMAGE_TOO_LARGE", "Ảnh sản phẩm vượt quá giới hạn 5 MB.")
 
     try:
-        with Image.open(BytesIO(content)) as img:
-            img.verify()
-            fmt = (img.format or "").upper()
+        with Image.open(BytesIO(content)) as probe:
+            fmt = (probe.format or "").upper()
+            width, height = probe.size
+            if width <= 0 or height <= 0 or (width * height) > MAX_UPLOAD_IMAGE_PIXELS:
+                raise AppException(
+                    422,
+                    "IMAGE_TOO_LARGE_DIMENSIONS",
+                    "Độ phân giải ảnh vượt quá giới hạn cho phép (tối đa 25 triệu điểm ảnh).",
+                )
+            probe.verify()
+    except AppException:
+        raise
     except (UnidentifiedImageError, OSError) as exc:
         raise AppException(400, "INVALID_IMAGE", "File tải lên không phải ảnh hợp lệ (PNG/JPG/WEBP).") from exc
 
@@ -717,10 +783,29 @@ async def admin_upload_product_image(
     if not ext:
         raise AppException(415, "UNSUPPORTED_IMAGE_FORMAT", "Chỉ hỗ trợ định dạng PNG, JPEG hoặc WEBP.")
 
+    resized = False
+    out_bytes = content
+    final_width, final_height = width, height
+    if width > MAX_UPLOAD_IMAGE_DIM or height > MAX_UPLOAD_IMAGE_DIM:
+        with Image.open(BytesIO(content)) as img:
+            img.thumbnail((MAX_UPLOAD_IMAGE_DIM, MAX_UPLOAD_IMAGE_DIM), Image.Resampling.LANCZOS)
+            final_width, final_height = img.size
+            buf = BytesIO()
+            if fmt == "JPEG":
+                if img.mode not in ("RGB", "L"):
+                    img = img.convert("RGB")
+                img.save(buf, format="JPEG", quality=88, optimize=True)
+            elif fmt == "WEBP":
+                img.save(buf, format="WEBP", quality=88)
+            else:
+                img.save(buf, format="PNG", optimize=True)
+            out_bytes = buf.getvalue()
+            resized = True
+
     upload_dir: Path = request.app.state.settings.managed_asset_dir / "product_images"
     upload_dir.mkdir(parents=True, exist_ok=True)
     filename = f"{uuid4().hex}{ext}"
-    (upload_dir / filename).write_bytes(content)
+    (upload_dir / filename).write_bytes(out_bytes)
 
     with request.app.state.sessions.begin() as db:
         db.add(
@@ -729,7 +814,7 @@ async def admin_upload_product_image(
                 email=admin.email,
                 event_type="admin_product_image_uploaded",
                 success=True,
-                detail=f"filename={filename},bytes={len(content)}",
+                detail=f"filename={filename},bytes={len(out_bytes)},resized={resized}",
             )
         )
 
@@ -737,7 +822,10 @@ async def admin_upload_product_image(
         data={
             "filename": filename,
             "image_url": f"/api/v1/products/images/{filename}",
-            "byte_size": len(content),
+            "byte_size": len(out_bytes),
+            "width": final_width,
+            "height": final_height,
+            "resized": resized,
         }
     )
 
@@ -881,16 +969,17 @@ def admin_create_user(
                 detail=f"role={user.role} by {admin.id}",
             )
         )
-        return SuccessResponse(
-            data={
-                "id": user.id,
-                "email": user.email,
-                "name": user.full_name,
-                "role": user.role,
-                "is_verified": user.is_verified,
-                "is_active": user.is_active,
-            }
-        )
+        result_data = {
+            "id": user.id,
+            "email": user.email,
+            "name": user.full_name,
+            "role": user.role,
+            "is_verified": user.is_verified,
+            "is_active": user.is_active,
+        }
+    if getattr(request.app.state, "cache_service", None) is not None:
+        request.app.state.cache_service.delete_prefix("vfit:auth:admin:")
+    return SuccessResponse(data=result_data)
 
 
 @router.patch("/users/{user_id}/role")
@@ -938,11 +1027,12 @@ def admin_update_user_role(
                 detail=f"role={old_role}->{payload.role} by {admin.id}",
             )
         )
-        return SuccessResponse(
-            data={
-                "id": target.id,
-                "email": target.email,
-                "name": target.full_name,
-                "role": target.role,
-            }
-        )
+        result_data = {
+            "id": target.id,
+            "email": target.email,
+            "name": target.full_name,
+            "role": target.role,
+        }
+    if getattr(request.app.state, "cache_service", None) is not None:
+        request.app.state.cache_service.delete_prefix("vfit:auth:admin:")
+    return SuccessResponse(data=result_data)

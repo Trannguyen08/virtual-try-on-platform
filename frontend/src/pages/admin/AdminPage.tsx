@@ -30,6 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import { adminApi, AdminAnalyticsResponse, AdminUserSummary, downloadCsv } from '../../api/adminApi';
+import { OrderStatus } from '../../api/ordersApi';
 import { API_BASE_URL } from '../../api/config';
 import { privateFetch } from '../../api/privateClient';
 import { authService } from '../../api/authService';
@@ -251,6 +252,7 @@ const EVENT_LABELS: Record<string, string> = {
   admin_job_cancelled: 'Admin hủy job 3D',
   'commerce.variant.created': 'Admin tạo biến thể SKU',
   'commerce.variant.updated': 'Admin cập nhật biến thể SKU',
+  'commerce.inventory.bulk_adjusted': 'Admin nhập/xuất kho hàng loạt',
 };
 
 function formatEventLabel(eventType: string): string {
@@ -429,6 +431,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
   const [section, setSection] = useState<AdminSection>(initialRoute.section);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [inventoryPresetLowStock, setInventoryPresetLowStock] = useState(false);
+  const [ordersPresetStatus, setOrdersPresetStatus] = useState<OrderStatus | ''>('');
 
   const [overview, setOverview] = useState<AdminOverviewStats | null>(null);
   const [analytics, setAnalytics] = useState<AdminAnalyticsResponse | null>(null);
@@ -861,7 +865,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   };
 
-  const selectSection = (next: AdminSection) => {
+  const selectSection = (
+    next: AdminSection,
+    presets?: { lowStock?: boolean; orderStatus?: OrderStatus | '' },
+  ) => {
+    setInventoryPresetLowStock(Boolean(presets?.lowStock));
+    setOrdersPresetStatus(presets?.orderStatus ?? '');
     setSection(next);
     setSidebarOpen(false);
     syncUrl(next, {}, 'push');
@@ -1173,14 +1182,108 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </div>
 
           {section === 'products' && <AdminProducts canWrite={permissions?.includes('catalog.write')} />}
-          {section === 'inventory' && <AdminInventory canEditSku={permissions?.includes('catalog.write')} canAdjust={permissions?.includes('inventory.write')} />}
-          {section === 'payments' && <AdminPayments canWriteOrders={permissions?.includes('orders.write')} canWritePayments={permissions?.includes('payments.write')} canReceiveReturns={permissions?.includes('inventory.write')} refundPermissions={permissions ?? []} />}
+          {section === 'inventory' && (
+            <AdminInventory
+              canEditSku={permissions?.includes('catalog.write')}
+              canAdjust={permissions?.includes('inventory.write')}
+              initialLowStock={inventoryPresetLowStock}
+            />
+          )}
+          {section === 'payments' && (
+            <AdminPayments
+              canWriteOrders={permissions?.includes('orders.write')}
+              canWritePayments={permissions?.includes('payments.write')}
+              canReceiveReturns={permissions?.includes('inventory.write')}
+              refundPermissions={permissions ?? []}
+              initialStatus={ordersPresetStatus}
+            />
+          )}
           {section === 'jobs' && <AdminJobs canWrite={permissions?.includes('jobs.write')} />}
           {/* SECTION 1: OVERVIEW */}
           {section === 'overview' && (
             <>
               {analytics ? (
                 <>
+                  {/* Action Center: Việc cần xử lý ngay */}
+                  {analytics.action_center ? (
+                    <section className="adm-action-panel" aria-label="Việc cần xử lý ngay">
+                      <div className="adm-action-head">
+                        <div>
+                          <h2 className="adm-panel-title">Việc cần xử lý ngay</h2>
+                          <p className="adm-panel-sub">
+                            Nhấn vào từng thẻ để nhảy thẳng tới hàng đợi cần thao tác
+                          </p>
+                        </div>
+                        {analytics.action_center.reconciliation_refunds > 0 && canAccess('payments') ? (
+                          <button
+                            type="button"
+                            className="adm-tag warn"
+                            style={{ cursor: 'pointer' }}
+                            onClick={() => selectSection('payments')}
+                          >
+                            {analytics.action_center.reconciliation_refunds} hoàn tiền cần đối soát
+                          </button>
+                        ) : null}
+                      </div>
+                      <div className="adm-action-grid">
+                        <button
+                          type="button"
+                          className={`adm-action-card${analytics.action_center.pending_orders > 0 ? ' urgent' : ''}`}
+                          disabled={!canAccess('payments')}
+                          onClick={() => selectSection('payments', { orderStatus: 'pending' })}
+                          data-testid="admin-action-pending-orders"
+                        >
+                          <span className="adm-action-count tabular-nums">
+                            {analytics.action_center.pending_orders}
+                          </span>
+                          <span className="adm-action-label">Đơn chờ xác nhận</span>
+                          <span className="adm-action-meta">Mở đơn chờ duyệt →</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          className={`adm-action-card${analytics.action_center.pending_returns > 0 ? ' urgent' : ''}`}
+                          disabled={!canAccess('payments')}
+                          onClick={() => selectSection('payments')}
+                          data-testid="admin-action-pending-returns"
+                        >
+                          <span className="adm-action-count tabular-nums">
+                            {analytics.action_center.pending_returns}
+                          </span>
+                          <span className="adm-action-label">Ticket trả hàng chờ duyệt</span>
+                          <span className="adm-action-meta">Kiểm tra & duyệt hoàn →</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          className={`adm-action-card${analytics.action_center.low_or_out_stock_variants > 0 ? ' urgent' : ''}`}
+                          disabled={!canAccess('inventory')}
+                          onClick={() => selectSection('inventory', { lowStock: true })}
+                          data-testid="admin-action-low-stock"
+                        >
+                          <span className="adm-action-count tabular-nums">
+                            {analytics.action_center.low_or_out_stock_variants}
+                          </span>
+                          <span className="adm-action-label">SKU cần nhập kho</span>
+                          <span className="adm-action-meta">Lọc tồn kho thấp →</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          className={`adm-action-card${analytics.action_center.locked_users > 0 ? ' urgent' : ''}`}
+                          disabled={!canAccess('security')}
+                          onClick={() => selectSection('security')}
+                          data-testid="admin-action-locked-users"
+                        >
+                          <span className="adm-action-count tabular-nums">
+                            {analytics.action_center.locked_users}
+                          </span>
+                          <span className="adm-action-label">Tài khoản khóa (423)</span>
+                          <span className="adm-action-meta">Mở cảnh báo bảo mật →</span>
+                        </button>
+                      </div>
+                    </section>
+                  ) : null}
                   <div className="adm-kpi-grid" style={{ marginBottom: '1.15rem' }}>
                     <div className="adm-kpi-card">
                       <div>
@@ -1338,6 +1441,112 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                           </table>
                         </div>
                       )}
+                    </div>
+                  </div>
+
+                  {/* Size & 3D Catalog Insights */}
+                  <div className="adm-overview-grid" style={{ marginBottom: '1.15rem' }}>
+                    <div className="adm-panel">
+                      <div className="adm-panel-head">
+                        <div>
+                          <h2 className="adm-panel-title">Phân bố Size bán chạy</h2>
+                          <p className="adm-panel-sub">
+                            Tổng số lượng bán ra theo từng kích cỡ (không tính đơn đã hủy)
+                          </p>
+                        </div>
+                      </div>
+                      {(() => {
+                        const dist = analytics.commerce.size_distribution ?? [];
+                        const totalUnits = dist.reduce((acc, item) => acc + item.units_sold, 0);
+                        if (dist.length === 0 || totalUnits === 0) {
+                          return (
+                            <div className="adm-empty-box">
+                              Chưa có dữ liệu phân bố size từ đơn hàng.
+                            </div>
+                          );
+                        }
+                        return dist.slice(0, 6).map((row, idx) => {
+                          const share = Math.round((row.units_sold / totalUnits) * 100);
+                          return (
+                            <div
+                              key={row.size}
+                              className="adm-bar-row"
+                              style={idx === Math.min(dist.length, 6) - 1 ? { marginBottom: 0 } : undefined}
+                            >
+                              <div className="adm-bar-head">
+                                <span>Size {row.size}</span>
+                                <span className="tabular-nums">
+                                  {row.units_sold} sp ({share}%) · {formatMoney(row.revenue)}
+                                </span>
+                              </div>
+                              <div className="adm-bar-track">
+                                <div
+                                  className="adm-bar-fill"
+                                  style={{ width: `${Math.max(4, share)}%`, backgroundColor: '#2563eb' }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        });
+                      })()}
+                    </div>
+
+                    <div className="adm-panel">
+                      <div className="adm-panel-head">
+                        <div>
+                          <h2 className="adm-panel-title">Độ phủ Catalog 3D</h2>
+                          <p className="adm-panel-sub">
+                            Tỷ lệ sản phẩm đang bán đã gắn Asset 3D để thử đồ trực tiếp
+                          </p>
+                        </div>
+                        {canAccess('products') ? (
+                          <button
+                            type="button"
+                            className="adm-link-btn"
+                            onClick={() => selectSection('products')}
+                          >
+                            <span>Quản lý sản phẩm</span>
+                            <ArrowRight className="vfit-svg-visible" size={14} />
+                          </button>
+                        ) : null}
+                      </div>
+                      {(() => {
+                        const activeProducts = analytics.catalog.active_products || 0;
+                        const with3d = analytics.catalog.products_with_3d ?? 0;
+                        const coverage = activeProducts > 0 ? Math.min(100, Math.round((with3d / activeProducts) * 100)) : 0;
+                        return (
+                          <>
+                            <div className="adm-bar-row">
+                              <div className="adm-bar-head">
+                                <span>Sản phẩm đã gắn Asset 3D</span>
+                                <span className="tabular-nums">
+                                  {with3d} / {activeProducts} ({coverage}%)
+                                </span>
+                              </div>
+                              <div className="adm-bar-track">
+                                <div
+                                  className="adm-bar-fill"
+                                  style={{ width: `${coverage}%`, backgroundColor: '#10b981' }}
+                                />
+                              </div>
+                            </div>
+                            <div className="adm-detail-grid" style={{ marginTop: '0.75rem' }}>
+                              <div>
+                                <strong>Body 3D đã tạo:</strong> {analytics.tryon.bodies_total}
+                              </div>
+                              <div>
+                                <strong>Image Try-On:</strong> {analytics.tryon.image_tryon_jobs_total}
+                              </div>
+                              <div>
+                                <strong>Fit Job 3D:</strong> {analytics.tryon.tryon_jobs_total}
+                              </div>
+                              <div>
+                                <strong>Tổng biến thể SKU:</strong> {analytics.catalog.total_variants}
+                              </div>
+                            </div>
+                          </>
+                        );
+                      })()}
                     </div>
                   </div>
                 </>

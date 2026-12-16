@@ -23,14 +23,23 @@ export interface AdminAnalyticsResponse {
     orders_by_status: Record<string, number>;
     daily_series: { date: string; revenue: Money; orders: number }[];
     top_products: { product_name: string; units_sold: number; revenue: Money }[];
+    size_distribution?: { size: string; units_sold: number; revenue: Money }[];
   };
   catalog: {
     total_products: number;
     active_products: number;
+    products_with_3d?: number;
     total_variants: number;
     low_stock_variants: number;
     out_of_stock_variants: number;
     low_stock_threshold: number;
+  };
+  action_center?: {
+    pending_orders: number;
+    pending_returns: number;
+    low_or_out_stock_variants: number;
+    locked_users: number;
+    reconciliation_refunds: number;
   };
   tryon: {
     bodies_total: number;
@@ -359,6 +368,34 @@ export const adminApi = {
       quantity,
       reason,
     }),
+
+  bulkAdjustInventory: (variantIds: string[], quantity: number, reason: string) =>
+    adminRequest<{ updated_count: number; items: { variant_id: string; stock_quantity: number }[] }>(
+      '/admin/inventory/bulk-adjust',
+      'POST',
+      { variant_ids: variantIds, quantity, reason },
+    ),
+
+  list3DAssets: async (): Promise<{ id: string; name: string; category?: string; available?: boolean; thumbnail_url?: string }[]> => {
+    try {
+      const response = await privateFetch(`${API_BASE_URL}/api/body-builder/garments`);
+      const envelope = (await response.json()) as ApiEnvelope<
+        { garment_id?: string; id?: string; name?: string; category?: string; available?: boolean; thumbnail_url?: string }[]
+      >;
+      if (!response.ok || envelope.error || !Array.isArray(envelope.data)) return [];
+      return envelope.data
+        .map((g) => ({
+          id: String(g.garment_id || g.id || ''),
+          name: String(g.name || g.garment_id || g.id || ''),
+          category: g.category,
+          available: g.available,
+          thumbnail_url: g.thumbnail_url,
+        }))
+        .filter((g) => g.id.length > 0);
+    } catch {
+      return [];
+    }
+  },
 
   inventoryHistory: (variantId: string, page = 1) =>
     adminRequest<InventoryMovementItem[]>(

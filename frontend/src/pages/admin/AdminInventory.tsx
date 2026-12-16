@@ -10,16 +10,31 @@ import {
 import { formatMoney } from '../../api/money';
 import { useToast } from '../../context/ToastContext';
 
-export const AdminInventory: React.FC<{ canEditSku?: boolean; canAdjust?: boolean }> = ({ canEditSku = false, canAdjust = false }) => {
+export const AdminInventory: React.FC<{
+  canEditSku?: boolean;
+  canAdjust?: boolean;
+  initialLowStock?: boolean;
+}> = ({ canEditSku = false, canAdjust = false, initialLowStock = false }) => {
   const { showToast } = useToast();
   const [items, setItems] = useState<AdminInventoryItem[]>([]);
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
-  const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [lowStockOnly, setLowStockOnly] = useState(initialLowStock);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkModalOpen, setBulkModalOpen] = useState(false);
+  const [bulkQty, setBulkQty] = useState('20');
+  const [bulkReason, setBulkReason] = useState('Nhập kho hàng loạt');
+  const [bulkSaving, setBulkSaving] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    setLowStockOnly(initialLowStock);
+    setPage(1);
+  }, [initialLowStock]);
 
   // Variant create/edit modal
   const [variantModalOpen, setVariantModalOpen] = useState(false);
@@ -176,22 +191,82 @@ export const AdminInventory: React.FC<{ canEditSku?: boolean; canAdjust?: boolea
     }
   };
 
-  const handleExportCsv = () => {
-    downloadCsv(
-      `inventory-page-${page}.csv`,
-      ['SKU', 'Sản phẩm', 'Thương hiệu', 'Size', 'Màu', 'Giá bán (VND)', 'Tồn kho', 'Trạng thái'],
-      items.map((it) => [
-        it.sku,
-        it.product_name || it.product_id,
-        it.product_brand || '',
-        it.size,
-        it.color,
-        it.price,
-        it.stock_quantity,
-        it.is_active ? 'Đang bán' : 'Tạm ngưng',
-      ]),
-    );
+  const handleExportCsv = async () => {
+    setExportingCsv(true);
+    try {
+      const allItems: AdminInventoryItem[] = [];
+      let curPage = 1;
+      let expectedTotal = 1;
+      while (allItems.length < expectedTotal && curPage <= 50) {
+        const res = await adminApi.listInventory({
+          page: curPage,
+          page_size: 100,
+          search: search.trim() || undefined,
+          low_stock: lowStockOnly || undefined,
+        });
+        allItems.push(...res.items);
+        expectedTotal = res.total ?? allItems.length;
+        if (res.items.length < 100) break;
+        curPage += 1;
+      }
+      downloadCsv(
+        `inventory-all-${allItems.length}.csv`,
+        ['SKU', 'Sản phẩm', 'Thương hiệu', 'Size', 'Màu', 'Giá bán (VND)', 'Tồn kho', 'Trạng thái'],
+        allItems.map((it) => [
+          it.sku,
+          it.product_name || it.product_id,
+          it.product_brand || '',
+          it.size,
+          it.color,
+          it.price,
+          it.stock_quantity,
+          it.is_active ? 'Đang bán' : 'Tạm ngưng',
+        ]),
+      );
+      showToast(`Đã xuất toàn bộ ${allItems.length} SKU ra CSV.`, 'success', 3000);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Xuất CSV thất bại.', 'error', 3500);
+    } finally {
+      setExportingCsv(false);
+    }
   };
+
+  const toggleSelectAllOnPage = (checked: boolean) => {
+    const pageIds = items.map((it) => it.id);
+    if (checked) {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+    } else {
+      setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+    }
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const handleBulkAdjust = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedIds.length === 0) return;
+    const qty = Number.parseInt(bulkQty, 10);
+    if (!Number.isFinite(qty) || qty === 0) {
+      showToast('Số lượng điều chỉnh phải là số nguyên khác 0.', 'error', 3500);
+      return;
+    }
+    setBulkSaving(true);
+    try {
+      const res = await adminApi.bulkAdjustInventory(selectedIds, qty, bulkReason.trim());
+      showToast(`Đã cập nhật kho thành công cho ${res.updated_count} SKU (${qty > 0 ? `+${qty}` : qty}).`, 'success', 4000);
+      setBulkModalOpen(false);
+      setSelectedIds([]);
+      await load();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Điều chỉnh kho hàng loạt thất bại.', 'error', 4000);
+    } finally {
+      setBulkSaving(false);
+    }
+  };
+
+  const allOnPageSelected = items.length > 0 && items.every((it) => selectedIds.includes(it.id));
 
   const totalPages = Math.max(1, Math.ceil(total / 15));
 
@@ -205,9 +280,9 @@ export const AdminInventory: React.FC<{ canEditSku?: boolean; canAdjust?: boolea
           </p>
         </div>
         <div className="adm-actions">
-          <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={handleExportCsv} disabled={!items.length}>
+          <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={() => void handleExportCsv()} disabled={!items.length || exportingCsv}>
             <Download size={14} aria-hidden="true" />
-            <span>Xuất CSV</span>
+            <span>{exportingCsv ? 'Đang xuất…' : 'Xuất CSV'}</span>
           </button>
           <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={() => void load()} disabled={loading}>
             <RefreshCw size={14} aria-hidden="true" />
@@ -250,6 +325,35 @@ export const AdminInventory: React.FC<{ canEditSku?: boolean; canAdjust?: boolea
         </label>
       </div>
 
+      {canAdjust && selectedIds.length > 0 ? (
+        <div className="adm-bulk-bar">
+          <span>
+            Đã chọn <strong>{selectedIds.length}</strong> SKU
+          </span>
+          <div className="adm-actions">
+            <button
+              type="button"
+              className="ds-btn ds-btn--primary ds-btn--sm"
+              onClick={() => {
+                setBulkQty('20');
+                setBulkReason('Nhập kho hàng loạt');
+                setBulkModalOpen(true);
+              }}
+            >
+              <ArrowDownUp size={14} aria-hidden="true" />
+              <span>Nhập / Xuất hàng loạt ({selectedIds.length})</span>
+            </button>
+            <button
+              type="button"
+              className="ds-btn ds-btn--secondary ds-btn--sm"
+              onClick={() => setSelectedIds([])}
+            >
+              Bỏ chọn
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {error ? <p className="ds-alert ds-alert--error">{error}</p> : null}
 
       {loading ? (
@@ -261,8 +365,18 @@ export const AdminInventory: React.FC<{ canEditSku?: boolean; canAdjust?: boolea
           <table className="adm-table">
             <thead>
               <tr>
-                <th>SKU</th>
-                <th>Sản phẩm</th>
+                {canAdjust ? (
+                  <th style={{ width: 36, textAlign: 'center' }}>
+                    <input
+                      type="checkbox"
+                      aria-label="Chọn tất cả SKU trên trang"
+                      checked={allOnPageSelected}
+                      onChange={(e) => toggleSelectAllOnPage(e.target.checked)}
+                    />
+                  </th>
+                ) : null}
+                <th style={{ textAlign: 'left' }}>SKU</th>
+                <th style={{ textAlign: 'left' }}>Sản phẩm</th>
                 <th>Size / Màu</th>
                 <th>Giá bán</th>
                 <th>Tồn kho</th>
@@ -282,8 +396,18 @@ export const AdminInventory: React.FC<{ canEditSku?: boolean; canAdjust?: boolea
                       : `${it.stock_quantity}`;
                 return (
                   <tr key={it.id}>
-                    <td><code>{it.sku}</code></td>
-                    <td>
+                    {canAdjust ? (
+                      <td style={{ textAlign: 'center' }}>
+                        <input
+                          type="checkbox"
+                          aria-label={`Chọn ${it.sku}`}
+                          checked={selectedIds.includes(it.id)}
+                          onChange={() => toggleSelectOne(it.id)}
+                        />
+                      </td>
+                    ) : null}
+                    <td style={{ textAlign: 'left' }}><code>{it.sku}</code></td>
+                    <td style={{ textAlign: 'left' }}>
                       <div className="adm-user-name">{it.product_name || it.product_id}</div>
                       {it.product_brand ? <div className="adm-user-email">{it.product_brand}</div> : null}
                     </td>
@@ -405,10 +529,17 @@ export const AdminInventory: React.FC<{ canEditSku?: boolean; canAdjust?: boolea
                   <input
                     className="ds-input"
                     required
+                    disabled={Boolean(editingVariant)}
                     placeholder="VD: CM-TEE-BLK-M"
                     value={vSku}
                     onChange={(e) => setVSku(e.target.value.toUpperCase())}
+                    title={editingVariant ? 'Mã SKU không thể sửa sau khi tạo' : undefined}
                   />
+                  {editingVariant ? (
+                    <span style={{ fontSize: '0.73rem', color: '#64748b' }}>
+                      Mã SKU cố định sau khi tạo để đảm bảo đối soát kho; nếu cần đổi mã hãy tắt SKU này và tạo SKU mới.
+                    </span>
+                  ) : null}
                 </div>
                 <div className="ds-field">
                   <label className="ds-label">Size (khớp sản phẩm)</label>
@@ -462,6 +593,52 @@ export const AdminInventory: React.FC<{ canEditSku?: boolean; canAdjust?: boolea
                 </button>
                 <button type="submit" className="ds-btn ds-btn--primary ds-btn--sm" disabled={savingVariant}>
                   {savingVariant ? 'Đang lưu…' : 'Lưu SKU'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Bulk Adjust Stock Modal */}
+      {bulkModalOpen ? (
+        <div className="adm-modal-backdrop" role="dialog" aria-modal="true" aria-label="Điều chỉnh tồn kho hàng loạt">
+          <div className="adm-modal">
+            <div className="adm-modal-head">
+              <h3>Nhập / Xuất kho hàng loạt ({selectedIds.length} SKU)</h3>
+              <button type="button" className="adm-icon-btn" onClick={() => setBulkModalOpen(false)}>
+                <X size={16} />
+              </button>
+            </div>
+            <form onSubmit={(e) => void handleBulkAdjust(e)} className="adm-modal-body">
+              <p className="adm-panel-sub" style={{ marginBottom: '0.75rem' }}>
+                Áp dụng cùng mức thay đổi tồn kho cho toàn bộ <strong>{selectedIds.length}</strong> SKU đã chọn trong 1 giao dịch an toàn.
+              </p>
+              <div className="ds-field">
+                <label className="ds-label">Số lượng thay đổi (+/-)</label>
+                <input
+                  type="number"
+                  className="ds-input"
+                  required
+                  value={bulkQty}
+                  onChange={(e) => setBulkQty(e.target.value)}
+                />
+              </div>
+              <div className="ds-field" style={{ marginTop: '0.65rem' }}>
+                <label className="ds-label">Lý do điều chỉnh</label>
+                <input
+                  className="ds-input"
+                  required
+                  value={bulkReason}
+                  onChange={(e) => setBulkReason(e.target.value)}
+                />
+              </div>
+              <div className="adm-modal-foot">
+                <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={() => setBulkModalOpen(false)}>
+                  Hủy
+                </button>
+                <button type="submit" className="ds-btn ds-btn--primary ds-btn--sm" disabled={bulkSaving}>
+                  {bulkSaving ? 'Đang cập nhật…' : `Cập nhật ${selectedIds.length} SKU`}
                 </button>
               </div>
             </form>

@@ -26,6 +26,9 @@ async function request<T>(path: string, method = 'GET', body?: object): Promise<
     parseMoney(envelope.data.total);
     for (const item of envelope.data.items) {
       parseMoney(item.unit_price); parseMoney(item.subtotal); parseMoney(item.added_unit_price);
+      if (typeof item.image === 'string' && item.image.startsWith('/api/')) {
+        item.image = `${API_BASE_URL}${item.image}`;
+      }
     }
   }
   return envelope.data as T;

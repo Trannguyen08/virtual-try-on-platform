@@ -1,4 +1,7 @@
-"""Unit tests for extended Admin Dashboard APIs (TC-ADM-01..05)."""
+"""Unit tests for extended Admin Dashboard APIs (TC-ADM-01..11)."""
+
+from io import BytesIO
+from PIL import Image
 
 from backend.db.models import UserRecord
 
@@ -192,3 +195,110 @@ def test_admin_create_user_tc_adm_08(client):
         },
     )
     assert dup.status_code == 409
+
+
+def test_admin_analytics_action_center_and_size_insights_tc_adm_09(client):
+    """Test Case ID: TC-ADM-09. Analytics includes action_center, size_distribution, and products_with_3d."""
+    _promote_admin(client)
+    res = client.get("/api/v1/admin/analytics?days=14")
+    assert res.status_code == 200, res.text
+    data = res.json()["data"]
+
+    assert isinstance(data["commerce"].get("size_distribution"), list)
+    assert isinstance(data["catalog"].get("products_with_3d"), int)
+    assert data["catalog"]["products_with_3d"] >= 0
+
+    action_center = data.get("action_center")
+    assert isinstance(action_center, dict)
+    for key in (
+        "pending_orders",
+        "pending_returns",
+        "low_or_out_stock_variants",
+        "locked_users",
+        "reconciliation_refunds",
+    ):
+        assert isinstance(action_center.get(key), int)
+        assert action_center[key] >= 0
+
+
+def test_admin_upload_image_resize_and_dimension_guard_tc_adm_10(client):
+    """Test Case ID: TC-ADM-10. Upload auto-resizes >1600px images and rejects >25M pixel bombs."""
+    _promote_admin(client)
+
+    # 2000x1000 image should be auto-resized to max 1600px side
+    buf_large = BytesIO()
+    Image.new("RGB", (2000, 1000), (40, 120, 200)).save(buf_large, format="PNG")
+    res_resized = client.post(
+        "/api/v1/admin/products/upload-image",
+        files={"file": ("wide.png", buf_large.getvalue(), "image/png")},
+    )
+    assert res_resized.status_code == 201, res_resized.text
+    payload = res_resized.json()["data"]
+    assert payload["resized"] is True
+    assert payload["width"] == 1600
+    assert payload["height"] == 800
+
+    fetched = client.get(payload["image_url"])
+    assert fetched.status_code == 200
+    with Image.open(BytesIO(fetched.content)) as saved_img:
+        assert saved_img.size == (1600, 800)
+
+    # 5100x5100 grayscale PNG (~26M pixels > 25M limit, small byte size) must return 422
+    buf_bomb = BytesIO()
+    Image.new("L", (5100, 5100), 128).save(buf_bomb, format="PNG")
+    res_bomb = client.post(
+        "/api/v1/admin/products/upload-image",
+        files={"file": ("huge_5k.png", buf_bomb.getvalue(), "image/png")},
+    )
+    assert res_bomb.status_code == 422, res_bomb.text
+    assert res_bomb.json()["error"]["code"] == "IMAGE_TOO_LARGE_DIMENSIONS"
+
+
+def test_admin_bulk_adjust_inventory_atomic_tc_adm_11(client):
+    """Test Case ID: TC-ADM-11. Bulk inventory adjust updates atomically and rolls back on conflict."""
+    # Non-admin receives 403
+    denied = client.post(
+        "/api/v1/admin/inventory/bulk-adjust",
+        json={"variant_ids": ["dummy"], "quantity": 5, "reason": "Test RBAC"},
+    )
+    assert denied.status_code == 403
+
+    _promote_admin(client)
+
+    # Create two isolated test variants
+    v1 = client.post(
+        "/api/v1/admin/products/coolmate-compact-tee/variants",
+        json={"sku": "BULK-ADM-11-S", "size": "S", "color": "Trắng Basic"},
+    )
+    v2 = client.post(
+        "/api/v1/admin/products/coolmate-compact-tee/variants",
+        json={"sku": "BULK-ADM-11-L", "size": "L", "color": "Trắng Basic"},
+    )
+    assert v1.status_code == 201, v1.text
+    assert v2.status_code == 201, v2.text
+    id1 = v1.json()["data"]["id"]
+    id2 = v2.json()["data"]["id"]
+
+    # Bulk restock +7
+    ok = client.post(
+        "/api/v1/admin/inventory/bulk-adjust",
+        json={"variant_ids": [id1, id2], "quantity": 7, "reason": "Nhập lô hàng mới"},
+    )
+    assert ok.status_code == 200, ok.text
+    body = ok.json()["data"]
+    assert body["updated_count"] == 2
+    assert {item["stock_quantity"] for item in body["items"]} == {7}
+
+    # Bulk deduct -10 exceeds stock 7 -> 409 and both remain 7 (atomic rollback)
+    conflict = client.post(
+        "/api/v1/admin/inventory/bulk-adjust",
+        json={"variant_ids": [id1, id2], "quantity": -10, "reason": "Xuất lỗi"},
+    )
+    assert conflict.status_code == 409, conflict.text
+    assert conflict.json()["error"]["code"] == "INVENTORY_CONFLICT"
+
+    check = client.get("/api/v1/admin/inventory?search=BULK-ADM-11&page_size=10")
+    assert check.status_code == 200
+    stocks = {item["sku"]: item["stock_quantity"] for item in check.json()["data"]["items"]}
+    assert stocks["BULK-ADM-11-S"] == 7
+    assert stocks["BULK-ADM-11-L"] == 7

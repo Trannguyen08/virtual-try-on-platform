@@ -88,11 +88,13 @@ export function AdminPayments({
   canWritePayments = false,
   canReceiveReturns = false,
   refundPermissions = [],
+  initialStatus = '',
 }: {
   canWriteOrders?: boolean;
   canWritePayments?: boolean;
   canReceiveReturns?: boolean;
   refundPermissions?: string[];
+  initialStatus?: OrderStatus | '';
 }) {
   const [subTab, setSubTab] = useState<'orders' | 'refunds' | 'reconciliation'>('orders');
   const [orders, setOrders] = useState<OrderDetail[]>([]);
@@ -128,7 +130,7 @@ export function AdminPayments({
   const [refundDetailLoading, setRefundDetailLoading] = useState(false);
 
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<OrderStatus | ''>('');
+  const [statusFilter, setStatusFilter] = useState<OrderStatus | ''>(initialStatus);
   const [paymentStatusFilter, setPaymentStatusFilter] = useState<'unpaid' | 'pending' | 'paid' | ''>('');
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -138,6 +140,19 @@ export function AdminPayments({
   const [refundReason, setRefundReason] = useState('');
   const [pendingRefund, setPendingRefund] = useState(false);
   const refundSubmitLock = useRef(false);
+  const codSectionRef = useRef<HTMLDivElement | null>(null);
+  const [codHighlight, setCodHighlight] = useState(false);
+
+  useEffect(() => {
+    setStatusFilter(initialStatus);
+    setPage(1);
+  }, [initialStatus]);
+
+  const handleRequireCodConfirm = useCallback(() => {
+    setCodHighlight(true);
+    codSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    window.setTimeout(() => setCodHighlight(false), 3200);
+  }, []);
   const actorId = authService.getStoredSession().user?.id;
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -1214,6 +1229,7 @@ export function AdminPayments({
             canDecide={canWriteOrders}
             canReceive={canReceiveReturns}
             canRefund={canWritePayments}
+            onRequireCodConfirm={handleRequireCodConfirm}
           />
           {selected.shipping_address_snapshot ? (
             <div style={{ padding: '0.875rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--color-bg)', border: '1px solid var(--color-border)', marginBottom: '1rem', fontSize: '0.875rem' }}>
@@ -1245,7 +1261,11 @@ export function AdminPayments({
           selected.payment_status === 'unpaid' &&
           selected.order_status === 'delivered' &&
           selected.payment_id ? (
-            <div style={{ padding: '1rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--color-success-bg)', border: '1px solid var(--color-success-border)', marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
+            <div
+              ref={codSectionRef}
+              className={codHighlight ? 'adm-cod-highlight' : undefined}
+              style={{ padding: '1rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--color-success-bg)', border: '1px solid var(--color-success-border)', marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '0.625rem' }}
+            >
               <div className="ds-field">
                 <label htmlFor="adm-cod-reason" className="ds-label">
                   Lý do xác nhận

@@ -10,6 +10,7 @@ import {
 } from '../../api/adminApi';
 import { formatMoney } from '../../api/money';
 import { useToast } from '../../context/ToastContext';
+import { invalidateCatalogCache } from '../../hooks/useGarmentProducts';
 
 const CATEGORIES = [
   { value: 't_shirt', label: 'Áo thun (t_shirt)' },
@@ -147,7 +148,13 @@ export const AdminProducts: React.FC<{ canWrite?: boolean }> = ({ canWrite = fal
   const [form, setForm] = useState<ProductFormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
+  const [assets3d, setAssets3d] = useState<{ id: string; name: string; category?: string; available?: boolean; thumbnail_url?: string }[]>([]);
   const [formError, setFormError] = useState('');
+
+  useEffect(() => {
+    adminApi.list3DAssets().then(setAssets3d).catch(() => {});
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -338,6 +345,7 @@ export const AdminProducts: React.FC<{ canWrite?: boolean }> = ({ canWrite = fal
         await adminApi.createProduct({ id: form.id.trim(), ...basePayload });
         showToast(`Đã tạo sản phẩm "${basePayload.name}".`, 'success', 3500);
       }
+      invalidateCatalogCache();
       setModalOpen(false);
       await load();
     } catch (err) {
@@ -356,6 +364,7 @@ export const AdminProducts: React.FC<{ canWrite?: boolean }> = ({ canWrite = fal
         'success',
         3000,
       );
+      invalidateCatalogCache();
       await load();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Đổi trạng thái thất bại.', 'error', 4000);
@@ -364,24 +373,48 @@ export const AdminProducts: React.FC<{ canWrite?: boolean }> = ({ canWrite = fal
     }
   };
 
-  const handleExportCsv = () => {
-    downloadCsv(
-      `products-page-${page}.csv`,
-      ['ID', 'Tên sản phẩm', 'Thương hiệu', 'Loại', 'Giới tính', 'Giá (VND)', 'Co giãn', 'Asset 3D', 'Biến thể', 'Tổng tồn', 'Trạng thái'],
-      items.map((p) => [
-        p.id,
-        p.name,
-        p.brand,
-        p.category,
-        p.gender,
-        p.price,
-        p.stretch_factor,
-        p.asset_3d_id || '',
-        p.variant_count,
-        p.total_stock,
-        p.is_active ? 'Đang bán' : 'Đã ẩn',
-      ]),
-    );
+  const handleExportCsv = async () => {
+    setExportingCsv(true);
+    try {
+      const allItems: AdminProduct[] = [];
+      let curPage = 1;
+      let expectedTotal = 1;
+      while (allItems.length < expectedTotal && curPage <= 50) {
+        const res = await adminApi.listProducts({
+          page: curPage,
+          page_size: 100,
+          search: search.trim() || undefined,
+          category: categoryFilter || undefined,
+          is_active: activeFilter === 'all' ? undefined : activeFilter === 'active',
+        });
+        allItems.push(...res.items);
+        expectedTotal = res.total;
+        if (res.items.length < 100) break;
+        curPage += 1;
+      }
+      downloadCsv(
+        `products-all-${allItems.length}.csv`,
+        ['ID', 'Tên sản phẩm', 'Thương hiệu', 'Loại', 'Giới tính', 'Giá (VND)', 'Co giãn', 'Asset 3D', 'Biến thể', 'Tổng tồn', 'Trạng thái'],
+        allItems.map((p) => [
+          p.id,
+          p.name,
+          p.brand,
+          p.category,
+          p.gender,
+          p.price,
+          p.stretch_factor,
+          p.asset_3d_id || '',
+          p.variant_count,
+          p.total_stock,
+          p.is_active ? 'Đang bán' : 'Đã ẩn',
+        ]),
+      );
+      showToast(`Đã xuất toàn bộ ${allItems.length} sản phẩm ra CSV.`, 'success', 3000);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Xuất CSV thất bại.', 'error', 3500);
+    } finally {
+      setExportingCsv(false);
+    }
   };
 
   const totalPages = Math.max(1, Math.ceil(total / 12));
@@ -396,9 +429,9 @@ export const AdminProducts: React.FC<{ canWrite?: boolean }> = ({ canWrite = fal
           </p>
         </div>
         <div className="adm-actions">
-          <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={handleExportCsv} disabled={!items.length}>
+          <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={() => void handleExportCsv()} disabled={!items.length || exportingCsv}>
             <Download size={14} aria-hidden="true" />
-            <span>Xuất CSV</span>
+            <span>{exportingCsv ? 'Đang xuất…' : 'Xuất CSV'}</span>
           </button>
           <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={() => void load()} disabled={loading}>
             <RefreshCw size={14} aria-hidden="true" />
@@ -587,6 +620,73 @@ export const AdminProducts: React.FC<{ canWrite?: boolean }> = ({ canWrite = fal
             <form onSubmit={(e) => void handleSave(e)} className="adm-modal-body">
               {formError ? <p className="ds-alert ds-alert--error">{formError}</p> : null}
 
+              {/* Live Storefront & 3D Asset Preview */}
+              <div className="adm-preview-card" aria-label="Xem trước sản phẩm">
+                <img
+                  src={resolveAdminImageUrl(form.image_url)}
+                  alt={form.name || 'Xem trước'}
+                  className="adm-preview-img"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).style.opacity = '0.2';
+                  }}
+                />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                    <span className="adm-tag neutral">{form.brand || 'Thương hiệu'}</span>
+                    {form.asset_3d_id ? (
+                      <span className="adm-tag admin">3D Ready: {form.asset_3d_id}</span>
+                    ) : (
+                      <span className="adm-tag neutral">Chưa gắn 3D</span>
+                    )}
+                    <span className={`adm-tag ${form.is_active ? 'ok' : 'warn'}`}>
+                      {form.is_active ? 'Đang bán' : 'Đang ẩn'}
+                    </span>
+                  </div>
+                  <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0f172a', marginTop: '0.3rem' }}>
+                    {form.name || 'Tên sản phẩm xem trước'}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem', marginTop: '0.2rem' }}>
+                    <strong style={{ color: '#1d4ed8', fontSize: '0.95rem' }}>
+                      {/^(0|[1-9][0-9]*)$/.test(form.price.trim()) ? formatMoney(form.price.trim()) : '—'}
+                    </strong>
+                    {form.original_price.trim() && /^(0|[1-9][0-9]*)$/.test(form.original_price.trim()) ? (
+                      <span style={{ fontSize: '0.78rem', color: '#94a3b8', textDecoration: 'line-through' }}>
+                        {formatMoney(form.original_price.trim())}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.35rem' }}>
+                    {form.colors.filter((c) => c.name.trim()).map((c, idx) => (
+                      <span
+                        key={idx}
+                        title={c.name}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.25rem',
+                          fontSize: '0.72rem',
+                          padding: '0.1rem 0.4rem',
+                          borderRadius: 999,
+                          border: '1px solid #e2e8f0',
+                          backgroundColor: '#ffffff',
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: 10,
+                            height: 10,
+                            borderRadius: '50%',
+                            backgroundColor: /^#[0-9A-Fa-f]{3,8}$/.test(c.hex) ? c.hex : '#1e293b',
+                            border: '1px solid #cbd5e1',
+                          }}
+                        />
+                        {c.name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
               <div className="adm-form-grid">
                 <div className="ds-field">
                   <label className="ds-label">Mã sản phẩm (slug)</label>
@@ -728,13 +828,31 @@ export const AdminProducts: React.FC<{ canWrite?: boolean }> = ({ canWrite = fal
                   </div>
                 </div>
                 <div className="ds-field">
-                  <label className="ds-label">Asset 3D ID (MPFB, tùy chọn)</label>
-                  <input
-                    className="ds-input"
-                    placeholder="vd: toigo_basic_tucked_t-shirt"
-                    value={form.asset_3d_id}
-                    onChange={(e) => setForm({ ...form, asset_3d_id: e.target.value })}
-                  />
+                  <label className="ds-label">Asset 3D (MPFB Catalog)</label>
+                  {assets3d.length > 0 ? (
+                    <select
+                      className="ds-select"
+                      value={form.asset_3d_id}
+                      onChange={(e) => setForm({ ...form, asset_3d_id: e.target.value })}
+                    >
+                      <option value="">— Chưa gắn Asset 3D —</option>
+                      {form.asset_3d_id && !assets3d.some((a) => a.id === form.asset_3d_id) ? (
+                        <option value={form.asset_3d_id}>{form.asset_3d_id} (tùy chỉnh)</option>
+                      ) : null}
+                      {assets3d.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name} ({a.id}){a.available === false ? ' [thiếu file]' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      className="ds-input"
+                      placeholder="vd: toigo_basic_tucked_t-shirt"
+                      value={form.asset_3d_id}
+                      onChange={(e) => setForm({ ...form, asset_3d_id: e.target.value })}
+                    />
+                  )}
                 </div>
               </div>
 

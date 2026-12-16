@@ -41,6 +41,13 @@ class Adjustment(BaseModel):
     reason: str = Field(min_length=1, max_length=255)
 
 
+class BulkAdjustment(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    variant_ids: list[str] = Field(min_length=1, max_length=100)
+    quantity: int = Field(strict=True, ge=-1_000_000, le=1_000_000)
+    reason: str = Field(min_length=1, max_length=255)
+
+
 def view(variant, product):
     return {"id": variant.id, "product_id": variant.product_id, "product_name": product.name, "product_brand": product.brand, "sku": variant.sku,
             "size": variant.size, "color": variant.color, "price": money_string(product.price if variant.price_override is None else variant.price_override),
@@ -119,6 +126,31 @@ def adjust_inventory(variant_id: str, payload: Adjustment, request: Request, adm
         db.add(InventoryMovementRecord(id=str(uuid4()), variant_id=variant_id, quantity=payload.quantity,
             balance_after=balance, reason=payload.reason, created_by=admin.id))
         return SuccessResponse(data={"stock_quantity": balance})
+
+
+@router.post("/admin/inventory/bulk-adjust")
+def bulk_adjust_inventory(payload: BulkAdjustment, request: Request, admin: UserRecord = Depends(require_permission("inventory.write"))):
+    if payload.quantity == 0:
+        raise AppException(422, "EMPTY_ADJUSTMENT", "Quantity must be nonzero")
+    unique_ids = list(dict.fromkeys(v.strip() for v in payload.variant_ids if v.strip()))
+    if not unique_ids:
+        raise AppException(422, "EMPTY_VARIANTS", "At least one variant_id is required")
+    updated: list[dict] = []
+    with request.app.state.sessions.begin() as db:
+        for variant_id in unique_ids:
+            balance = db.execute(update(ProductVariantRecord).where(
+                ProductVariantRecord.id == variant_id,
+                ProductVariantRecord.stock_quantity + payload.quantity >= 0,
+                ProductVariantRecord.stock_quantity + payload.quantity <= 2_000_000_000,
+            ).values(stock_quantity=ProductVariantRecord.stock_quantity + payload.quantity, updated_at=utc_now()).returning(ProductVariantRecord.stock_quantity)).scalar_one_or_none()
+            if balance is None:
+                raise AppException(409, "INVENTORY_CONFLICT", f"Variant {variant_id} missing or adjustment exceeds stock limits")
+            db.add(InventoryMovementRecord(id=str(uuid4()), variant_id=variant_id, quantity=payload.quantity,
+                balance_after=balance, reason=payload.reason, created_by=admin.id))
+            updated.append({"variant_id": variant_id, "stock_quantity": balance})
+        db.add(AuthAuditLogRecord(user_id=admin.id, email=admin.email, event_type="commerce.inventory.bulk_adjusted",
+            success=True, detail=f"count={len(updated)},qty={payload.quantity}"))
+        return SuccessResponse(data={"updated_count": len(updated), "items": updated})
 
 
 @router.get("/admin/inventory")

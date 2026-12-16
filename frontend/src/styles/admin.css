@@ -460,10 +460,20 @@
   border-color: #2563eb;
 }
 
-/* Clean Table */
+/* Clean Table with horizontal scroll cue on narrow viewports */
 .adm-table-wrap {
   width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  background-image:
+    linear-gradient(to right, #ffffff, #ffffff),
+    linear-gradient(to right, #ffffff, #ffffff),
+    linear-gradient(to right, rgba(15, 23, 42, 0.1), rgba(255, 255, 255, 0)),
+    linear-gradient(to left, rgba(15, 23, 42, 0.1), rgba(255, 255, 255, 0));
+  background-position: left center, right center, left center, right center;
+  background-repeat: no-repeat;
+  background-size: 20px 100%, 20px 100%, 12px 100%, 12px 100%;
+  background-attachment: local, local, scroll, scroll;
 }
 
 .adm-table {
@@ -1021,4 +1031,144 @@
   .adm-order-stepper {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* Action Center ("Việc cần xử lý ngay") */
+.adm-action-panel {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1rem 1.15rem;
+  margin-bottom: 1.15rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.adm-action-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.85rem;
+}
+
+.adm-action-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 0.75rem;
+}
+
+.adm-action-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+}
+
+.adm-action-card:hover:not(:disabled) {
+  border-color: #94a3b8;
+  background-color: #f1f5f9;
+  transform: translateY(-1px);
+}
+
+.adm-action-card:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.adm-action-card.urgent {
+  border-color: #fcd34d;
+  background-color: #fffbeb;
+}
+
+.adm-action-card.urgent:hover:not(:disabled) {
+  border-color: #f59e0b;
+  background-color: #fef3c7;
+}
+
+.adm-action-count {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.15;
+}
+
+.adm-action-card.urgent .adm-action-count {
+  color: #b45309;
+}
+
+.adm-action-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.adm-action-meta {
+  font-size: 0.73rem;
+  color: #64748b;
+  margin-top: 0.15rem;
+}
+
+/* Bulk Inventory Action Bar */
+.adm-bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.65rem 0.9rem;
+  margin-bottom: 0.85rem;
+  border-radius: 10px;
+  border: 1px solid #bfdbfe;
+  background-color: #eff6ff;
+  color: #1e3a8a;
+  font-size: 0.84rem;
+}
+
+/* Live Product Card Preview inside Create/Edit Modal */
+.adm-preview-card {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.8rem 0.95rem;
+  margin-bottom: 0.9rem;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+}
+
+.adm-preview-img {
+  width: 68px;
+  height: 68px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  flex-shrink: 0;
+}
+
+/* Highlight pulse when ReturnPanel scrolls admin to COD Confirmation box */
+@keyframes admCodPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(16, 185, 129, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+.adm-cod-highlight {
+  outline: 2px solid #059669;
+  outline-offset: 2px;
+  animation: admCodPulse 1.1s ease-out 2;
 }

@@ -75,6 +75,18 @@ type CatalogResult = {
 let cachedCatalog: CatalogResult | null = null;
 let inflightCatalogPromise: Promise<CatalogResult> | null = null;
 
+export function invalidateCatalogCache(): void {
+  cachedCatalog = null;
+  inflightCatalogPromise = null;
+}
+
+function resolveProductImageUrl(url?: string | null): string {
+  const raw = (url || '').trim();
+  if (!raw) return '';
+  if (raw.startsWith('/api/')) return `${API_BASE_URL}${raw}`;
+  return raw;
+}
+
 async function fetchCatalogDeduped(): Promise<CatalogResult> {
   if (cachedCatalog) return cachedCatalog;
   if (inflightCatalogPromise) return inflightCatalogPromise;
@@ -123,7 +135,7 @@ async function fetchCatalogDeduped(): Promise<CatalogResult> {
                     category,
                     colors: item.colors?.length ? item.colors : [{ name: 'Demo', hex: '#54788a' }],
                   } as Product)
-                : item.image_url || presentation?.imageUrl || '/images/mpfb-tshirt.svg',
+                : resolveProductImageUrl(item.image_url) || presentation?.imageUrl || '/images/mpfb-tshirt.svg',
               gender: item.gender || 'unisex',
               sizes: item.available_sizes || ['S', 'M', 'L'],
               colors: item.colors?.length ? item.colors : [{ name: 'Mặc định', hex: '#ffffff' }],
