@@ -20,6 +20,22 @@ docker compose up -d postgres
 .\.venv\Scripts\python.exe -m alembic upgrade head
 ```
 
+Để nạp 24 sản phẩm Studio từ `data/fashion_fit/collection.json` trên một database mới,
+chạy một lần sau migration. Lệnh này không cần bộ GLB theo từng size, không sửa sản
+phẩm hoặc tồn kho đã có; `--hide-legacy` chỉ ẩn các sản phẩm mẫu MakeHuman cũ.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.seed_studio_catalog --hide-legacy
+```
+
+Tài nguyên MediaPipe của Gương AR bị bỏ qua bởi Git. Sau khi cài frontend dependencies,
+chạy lệnh sau trước khi build hoặc mở Gương AR:
+
+```powershell
+npm --prefix frontend ci
+.\scripts\prepare-ar-runtime.ps1
+```
+
 Nếu chỉ cần database và pgAdmin, không cần chạy backend/frontend:
 
 ```powershell

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { API_BASE_URL } from '../api/config';
-import { bodyBuilderApi } from '../api/bodyBuilderApi';
 import { Product } from '../data/mockProducts';
 import { customGarmentStorage } from '../services/customGarmentStorage';
 import { demoProductIllustration, PRODUCT_PRESENTATION, shouldIllustrateMissingDemoImage } from '../data/garmentPresentation';
@@ -176,51 +175,17 @@ async function fetchCatalogDeduped(): Promise<CatalogResult> {
         }
       }
     } catch (err) {
-      console.warn('Không thể nạp từ /api/v1/products, chuyển sang fallback MakeHuman:', err);
+      console.warn('Không thể nạp Catalog từ /api/v1/products:', err);
     }
 
-    try {
-      const entries = await bodyBuilderApi.garments();
-      const ready: Product[] = entries
-        .filter((item) => item.available && (!item.assets || item.assets.length === 1))
-        .sort((a, b) => Number(b.collection === 'makehuman-20') - Number(a.collection === 'makehuman-20'))
-        .map((item): Product => ({
-          id: item.id,
-          name: item.name,
-          category: item.category,
-          categoryLabel: labels[item.category],
-          tagline: item.mode === 'reference_alignment'
-            ? 'Căn theo chiều cao • giữ tư thế gốc'
-            : item.thumbnail_url
-              ? 'MakeHuman Community • ảnh asset gốc'
-              : 'Refit theo body • ảnh biểu tượng',
-          price: '0',
-          material: 'Chất liệu gốc của asset',
-          imageUrl: item.thumbnail_url || (item.category === 'pants' ? '/images/mpfb-pants.svg' : '/images/mpfb-tshirt.svg'),
-          gender: item.gender || 'unisex',
-          sizes: item.sizes,
-          colors: [{ name: 'Chất liệu gốc', hex: '#ffffff' }],
-          fittingMode: item.mode,
-          isNew: true,
-          author: item.author,
-          license: item.license,
-          sourceUrl: item.source?.startsWith('https://') ? item.source : undefined,
-          collection: item.collection,
-        }));
-      const result: CatalogResult = {
-        items: ready,
-        status: `Có ${ready.length} mẫu sẵn sàng từ kho trang phục.`,
-      };
-      cachedCatalog = result;
-      return result;
-    } catch {
-      return {
-        items: [],
-        status: 'Không tải được danh sách trang phục. Vui lòng thử lại sau.',
-      };
-    } finally {
-      inflightCatalogPromise = null;
-    }
+    // Catalog data is owned by the commerce API. Falling back to the Body Builder
+    // garment inventory silently shows obsolete MakeHuman items after API failures.
+    inflightCatalogPromise = null;
+    return {
+      items: [],
+      status: 'Không tải được Catalog từ API. Kiểm tra kết nối backend và dữ liệu Studio.',
+    };
+
   })();
 
   return inflightCatalogPromise;
