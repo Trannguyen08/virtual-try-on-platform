@@ -1,0 +1,11 @@
+{
+  "real_pipeline": {
+    "camera": "real",
+    "mediapipe": "initialized",
+    "frames": 20,
+    "poses33": 20
+  },
+  "alignment_locked_during_probe": false,
+  "ui_switch_garment_mode_stop": "PASS",
+  "simulated_no_camera_error": "PASS"
+}

@@ -1,0 +1,244 @@
+{
+  "pack": "shirts01",
+  "page": "https://static.makehumancommunity.org/assets/assetpacks/shirts01.html",
+  "source": "https://files2.makehumancommunity.org/asset_packs/shirts01/shirts01_cc0.zip",
+  "archive_sha256": "a5a723b0e84a109bb190fcfeac7f1de4138d875da3e30fe5b3340eac9f38bcd3",
+  "files": [
+    {
+      "file": "clothes/toigo_camisole_top/CamisoleTop.png",
+      "sha256": "9277a2c8bbd15c379302b8f08f33420e87e8df4cfb234a83b698856c595a8385"
+    },
+    {
+      "file": "clothes/toigo_camisole_top/toigo_camisole_top.thumb",
+      "sha256": "b1f9b8b1859023189791d87de44eef4f1c176675a5568d435a5ee479076eaac7"
+    },
+    {
+      "file": "clothes/toigo_camisole_top/toigo_camisole_top.mhclo",
+      "sha256": "2954430d051b9707acdb9fee2aebdc8a250aab473f32452ef6b86684e8c26ffc"
+    },
+    {
+      "file": "clothes/toigo_camisole_top/camisole_top.obj",
+      "sha256": "2f4377c34c55608299ebae72717073b258b12f0ba1783d10db1fc037601be377"
+    },
+    {
+      "file": "clothes/toigo_camisole_top/camisole_top.mhmat",
+      "sha256": "c12632e85622cc6b64a6e8f81fbbfc6862d6a56c1df332fb3c8644dbccba4bdc"
+    },
+    {
+      "file": "clothes/toigo_basic_tucked_t-shirt/t_shirt_basic_tucked.obj",
+      "sha256": "22159cf14d1f6831f931b49625f8f7692910bac22499c43466c0b5a2159b4d03"
+    },
+    {
+      "file": "clothes/toigo_basic_tucked_t-shirt/T-shirt_basic-bump.png",
+      "sha256": "dfe923b14a9188857d12eb227ceb6365dcf1ec3cd97e42f30c6fe3ae2c474578"
+    },
+    {
+      "file": "clothes/toigo_basic_tucked_t-shirt/T-shirt_basic.png",
+      "sha256": "c1992ad975e14aa2cef891ff9632d28283607b2de6160d72e350f059043a063b"
+    },
+    {
+      "file": "clothes/toigo_basic_tucked_t-shirt/toigo_basic_tucked_t-shirt.thumb",
+      "sha256": "2826621aa9c17847e95506e8615db52ad45675914e5e3798f65cbf92c5b3811d"
+    },
+    {
+      "file": "clothes/toigo_basic_tucked_t-shirt/toigo_basic_tucked_t-shirt.mhclo",
+      "sha256": "c34bd03895c5ad9ec46965ef7d5f3e5e8c567630797ab312f8762c1d9fde8f71"
+    },
+    {
+      "file": "clothes/toigo_basic_tucked_t-shirt/t_shirt_basic_tucked.mhmat",
+      "sha256": "44098003a7ed47cd4c613d04adcdccaae47fe0d2b380bf3c25f105a739814f94"
+    },
+    {
+      "file": "clothes/namuhekam_male_polo_shirt/Polo_Base_Color.png",
+      "sha256": "d8e74dbcc3e79227dd7f6d8b1e0ed6c614eb11d4dc3cfeb935222783c23ae64b"
+    },
+    {
+      "file": "clothes/namuhekam_male_polo_shirt/Polo_t-shirt.obj",
+      "sha256": "aaee5f49077a8bacb8b1077910e4b9cc7946d587c75e367273f4ecaf94abd627"
+    },
+    {
+      "file": "clothes/namuhekam_male_polo_shirt/namuhekam_male_polo_shirt.thumb",
+      "sha256": "c5343f1f6282963d05d4f16ed2799b8441d75f676ad3045b5f329c21bf0fa8ed"
+    },
+    {
+      "file": "clothes/namuhekam_male_polo_shirt/Polo_Normal_OpenGL.png",
+      "sha256": "1428ecac615cf45d409f42167b3d4cba70ea77a14a0c4f06ff5d01b75e7a8b5c"
+    },
+    {
+      "file": "clothes/namuhekam_male_polo_shirt/Polo_t-shirt.mhmat",
+      "sha256": "fb47735dab1f3aacf39b9aea7e9c8343ea47c39f8a13fab559ba505b7c28356c"
+    },
+    {
+      "file": "clothes/namuhekam_male_polo_shirt/Polo_Roughness.png",
+      "sha256": "b7205361068df100f8f63256a265d052dfa4bbec96d826e7999b23fcf17c95c2"
+    },
+    {
+      "file": "clothes/namuhekam_male_polo_shirt/Polo_Height.png",
+      "sha256": "f69d99fab6b30ad1972ac27e260f6e59129f7e3dcb988ed4c75d64cca29c386e"
+    },
+    {
+      "file": "clothes/namuhekam_male_polo_shirt/namuhekam_male_polo_shirt.mhclo",
+      "sha256": "1639239b0d6d16ef2ca98f1f5af1af447d1e9e6950cd0fad9ecf774fa597434b"
+    },
+    {
+      "file": "clothes/elvs_crude_t-shirt_male/crude_male_tex.png",
+      "sha256": "0704c69ec9ebaf4a9ab0ba04a103a9350939971ca8222f130f4e3defecdc2231"
+    },
+    {
+      "file": "clothes/elvs_crude_t-shirt_male/elvs_crude_t-shirt_male.mhclo",
+      "sha256": "64dd3e6e2fbba39cc792854e0ae3e2c4829a37fa4e4b690f463c2956476294da"
+    },
+    {
+      "file": "clothes/elvs_crude_t-shirt_male/crude_male_shirt.obj",
+      "sha256": "3389b981a826396213cce2e69f40b3d9eca6cdfadcfcbee2774acb1dfb322fa7"
+    },
+    {
+      "file": "clothes/elvs_crude_t-shirt_male/elvs_crude_t-shirt_male.thumb",
+      "sha256": "0507fb8a0c2aea8e5e3ce861334780a94eafe15550478df2df6d557fe494d692"
+    },
+    {
+      "file": "clothes/elvs_crude_t-shirt_male/crude_male_shirt.mhmat",
+      "sha256": "4e456f7b85ff3023b2ec3b4ed58b0ccceac621f3a02f4887d04eaa2a781b229a"
+    },
+    {
+      "file": "clothes/toigo_fisherman_sweater/sweater_fisherman.obj",
+      "sha256": "2844465f4e798666a90f631ea4a89ae30d3e526ef045a978d338908750d21d09"
+    },
+    {
+      "file": "clothes/toigo_fisherman_sweater/shirt-knit-NORM.png",
+      "sha256": "c3458d9b5174d7c34beed74618828c26f479200512d691a6bada34e7ea5d9a62"
+    },
+    {
+      "file": "clothes/toigo_fisherman_sweater/toigo_fisherman_sweater.mhclo",
+      "sha256": "b454960bdd61985f246e88e547a127a75d590dc87d6c1a4062fb7c7c281d8999"
+    },
+    {
+      "file": "clothes/toigo_fisherman_sweater/toigo_fisherman_sweater.thumb",
+      "sha256": "a64cdf427b565eb72d69c4e3b93cd6021df66fe4a7e30c14c55fbced8c3df391"
+    },
+    {
+      "file": "clothes/toigo_fisherman_sweater/shirt-knit.png",
+      "sha256": "a7d526797da4cdc1a79603a35abebf41e577277267f36db6641cdb6cebe6ffb1"
+    },
+    {
+      "file": "clothes/toigo_fisherman_sweater/sweater_fisherman.mhmat",
+      "sha256": "254c011b3edae8cbab7adb2d082de670dd41b26324bf5772318b7557a127fd64"
+    },
+    {
+      "file": "clothes/toigo_keyhole_tank_top/tank_keyhole_neck.mhmat",
+      "sha256": "6cdb64864b29896a03032d3aee32579c7242f5a538fd5eb68e49a2c6f1f96d78"
+    },
+    {
+      "file": "clothes/toigo_keyhole_tank_top/toigo_keyhole_tank_top.thumb",
+      "sha256": "f2a8af8612440f583179436e5a1eaab3fbbd5fe7b4d7c26cc369aa605976269b"
+    },
+    {
+      "file": "clothes/toigo_keyhole_tank_top/tank_keyhole_neck.obj",
+      "sha256": "ab1cf8d5ea20ea88fa2af49a8c82bb57b0875fd3245701abf2aee6ab8020c601"
+    },
+    {
+      "file": "clothes/toigo_keyhole_tank_top/Giraffe.png",
+      "sha256": "d65c8852e82d9f5b44511f645bb3a53567fa33f749b4148824183cbe8c8dbe01"
+    },
+    {
+      "file": "clothes/toigo_keyhole_tank_top/toigo_keyhole_tank_top.mhclo",
+      "sha256": "3d806939bb7a31d7868800a90aeccbc2c327b64ba389965e0d575b9ff27a16d3"
+    },
+    {
+      "file": "clothes/toigo_turtleneck_halter_top/toigo_turtleneck_halter_top.mhclo",
+      "sha256": "f9768a84dabe755ef6b50ca2e1763f2cbedc7e09ce4133bd2520c2430832582e"
+    },
+    {
+      "file": "clothes/toigo_turtleneck_halter_top/turtleneck_halter.mhmat",
+      "sha256": "faaf69214ad10fd23fe2ebbb07a886999f86a8fc6775ae00629ba5605307987c"
+    },
+    {
+      "file": "clothes/toigo_turtleneck_halter_top/toigo_turtleneck_halter_top.thumb",
+      "sha256": "ef374556db27bf8afaf22d4aa5f760d4c8cecab81ec9e21f297a93ad0544cf3b"
+    },
+    {
+      "file": "clothes/toigo_turtleneck_halter_top/turtleneck_halter.obj",
+      "sha256": "de2bb66a761c74b90f4f289d244b5c49a566c7755f8fb7281a3c5e2c1d0ad64c"
+    },
+    {
+      "file": "clothes/toigo_turtleneck_halter_top/ShadesTex-PINK.png",
+      "sha256": "cd981ab28ff1916e168f64c7933a82a022fae670b6b301f0c307a1807f4a7b3a"
+    },
+    {
+      "file": "clothes/skalldyrssuppe_tube_top_funky_colors/skalldyrssuppe_tube_top_funky_colors.mhclo",
+      "sha256": "99f193451b32a6640b8114439fa6051a7e36832068d933f87156b215ea030a93"
+    },
+    {
+      "file": "clothes/skalldyrssuppe_tube_top_funky_colors/tube_top.obj",
+      "sha256": "d1e8a972011ce8f26a5897be48556f7affeb896fe5875b2658b0820db7701656"
+    },
+    {
+      "file": "clothes/skalldyrssuppe_tube_top_funky_colors/tube_top_diff.png",
+      "sha256": "aa964af2a43c0b9986978e601c23b4ec66f52601148ea75a6247e20e245e5dca"
+    },
+    {
+      "file": "clothes/skalldyrssuppe_tube_top_funky_colors/skalldyrssuppe_tube_top_funky_colors.thumb",
+      "sha256": "77912fac515bdcf44c9f784699bcf0709b2402607bc0e912e45f6f4f871c2d2c"
+    },
+    {
+      "file": "clothes/skalldyrssuppe_tube_top_funky_colors/tube_top.mhmat",
+      "sha256": "ed5f6a50742abee855d457f7616f6b88f564180743860e8d1ddfffeb02112264"
+    },
+    {
+      "file": "clothes/skalldyrssuppe_tube_top_funky_colors/tube_top_uv.png",
+      "sha256": "21911c81024905ff36b124f74658c543ed83b034531c43ddd308a429866e1d4e"
+    },
+    {
+      "file": "clothes/joepal_crude_t-shirt_female/CrudeFemaleTshirtDiffuse.png",
+      "sha256": "a9783054a946e51f2fde74cda2e9dc313d04ad1ddde811fe67f7a1616da0fc94"
+    },
+    {
+      "file": "clothes/joepal_crude_t-shirt_female/crudefemaletshirt.mhmat",
+      "sha256": "69749cb47afa4184ea3978153f34e1160a61675cf6ad7dce4f650a4bf1cacc1c"
+    },
+    {
+      "file": "clothes/joepal_crude_t-shirt_female/crudefemaletshirt.obj",
+      "sha256": "83d20bb41bd5335d020c7e8b6bf5f969dd6cd93a5d5e84bac63cb222a135e9b4"
+    },
+    {
+      "file": "clothes/joepal_crude_t-shirt_female/joepal_crude_t-shirt_female.mhclo",
+      "sha256": "4feb91f93f9228d0ba3c030cf325f5896143583d81025311ae37b1c9c2dc04a7"
+    },
+    {
+      "file": "clothes/joepal_crude_t-shirt_female/joepal_crude_t-shirt_female.thumb",
+      "sha256": "5176ce8eccb6539d531d77e2e2088ca1ba26142f63db3750c9b4c0bb7c2c28f1"
+    },
+    {
+      "file": "clothes/toigo_bodice-style_top/Bodice-spec.png",
+      "sha256": "915cd0dd9acf3caed0cee1b72df921693752e05ed58476247f137f36bb6839c8"
+    },
+    {
+      "file": "clothes/toigo_bodice-style_top/toigo_bodice-style_top.thumb",
+      "sha256": "b402a4d3817bbc81237f30d0775bb6c66f78fdffced990db258b141777b149be"
+    },
+    {
+      "file": "clothes/toigo_bodice-style_top/toigo_bodice-style_top.mhclo",
+      "sha256": "995f41209f5366483a94158d779e1dae2d8fd580914c1b15673c4b6722b81030"
+    },
+    {
+      "file": "clothes/toigo_bodice-style_top/Bodice.png",
+      "sha256": "291ca9c9bfdef0d1684f0c94e7fe1e1b4264ac5ecd3a08f89c243b2be49ecc6a"
+    },
+    {
+      "file": "clothes/toigo_bodice-style_top/Bodice-NORM.png",
+      "sha256": "f0ee8ff32f153d1b7d691d72d901c9f47e4af1846c787cde8db7b59dcc9752fe"
+    },
+    {
+      "file": "clothes/toigo_bodice-style_top/bodice_style_top.mhmat",
+      "sha256": "b67abab1e4ba409122b093bf773ee686d00fee19c77f34a1f7bbbcfc581b262a"
+    },
+    {
+      "file": "clothes/toigo_bodice-style_top/bodice_style_top.obj",
+      "sha256": "08be587b0a95de97e331a8432e9f33444783411f2060614a4f0776749fd70c25"
+    },
+    {
+      "file": "packs/shirts01.json",
+      "sha256": "fc1bdab84824c7f36e1482f8f40d381cdeda49315003caba50a40d06b8ed2998"
+    }
+  ]
+}

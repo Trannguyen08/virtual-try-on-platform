@@ -7,6 +7,8 @@ __pycache__/
 env/
 venv/
 .venv/
+.pytest_cache/
+.ruff_cache/
 build/
 develop-eggs/
 dist/
@@ -22,52 +24,118 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+Shimeji_dowload
 
 # Node / Frontend
+node_modules/
 frontend/node_modules/
 frontend/dist/
 frontend/.next/
+.vercel/
+frontend/.vercel/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Logs and XML output
+*.log
+*.xml
+
+# Local Git status and diff snapshots from reports
+/report/**/git-status*.txt
+/report/**/git-diff-stat*.txt
 
 # Environment Variables
 .env
 .env.local
 .env.*.local
 
-# IDE
+# IDE & OS
 .vscode/
 .idea/
 *.swp
 *.swo
+~$*
+.DS_Store
+Thumbs.db
 
 # Large Data & Output Folders (KHONG commit)
+data/temp/
 data/external/
+!data/external/
+data/external/*
+!data/external/mpfb/
+!data/external/mpfb/**
 data/raw/
 data/synthetic/
 data/outputs/
+data/assets/
+data/locks/
 !data/external/.gitkeep
 !data/raw/.gitkeep
 !data/synthetic/.gitkeep
 !data/outputs/.gitkeep
+*.sqlite3
+*.db
+.ipynb_checkpoints/
+ai/dataset/data/
+tmp/hf_cache/
+
+# Plans & scratch
+docs/plan/
 
 # Blender / 3D temp files
 *.blend1
 *.blend2
 
-# Ignore Virtual Environment and Python Cache
-.venv/
-__pycache__/
-*.pyc
-.ipynb_checkpoints/
-
-
-# AI datasets & Model Weights
-ai/dataset/data/
-tmp/hf_cache/
+# AI datasets, caches, model weights and numerical arrays
+tmp/
 ai/models/weights/
 *.joblib
+!/data/fashion_fit/hybrid_fit.joblib
 *.pkl
 *.pt
+*.pth
+*.bin
 *.onnx
+*.safetensors
+*.npy
+*.npz
+*.parquet
+*.h5
+
+# Agent memory & active context
+.agents/memory/
+
+# Local AI VTON cloned weights & repos (RTX 3060)
+/external/
+
+# MediaPipe assets installed locally for offline AR
+/frontend/public/ar-runtime/
+
+# Generated test logs & JUnit XML dumps (keep only single-file Allure HTML report)
+report/*
+!report/allure-report/
+report/allure-report/*
+!report/allure-report/index.html
+docs/report/**/*.log
+docs/report/**/*.xml
+
+# Generated QA, Coverage, Allure, Playwright, Newman, k6 & JMeter reports (local runs)
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+allure-results/
+allure-report/
+playwright-report/
+test-results/
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+postman/reports/
+tests/performance/k6/results/
+tests/performance/jmeter/results/
+tests/performance/jmeter/backups/
+apache-jmeter-*/
+*.jtl

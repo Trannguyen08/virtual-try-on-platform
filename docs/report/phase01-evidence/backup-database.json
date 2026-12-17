@@ -1,0 +1,32 @@
+{
+  "backup_bytes": 43490,
+  "sha256": "90f749e002cf65233d9d99652851474323d76b848d40b2894168da6f26dc7641",
+  "host_copy_container_sha256_match": true,
+  "restore_from_host_copy": "PASS",
+  "restored_tables_before_upgrade": {
+    "alembic_version": 1,
+    "tryon_jobs": 0,
+    "auth_audit_logs": 1,
+    "revoked_access_tokens": 0,
+    "image_tryon_jobs": 11,
+    "job_steps": 0,
+    "users": 1,
+    "refresh_tokens": 2,
+    "products": 21,
+    "otp_codes": 0,
+    "bodies": 11,
+    "assets": 36
+  },
+  "restored_upgrade_preserves_users_products": true,
+  "live_users_products_unchanged": true,
+  "live_counts": {
+    "users": 1,
+    "products": 21
+  },
+  "postgresql_seed_repeat": {
+    "inserted": 0,
+    "updated": 0,
+    "total": 21
+  },
+  "oauth_real": "BLOCKED - user cannot log in to test account now"
+}

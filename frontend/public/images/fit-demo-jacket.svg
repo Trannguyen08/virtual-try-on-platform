@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 360" role="img" aria-label="Minh họa áo khoác có tay">
+  <path d="m112 48 32-12h32l32 12 27 24 40 93-38 18-27-53v178H78V130l-27 53-38-18 40-93z" transform="translate(25 0)" fill="#627b8c" stroke="#334155" stroke-width="8" stroke-linejoin="round"/>
+  <path d="m144 39 16 35 16-35m-16 35v211" fill="none" stroke="#dbeafe" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m129 48 31 26 31-26" fill="none" stroke="#334155" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="164" cy="113" r="4" fill="#e2e8f0"/><circle cx="164" cy="146" r="4" fill="#e2e8f0"/>
+</svg>

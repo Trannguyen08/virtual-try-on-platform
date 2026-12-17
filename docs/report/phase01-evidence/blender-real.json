@@ -1,0 +1,13 @@
+{
+  "job_id": "6993419d4f02448ca3c30b020d781776",
+  "status": "completed",
+  "method": "blender_mpfb",
+  "sha256": "e4f6c697debac9b4cd04cb952779e7b27b6b51ac9d02bc249d62059a68e37b83",
+  "bytes": 933480,
+  "triangles": 26756,
+  "requested_height_cm": 170,
+  "exported_height_m": 1.7000000476837158,
+  "height_validation": "PASS (<=0.5 cm)",
+  "auth_ownership": "PASS",
+  "restart_recovery": "PASS"
+}

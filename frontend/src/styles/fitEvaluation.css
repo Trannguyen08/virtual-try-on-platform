@@ -1,0 +1,201 @@
+/* ==========================================================================
+   FIT EVALUATION PANEL STYLES — MODULE M4 INTELLIGENCE THEME
+   ========================================================================== */
+
+.vfit-m4-panel {
+  background: var(--vfit-surface-card, #ffffff);
+  border: 1px solid var(--vfit-border-subtle, #e2e8f0);
+  border-radius: var(--vfit-radius-xl, 20px);
+  padding: 1.5rem;
+  margin-top: 1.25rem;
+  box-shadow: 0 4px 20px rgba(8, 10, 97, 0.05);
+  font-family: inherit;
+  transition: all 0.3s ease;
+}
+
+.vfit-m4-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.vfit-m4-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, rgba(8, 10, 97, 0.08), rgba(90, 70, 215, 0.12));
+  color: var(--vfit-primary-container, #080a61);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.vfit-m4-title {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--vfit-on-surface, #14172c);
+  margin: 0.25rem 0 0 0;
+  letter-spacing: -0.02em;
+}
+
+/* Overall Score Banner */
+.vfit-m4-score-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: linear-gradient(135deg, #f0f4ff 0%, #e8edff 50%, #f4f0ff 100%);
+  border: 1px solid #d4defc;
+  border-radius: var(--vfit-radius-lg, 16px);
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.5rem;
+  gap: 1rem;
+}
+
+.vfit-m4-score-number {
+  font-size: 2.25rem;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--vfit-primary-container, #080a61);
+  letter-spacing: -0.03em;
+}
+
+.vfit-m4-score-max {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--vfit-secondary, #64748b);
+  margin-left: 0.15rem;
+}
+
+.vfit-m4-class-badge {
+  display: inline-block;
+  padding: 0.35rem 0.85rem;
+  border-radius: 9999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-top: 0.35rem;
+}
+
+.vfit-m4-class-badge.good {
+  background-color: #dcfce7;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+.vfit-m4-class-badge.tight {
+  background-color: #ffedd5;
+  color: #c2410c;
+  border: 1px solid #fed7aa;
+}
+
+.vfit-m4-class-badge.loose {
+  background-color: #dbeafe;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+/* 4 Tension Zones Grid */
+.vfit-m4-zones-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.vfit-m4-zone-card {
+  background: #f8fafc;
+  border: 1px solid #edf2f7;
+  border-radius: var(--vfit-radius-md, 12px);
+  padding: 0.85rem;
+  transition: all 0.2s ease;
+}
+
+.vfit-m4-zone-card:hover {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.vfit-m4-zone-name {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.25rem;
+}
+
+.vfit-m4-zone-val {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #1e293b;
+  margin-bottom: 0.4rem;
+}
+
+.vfit-m4-zone-tag {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 9999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.vfit-m4-zone-tag.good {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.vfit-m4-zone-tag.tight {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+.vfit-m4-zone-tag.loose {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+/* Recommendation Box */
+.vfit-m4-rec-box {
+  background: #faf5ff;
+  border: 1px solid #e9d5ff;
+  border-radius: var(--vfit-radius-lg, 14px);
+  padding: 1rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.vfit-m4-rec-title {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #7e22ce;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.2rem;
+}
+
+.vfit-m4-rec-desc {
+  font-size: 0.85rem;
+  color: #581c87;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.vfit-m4-rec-size {
+  background: linear-gradient(135deg, #7e22ce, #9333ea);
+  color: #ffffff;
+  padding: 0.4rem 1rem;
+  border-radius: 9999px;
+  font-size: 1.15rem;
+  font-weight: 900;
+  white-space: nowrap;
+}

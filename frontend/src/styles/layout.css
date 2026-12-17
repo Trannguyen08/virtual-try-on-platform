@@ -1,0 +1,72 @@
+/* Shared layout frame — harmonized with tokens.css (v2.0) */
+
+main {
+  width: 100%;
+  max-width: none;
+}
+
+.outfit-page,
+.outfit-body-setup,
+.vfit-stepper-track,
+.vfit-legacy-tryon-page,
+.vfit-garment-page {
+  width: 100%;
+  max-width: none;
+}
+
+.outfit-body-setup > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 820px) {
+  .outfit-body-setup {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+.vfit-garment-page {
+  padding-top: var(--navbar-height);
+  min-height: 100vh;
+}
+
+.vfit-garment-loading {
+  margin: 0;
+  padding: 3rem var(--gutter);
+  text-align: center;
+  color: var(--color-text-secondary);
+  font-size: 0.9375rem;
+}
+
+.vfit-page-fallback {
+  min-height: calc(100vh - var(--navbar-height));
+  padding: calc(var(--navbar-height) + 3rem) var(--gutter) 3rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  color: var(--color-text-secondary);
+  font-size: 0.9375rem;
+}
+
+.vfit-catalog-status {
+  margin: 0;
+  padding: 0.625rem var(--gutter);
+  color: var(--color-text-secondary);
+  background-color: var(--color-surface-subtle);
+  font-size: 0.8125rem;
+}
+
+.g3d-app {
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding: 2rem var(--gutter) 4rem;
+}
+
+@media (max-width: 640px) {
+  .g3d-app {
+    padding: 1.25rem 1rem 3rem;
+  }
+}

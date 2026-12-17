@@ -1,0 +1,100 @@
+{
+  "pack": "pants01",
+  "page": "https://static.makehumancommunity.org/assets/assetpacks/pants01.html",
+  "source": "https://files2.makehumancommunity.org/asset_packs/pants01/pants01_cc0.zip",
+  "archive_sha256": "e4e0ec60db34f279be291a83cfd7b342a7c5cf09bb7676682a5f39f4f6ac4ad9",
+  "files": [
+    {
+      "file": "clothes/toigo_wool_pants/Pants_wool.png",
+      "sha256": "a820b0dc4f9f881956a068f26889ca677b696dbdccfdbf2a168e7b327b390ab6"
+    },
+    {
+      "file": "clothes/toigo_wool_pants/toigo_wool_pants.thumb",
+      "sha256": "23dfe8875ee2fbdaef1e705871d2054868198fc415188ec177bebf96a09b944c"
+    },
+    {
+      "file": "clothes/toigo_wool_pants/toigo_wool_pants.mhclo",
+      "sha256": "ac1a57a817976d80ece8a88698873d54de7f252d01ba3dca5e361693621fcf22"
+    },
+    {
+      "file": "clothes/toigo_wool_pants/pants_wool.obj",
+      "sha256": "e02cd1e417ca3365e4dafc033f415c5186739df535d98810075cface0ce59c96"
+    },
+    {
+      "file": "clothes/toigo_wool_pants/pants_wool.mhmat",
+      "sha256": "fedf31e98ea92b57c8f45e10ec167d420f5eb11b9410feb075c321c3798fdb53"
+    },
+    {
+      "file": "clothes/toigo_harem_pants/toigo_harem_pants.mhclo",
+      "sha256": "9cdfb91852c9d3952ef621d58aeb0b73f1be98b5448c84bb621dc45f3b828287"
+    },
+    {
+      "file": "clothes/toigo_harem_pants/pants_harem.obj",
+      "sha256": "5b3ae43d2a2e52c9bf825e4c56f4aed69ef8221cfa3fa0d1c86e721cc6c7e57d"
+    },
+    {
+      "file": "clothes/toigo_harem_pants/HaremPants.png",
+      "sha256": "75067b13c0d28293e99fda8b5156e80496622bf42c5abd32491a5456da4dd04c"
+    },
+    {
+      "file": "clothes/toigo_harem_pants/toigo_harem_pants.thumb",
+      "sha256": "db1852811099423cda26143a69fbd6b0864c5b1db6c1e48ecc32377419cd4df9"
+    },
+    {
+      "file": "clothes/toigo_harem_pants/pants_harem.mhmat",
+      "sha256": "bda009f2d77cd3d0c3af6268026d08f1e294f0c0806b1679b4bdd3dc0c96de9c"
+    },
+    {
+      "file": "clothes/cortu_cargo_pants/cargo_pants_diff.png",
+      "sha256": "b091229d558aed8ad41f31235265e98164a2f709158f4113d0ce0e072f680197"
+    },
+    {
+      "file": "clothes/cortu_cargo_pants/cargo_pants.obj",
+      "sha256": "705467843e1136ca9bc91736efe9601a9cd7243abdeaa9752d69ea53f0974089"
+    },
+    {
+      "file": "clothes/cortu_cargo_pants/cargo_pants_norm.png",
+      "sha256": "0851011ad2fd36f6ad2bd1bdd6202bad32fb555b7d6cdb6b474811ba5a5fe7a6"
+    },
+    {
+      "file": "clothes/cortu_cargo_pants/cargo_pants.mhmat",
+      "sha256": "f0718c17a792c56d947525d0fb49ad3b7f9bb33b27acb8353dd94827096f497e"
+    },
+    {
+      "file": "clothes/cortu_cargo_pants/cortu_cargo_pants.mhclo",
+      "sha256": "5bc0c7282a5a2694d55b6df2ed5642a382d89d0b77bd98703dac7e110e51fada"
+    },
+    {
+      "file": "clothes/cortu_cargo_pants/cortu_cargo_pants.thumb",
+      "sha256": "8974f0ee1b057c4bb11b44d98816aa0f3b9260c845ee27e79c40caee7ecaddde"
+    },
+    {
+      "file": "clothes/cortu_jeans_shorts/jean_shorts_norm.png",
+      "sha256": "3fb964ed5ad1313a074650ce7957085a6fcde1d8339c86f21e2874c345356c13"
+    },
+    {
+      "file": "clothes/cortu_jeans_shorts/jean_shorts.mhmat",
+      "sha256": "91234aad335549161f166b4c9fae8322d6896469efcbf8c64d84ffd56747675c"
+    },
+    {
+      "file": "clothes/cortu_jeans_shorts/cortu_jeans_shorts.thumb",
+      "sha256": "8eca7b7319a465fef774dc326e72f0e701149b14733c56521a0ea9dd9effbb06"
+    },
+    {
+      "file": "clothes/cortu_jeans_shorts/cortu_jeans_shorts.mhclo",
+      "sha256": "f26d763703d6730789df5b9818e4871665928d502b4f68762c8aa96fd3779fab"
+    },
+    {
+      "file": "clothes/cortu_jeans_shorts/jean_shorts.obj",
+      "sha256": "b541561dbe3eef586b643a1e38e15c5bbabce0f46ed7d1f75326b9cfcfd467a1"
+    },
+    {
+      "file": "clothes/cortu_jeans_shorts/jean_shorts_diff.png",
+      "sha256": "36c3c78d65b2b044975bce458fdd93d203e5aaf8a48b890370c02ae8321051c7"
+    },
+    {
+      "file": "packs/pants01.json",
+      "sha256": "bdb03e12282c92d8dc66e34e5698b77340baef8eff212515640c1255d3ec7261"
+    }
+  ]
+}

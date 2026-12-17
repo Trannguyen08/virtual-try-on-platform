@@ -1,0 +1,21 @@
+{
+  "id": "rigged-cotton-tee",
+  "name": "Áo Thun AR Cổ Bo Khung Xương (Mốc 3+)",
+  "bones": [
+    "spine",
+    "chest",
+    "neck",
+    "shoulder.L",
+    "upper_arm.L",
+    "shoulder.R",
+    "upper_arm.R"
+  ],
+  "has_ribbed_collar": true,
+  "has_skinning": true,
+  "real_specs_cm": {
+    "shoulder_cm": 44.0,
+    "chest_cm": 98.0,
+    "length_cm": 68.0,
+    "sleeve_cm": 20.0
+  }
+}

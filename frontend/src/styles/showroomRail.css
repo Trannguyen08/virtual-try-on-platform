@@ -1,0 +1,471 @@
+/* ==========================================================================
+   3D VIRTUAL BOUTIQUE SHOWROOM RAIL (LUXURY STUDIO & MINIMALIST HUD)
+   ========================================================================== */
+
+.vfit-showroom-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  /* Luxury Boutique Studio: Tông màu ấm áp, sang trọng, tôn màu mọi loại trang phục */
+  background: radial-gradient(ellipse at 50% 18%, #ffffff 0%, #f4ede2 42%, #e5dbc9 80%, #d4c7b2 100%);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+}
+
+/* Warm Ceiling Boutique Spotlight */
+.vfit-showroom-spotlight {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 950px;
+  height: 650px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.98) 0%, rgba(255, 248, 235, 0.5) 45%, rgba(255, 255, 255, 0) 75%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Studio Ambient Floor Reflection Gradient */
+.vfit-showroom-floor-line {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 200px;
+  background: linear-gradient(180deg, rgba(210, 195, 175, 0) 0%, rgba(190, 175, 155, 0.35) 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Top Bar: Thước điều hướng hợp nhất 10 món & số thứ tự món ở giữa */
+.vfit-showroom-topbar {
+  position: absolute;
+  top: 0.85rem;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.vfit-showroom-unified-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  padding: 0.35rem 0.65rem;
+  border-radius: 9999px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+  pointer-events: auto;
+}
+
+.vfit-showroom-badge-counter {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #334155;
+  padding: 0 0.5rem;
+  border-left: 1px solid rgba(0, 0, 0, 0.08);
+  border-right: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.vfit-counter-label {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #0f172a;
+  font-weight: 800;
+}
+
+.vfit-counter-dot {
+  color: #94a3b8;
+}
+
+.vfit-counter-num {
+  color: #080a61;
+  font-weight: 800;
+}
+
+.vfit-showroom-nav-step-btn {
+  background: none;
+  border: none;
+  color: #475569;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.25rem 0.65rem;
+  border-radius: 9999px;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.vfit-showroom-nav-step-btn:hover:not(:disabled) {
+  color: #0f172a;
+  background: #f1f5f9;
+}
+
+.vfit-showroom-nav-step-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+/* Chrome Rail Assembly (Ghim chuẩn xác ở cao độ 5rem để móc áo ôm khít ống ray) */
+.vfit-rail-assembly {
+  position: absolute;
+  top: 5rem;
+  left: 0;
+  right: 0;
+  height: 32px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.vfit-rail-pipe {
+  position: absolute;
+  left: 1.2%;
+  right: 1.2%;
+  height: 12px;
+  top: 10px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #f8fafc 0%, #cbd5e1 30%, #64748b 70%, #334155 100%);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22), inset 0 1px 2px rgba(255, 255, 255, 0.95);
+}
+
+.vfit-rail-mount-left,
+.vfit-rail-mount-right {
+  position: absolute;
+  top: 16px;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 34px;
+  background: linear-gradient(180deg, #94a3b8 0%, #334155 100%);
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.vfit-rail-mount-left { left: 0.8%; }
+.vfit-rail-mount-right { right: 0.8%; }
+
+/* 3D Rail Stage */
+.vfit-rail-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  perspective: 1300px;
+  perspective-origin: 50% 28%;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  touch-action: pan-y;
+  cursor: grab;
+  z-index: 10;
+}
+
+.vfit-rail-stage:active {
+  cursor: grabbing;
+}
+
+/* Hanger & Garment Item (Kích thước to, Cover Flow 3D mượt mà) */
+.vfit-rail-item {
+  position: absolute;
+  top: 5rem;
+  left: 50%;
+  width: 280px;
+  height: 460px;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s ease, filter 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: top center;
+  cursor: pointer;
+}
+
+.vfit-rail-item:hover {
+  filter: brightness(1.03);
+}
+
+/* Pure CSS Metallic Hook (Ôm khít thanh ray kim loại, không lơ lửng) */
+.vfit-hanger-hook-css {
+  width: 26px;
+  height: 34px;
+  border: 3.5px solid #94a3b8;
+  border-bottom: none;
+  border-radius: 13px 13px 0 0;
+  margin-top: 4px;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.2);
+  z-index: 16;
+  position: relative;
+  background: transparent;
+}
+
+.vfit-hanger-hook-css::after {
+  content: '';
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 3.5px;
+  height: 10px;
+  background: #94a3b8;
+}
+
+/* Wooden Hanger Frame (Móc áo gỗ uốn lượn sang trọng, không đè bẹp lên nhau) */
+.vfit-hanger-frame {
+  width: 210px;
+  height: 16px;
+  margin-top: 2px;
+  background: linear-gradient(180deg, #d4a373 0%, #a05a1c 65%, #6f3b0c 100%);
+  border-radius: 12px 12px 4px 4px;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.5);
+  position: relative;
+  z-index: 4;
+}
+
+/* Garment Visual Body (Phóng to trang phục) */
+.vfit-garment-body {
+  position: relative;
+  width: 260px;
+  height: 360px;
+  margin-top: -4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+}
+
+.vfit-garment-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: transform 0.3s ease, filter 0.3s ease;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+/* Floor Shadow */
+.vfit-item-floor-shadow {
+  position: absolute;
+  bottom: -10px;
+  width: 180px;
+  height: 24px;
+  background: radial-gradient(ellipse at center, rgba(30, 20, 10, 0.28) 0%, rgba(30, 20, 10, 0) 70%);
+  border-radius: 50%;
+  pointer-events: none;
+  transition: all 0.35s ease;
+}
+
+/* Navigation Arrow Buttons */
+.vfit-rail-nav-btn {
+  position: absolute;
+  top: 48%;
+  transform: translateY(-50%);
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #1e293b;
+  font-size: 1.6rem;
+  z-index: 25;
+  transition: all 0.2s ease;
+}
+
+.vfit-rail-nav-btn:hover:not(:disabled) {
+  background: #ffffff;
+  transform: translateY(-50%) scale(1.12);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+  color: #000000;
+}
+
+.vfit-rail-nav-btn.prev { left: 1.5rem; }
+.vfit-rail-nav-btn.next { right: 1.5rem; }
+
+/* Unified Minimalist Product Info & Actions Cluster (Tránh chồng lấn với OutfitDockBar) */
+.vfit-minimal-dock-cluster {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  z-index: 25;
+  transition: bottom 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: auto;
+}
+
+.vfit-minimal-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0;
+  letter-spacing: -0.01em;
+  text-align: center;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.9);
+}
+
+.vfit-minimal-sub {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #475569;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-top: 0.15rem;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.9);
+}
+
+/* Floating Action Pill Bar */
+.vfit-minimal-action-pill {
+  height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 9999px;
+  padding: 0 0.5rem;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+  animation: pillPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes pillPop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.vfit-pill-btn {
+  height: 32px;
+  padding: 0 0.85rem;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.vfit-pill-btn.secondary {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.vfit-pill-btn.secondary:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.vfit-pill-btn.active-dock {
+  background: #059669;
+  color: #ffffff;
+}
+
+.vfit-pill-btn.active-anchor {
+  background: #7c3aed;
+  color: #ffffff;
+}
+
+.vfit-pill-btn.primary {
+  background: #0f172a;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25);
+}
+
+.vfit-pill-btn.primary:hover {
+  background: #000000;
+  transform: translateY(-1px);
+}
+
+.vfit-pill-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: #f1f5f9;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  transition: all 0.15s;
+  padding: 0;
+}
+
+.vfit-pill-icon-btn:hover {
+  background: #e2e8f0;
+}
+
+.vfit-pill-icon-btn.fav-active {
+  background: #fff1f2;
+  color: #e11d48;
+}
+
+/* Responsive adjustments for Tablet & Mobile (v2.0) */
+@media (max-width: 768px) {
+  .vfit-showroom-unified-badge {
+    max-width: calc(100vw - 1.5rem);
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.6rem;
+  }
+
+  .vfit-rail-nav-btn {
+    width: 2.5rem;
+    height: 2.5rem;
+    font-size: 1.4rem;
+  }
+
+  .vfit-showroom-action-pill {
+    max-width: calc(100vw - 1.5rem);
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 0.65rem 0.875rem;
+    gap: 0.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .vfit-showroom-nav-step-btn {
+    font-size: 0.72rem;
+    padding: 0.25rem 0.45rem;
+  }
+}
