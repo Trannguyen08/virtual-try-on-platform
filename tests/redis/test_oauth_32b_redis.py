@@ -1,5 +1,7 @@
 """TC-OAUTH32B Redis tests; run only against dedicated local test Redis."""
 import time
+import os
+import socket
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 import pytest
@@ -8,9 +10,13 @@ from backend.core.errors import AppException
 from backend.services.cache_service import CacheService
 
 
+def _test_redis_url() -> str:
+    return os.environ.get('TEST_REDIS_URL', 'redis://127.0.0.1:6389/0')
+
+
 def test_shared_redis_ttl_and_atomic_tc_oauth32b_05():
     """TC-OAUTH32B-05: independent Redis connections share TTL and atomic consume."""
-    clients = [redis.Redis(host='127.0.0.1', port=6389, decode_responses=True, socket_timeout=1) for _ in range(2)]
+    clients = [redis.Redis.from_url(_test_redis_url(), decode_responses=True, socket_timeout=1) for _ in range(2)]
     assert all(client.ping() for client in clients)
     workers = [CacheService(redis_client=client) for client in clients]
     key = 'oauth32b:test:' + uuid4().hex
@@ -26,7 +32,10 @@ def test_shared_redis_ttl_and_atomic_tc_oauth32b_05():
 
 def test_redis_unavailable_fail_closed_tc_oauth32b_06():
     """TC-OAUTH32B-06: a real unreachable Redis returns 503 and does not issue state."""
-    offline = redis.Redis(host='127.0.0.1', port=6390, decode_responses=True, socket_connect_timeout=0.2, socket_timeout=0.2)
+    with socket.socket() as probe:
+        probe.bind(('127.0.0.1', 0))
+        offline_port = probe.getsockname()[1]
+    offline = redis.Redis(host='127.0.0.1', port=offline_port, decode_responses=True, socket_connect_timeout=0.2, socket_timeout=0.2)
     cache = CacheService(redis_client=offline)
     with pytest.raises(AppException) as exc:
         cache.oauth_set('oauth32b:unreachable', {'nonce': 'synthetic'}, memory=False, ttl_seconds=30)
@@ -47,8 +56,8 @@ def test_shared_redis_two_apps_callback_tc_oauth32b_08(tmp_path, monkeypatch):
     from tests.integration.auth.test_auth_api import _make_test_client
     claims = {'sub': 'shared-sub', 'email': 'shared@example.test', 'email_verified': True}
     client_a, app_a = _make_test_client(tmp_path, google_client_id='test-client', google_verifier=lambda *_: claims.copy())
-    settings = replace(app_a.state.settings, oauth_state_store='redis', redis_url='redis://127.0.0.1:6389/0')
-    redis_conn = redis.Redis(host='127.0.0.1', port=6389, decode_responses=True, socket_timeout=1)
+    settings = replace(app_a.state.settings, oauth_state_store='redis', redis_url=_test_redis_url())
+    redis_conn = redis.Redis.from_url(_test_redis_url(), decode_responses=True, socket_timeout=1)
     app_a.state.auth_service.settings = settings
     app_a.state.auth_service.cache = CacheService(redis_client=redis_conn)
     app_b = create_app(settings=settings, google_verifier=lambda *_: claims.copy())

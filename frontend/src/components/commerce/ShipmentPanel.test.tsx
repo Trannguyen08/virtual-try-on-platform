@@ -14,7 +14,7 @@ it('TC-SHIP-UI-01 displays customer tracking without management controls', async
     events: [{ status: 'in_transit', note: null, created_at: '2026-12-13T00:00:00Z' }],
   }, error: null }) } as Response);
   render(<ShipmentPanel orderId="o1" orderStatus="shipping" />);
-  expect(await screen.findByText(/Mã vận đơn: T1/)).toBeTruthy();
+  expect(await screen.findByText('T1', { selector: 'code' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Đã giao' })).toBeNull();
 });
 
@@ -26,5 +26,5 @@ it('TC-SHIP-UI-02 sends a manual delivery failure event as admin', async () => {
   fireEvent.click(await screen.findByRole('button', { name:'Giao không thành công' }));
   await waitFor(() => expect(privateFetch).toHaveBeenCalledTimes(2));
   expect(vi.mocked(privateFetch).mock.calls[1][1]?.body).toContain('delivery_failed');
-  expect(await screen.findByText(/Trạng thái vận chuyển: Giao không thành công/)).toBeTruthy();
+  expect(await screen.findByText('Giao không thành công', { selector: '.adm-tag' })).toBeTruthy();
 });

@@ -7,6 +7,8 @@ __pycache__/
 env/
 venv/
 .venv/
+.pytest_cache/
+.ruff_cache/
 build/
 develop-eggs/
 dist/
@@ -25,6 +27,7 @@ wheels/
 Shimeji_dowload
 
 # Node / Frontend
+node_modules/
 frontend/node_modules/
 frontend/dist/
 frontend/.next/
@@ -47,12 +50,14 @@ yarn-error.log*
 .env.local
 .env.*.local
 
-# IDE
+# IDE & OS
 .vscode/
 .idea/
 *.swp
 *.swo
 ~$*
+.DS_Store
+Thumbs.db
 
 # Large Data & Output Folders (KHONG commit)
 data/temp/
@@ -108,9 +113,6 @@ ai/models/weights/
 # MediaPipe assets installed locally for offline AR
 /frontend/public/ar-runtime/
 
-# Host-local GPU process locks
-data/locks/
-
 # Generated test logs & JUnit XML dumps (keep only single-file Allure HTML report)
 report/*
 !report/allure-report/
@@ -119,15 +121,21 @@ report/allure-report/*
 docs/report/**/*.log
 docs/report/**/*.xml
 
-# Generated QA, Coverage, Allure, Playwright, Newman & k6 reports (local runs)
+# Generated QA, Coverage, Allure, Playwright, Newman, k6 & JMeter reports (local runs)
 htmlcov/
 .coverage
 .coverage.*
 coverage.xml
 allure-results/
 allure-report/
+playwright-report/
+test-results/
 frontend/coverage/
 frontend/playwright-report/
 frontend/test-results/
 postman/reports/
 tests/performance/k6/results/
+tests/performance/jmeter/results/
+tests/performance/jmeter/backups/
+apache-jmeter-*/
+*.jtl

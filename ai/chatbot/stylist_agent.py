@@ -174,7 +174,7 @@ class FitStylistChatbot:
                 # Khi vận động
                 lines.append(
                     "- 🏃 **Khi VẬN ĐỘNG / Sải bước / Đi lại:** "
-                    f"Đũng quần ({inseam_z.get('ease_cm', 0.0):+} cm nếu có) và ống chân cử động linh hoạt, "
+                    f"Đũng quần ({(inseam_z.get('ease_cm', 0.0) if inseam_z else 0.0):+} cm nếu có) và ống chân cử động linh hoạt, "
                     "không bị giằng đáy khi bước nhanh hay lên xuống cầu thang."
                 )
             else:

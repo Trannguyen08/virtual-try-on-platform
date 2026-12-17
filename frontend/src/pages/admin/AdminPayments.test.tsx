@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -24,7 +24,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it('TC-WEB-44-ADMIN: requires reason before confirming delivered COD and refreshes state', async () => {
   render(<AdminPayments canWriteOrders canWritePayments />);
-  fireEvent.click(await screen.findByRole('button', { name:'Chi tiết' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Chi .*ORD-1/ }));
   const button = await screen.findByRole('button', { name:'Xác nhận đã thu COD' });
   expect((button as HTMLButtonElement).disabled).toBe(true);
   fireEvent.change(screen.getByLabelText('Lý do xác nhận'), { target: { value:'Đã thu tiền' } });
@@ -35,7 +35,7 @@ it('TC-WEB-44-ADMIN: requires reason before confirming delivered COD and refresh
 
 it('TC-RBAC-WEB-01: hides payment actions without write permission', async () => {
   render(<AdminPayments />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Chi tiết' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Chi .*ORD-1/ }));
   await screen.findByText('ORD-1', { selector: 'h2' });
   expect(screen.queryByRole('button', { name: 'Xác nhận đã thu COD' })).toBeNull();
   expect(screen.queryByLabelText('Lý do xác nhận')).toBeNull();
@@ -44,7 +44,7 @@ it('TC-RBAC-WEB-01: hides payment actions without write permission', async () =>
 async function openPaidRefund() {
   vi.mocked(ordersApi.adminGet).mockResolvedValue({ ...order, payment_status:'paid' } as never);
   const component = render(<AdminPayments canWriteOrders canWritePayments />);
-  fireEvent.click(await screen.findByRole('button', { name:'Chi tiết' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Chi .*ORD-1/ }));
   await screen.findByLabelText('Số tiền hoàn (VND)');
   return component;
 }

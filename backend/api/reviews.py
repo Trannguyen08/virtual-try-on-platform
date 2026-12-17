@@ -86,7 +86,7 @@ def list_product_reviews(
                 "product_id": rev.product_id,
                 "order_id": rev.order_id,
                 "user_id": rev.user_id,
-                "user_name": u.name,
+                "user_name": u.full_name,
                 "user_avatar": u.avatar_url,
                 "rating": rev.rating,
                 "comment": rev.comment,
@@ -265,7 +265,7 @@ def admin_list_reviews(
             stmt = stmt.where(
                 or_(
                     ProductRecord.name.ilike(pattern),
-                    UserRecord.name.ilike(pattern),
+                    UserRecord.full_name.ilike(pattern),
                     UserRecord.email.ilike(pattern),
                     ProductReviewRecord.comment.ilike(pattern),
                     OrderRecord.order_number.ilike(pattern),
@@ -289,7 +289,7 @@ def admin_list_reviews(
                         "product_name": prod.name,
                         "product_image": prod.image_url,
                         "user_id": rev.user_id,
-                        "user_name": u.name,
+                        "user_name": u.full_name,
                         "user_email": u.email,
                         "order_id": rev.order_id,
                         "order_number": ord_rec.order_number,

@@ -1,5 +1,17 @@
 # Virtual Try-On Platform
 
+> Hướng dẫn kiểm thử cho nhánh `fix/project`: [docs/TESTING_FIX_PROJECT.md](docs/TESTING_FIX_PROJECT.md). Phần mô tả MVP cũ bên dưới chưa phản ánh đầy đủ các module commerce/auth hiện tại.
+
+Sau khi làm các bước cài đặt và khai báo **database test cô lập** trong hướng dẫn trên, chạy các lệnh kiểm thử từ gốc repo:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/unit -v
+.\.venv\Scripts\python.exe -m pytest tests/redis tests/integration tests/security tests/redis_money_migration_test.py -v
+cd frontend
+npm run test:run
+npm run build
+```
+
 Mục tiêu dự án: thử đồ 3D và gợi ý size. **Hiện đã có backend mock MVP**, chưa có
 pipeline xử lý ảnh/AI thật hay frontend hoàn chỉnh. Số đo/nhãn fit và các GLB
 hình khối là dữ liệu demo, luôn có `source: "mock"`; score/confidence là `null`.

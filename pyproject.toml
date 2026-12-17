@@ -25,3 +25,28 @@ dependencies = [
     "pytest>=8.0.0",
     "httpx>=0.27.0",
 ]
+
+[tool.coverage.run]
+source = ["backend", "fit", "ai"]
+omit = [
+    "*/__init__.py",
+    "backend/db/migrations/*",
+    "backend/db/reprocess_fit.py",
+    "backend/db/seed_auth.py",
+    "backend/api/payos.py",
+    "backend/services/ar_vton_service.py",
+    "backend/services/blender_body.py",
+    "backend/workers/*",
+    "ai/training/*",
+    "ai/dataset/generation/download_fit.py",
+    "ai/api/sprites.py",
+]
+
+[tool.coverage.report]
+precision = 2
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+]
