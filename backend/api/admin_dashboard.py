@@ -30,9 +30,11 @@ from backend.db.models import (
     OrderRecord,
     PaymentRefundRecord,
     ProductRecord,
+    ProductReviewRecord,
     ProductVariantRecord,
     ReturnRequestRecord,
     UserAddressRecord,
+    UserFavoriteRecord,
     UserRecord,
 )
 from backend.schemas.common import SuccessResponse
@@ -457,6 +459,31 @@ def admin_analytics(
             for row in cart_rows
         ]
 
+        # Top favorited products from DB
+        fav_rows = db.execute(
+            select(
+                ProductRecord.id,
+                ProductRecord.name,
+                ProductRecord.category,
+                ProductRecord.price,
+                func.count(UserFavoriteRecord.id).label("favorites_count"),
+            )
+            .join(UserFavoriteRecord, UserFavoriteRecord.product_id == ProductRecord.id)
+            .group_by(ProductRecord.id, ProductRecord.name, ProductRecord.category, ProductRecord.price)
+            .order_by(func.count(UserFavoriteRecord.id).desc())
+            .limit(6)
+        ).all()
+        top_favorited_products = [
+            {
+                "product_id": row[0],
+                "product_name": row[1],
+                "category": row[2],
+                "price": money_string(int(row[3] or 0)),
+                "favorites_count": int(row[4] or 0),
+            }
+            for row in fav_rows
+        ]
+
         top_rows = db.execute(
             select(
                 OrderItemRecord.product_name_snapshot,
@@ -580,6 +607,7 @@ def admin_analytics(
                     "pending_orders_list": pending_orders_list,
                     "top_buyers": top_buyers,
                     "top_cart_products": top_cart_products,
+                    "top_favorited_products": top_favorited_products,
                     "top_products": top_products,
                     "size_distribution": size_distribution,
                 },
@@ -909,6 +937,14 @@ def admin_user_summary(
             .where(UserAddressRecord.user_id == user_id)
             .order_by(UserAddressRecord.is_default.desc(), UserAddressRecord.created_at.desc())
         ).all()
+        user_reviews = db.execute(
+            select(ProductReviewRecord, ProductRecord, OrderRecord)
+            .join(ProductRecord, ProductRecord.id == ProductReviewRecord.product_id)
+            .join(OrderRecord, OrderRecord.id == ProductReviewRecord.order_id)
+            .where(ProductReviewRecord.user_id == user_id)
+            .order_by(ProductReviewRecord.created_at.desc())
+            .limit(10)
+        ).all()
 
         total_spent = sum(int(o.total_amount) for o in orders if o.payment_status == "paid")
         return SuccessResponse(
@@ -945,6 +981,19 @@ def admin_user_summary(
                         "is_default": a.is_default,
                     }
                     for a in addresses
+                ],
+                "reviews": [
+                    {
+                        "id": rev.id,
+                        "product_id": rev.product_id,
+                        "product_name": prod.name,
+                        "order_number": ord_rec.order_number,
+                        "rating": rev.rating,
+                        "comment": rev.comment,
+                        "is_hidden": rev.is_hidden,
+                        "created_at": ensure_utc(rev.created_at).isoformat(),
+                    }
+                    for rev, prod, ord_rec in user_reviews
                 ],
             }
         )

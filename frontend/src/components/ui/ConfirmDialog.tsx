@@ -66,7 +66,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             disabled={busy}
             aria-label="Đóng hộp thoại"
           >
-            <X size={18} strokeWidth={1.75} aria-hidden="true" />
+            <X className="vfit-svg-visible" size={18} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
         <p id={descId} className="ds-dialog-body">

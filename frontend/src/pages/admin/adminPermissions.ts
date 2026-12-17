@@ -1,8 +1,8 @@
-export type AdminSection = 'overview' | 'products' | 'inventory' | 'payments' | 'jobs' | 'users' | 'logs' | 'security';
+export type AdminSection = 'overview' | 'products' | 'inventory' | 'payments' | 'jobs' | 'reviews' | 'users' | 'logs' | 'security';
 
 export const SECTION_PERMISSIONS: Record<AdminSection, readonly string[]> = {
   overview: ['dashboard.read', 'audit.read'], products: ['catalog.read'], inventory: ['inventory.read'],
-  payments: ['orders.read', 'payments.read'], jobs: ['jobs.read'], users: ['users.read'],
+  payments: ['orders.read', 'payments.read'], jobs: ['jobs.read'], reviews: ['catalog.read'], users: ['users.read'],
   logs: ['audit.read'], security: ['users.read', 'audit.read'],
 };
 

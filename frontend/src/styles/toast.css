@@ -1,8 +1,9 @@
-/* Bottom-right auto-dismiss (3s) Toast Notification Window */
+/* Bottom-right auto-dismiss Toast Notification Window (unified system-wide alert) */
 .vfit-toast-viewport {
   position: fixed;
   bottom: 1.5rem;
   right: 1.5rem;
+  left: auto;
   z-index: 9999;
   display: flex;
   flex-direction: column;

@@ -119,6 +119,11 @@ class Settings:
         default_factory=lambda: _env_int("REDIS_CACHE_TTL_SECONDS", 30)
     )
 
+    # PayOS Online Payment Gateway
+    payos_client_id: str = field(default_factory=lambda: os.getenv("PAYOS_CLIENT_ID", "").strip())
+    payos_api_key: str = field(default_factory=lambda: os.getenv("PAYOS_API_KEY", "").strip())
+    payos_checksum_key: str = field(default_factory=lambda: os.getenv("PAYOS_CHECKSUM_KEY", "").strip())
+
     def __post_init__(self) -> None:
         if type(self.return_window_days) is not int or not 1 <= self.return_window_days <= 3650:
             raise ValueError("RETURN_WINDOW_DAYS must be an integer between 1 and 3650")

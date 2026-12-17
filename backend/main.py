@@ -20,7 +20,7 @@ from backend.api import (
     products,
     tryon,
 )
-from backend.api import admin_dashboard, commerce, shopping, orders, vouchers, shipping, returns
+from backend.api import admin_dashboard, commerce, shopping, orders, vouchers, shipping, returns, favorites, reviews, payos
 from backend.core.config import Settings
 from backend.core.errors import register_error_handlers
 from backend.core.oauth_logging import configure_oauth_access_log_redaction
@@ -159,6 +159,9 @@ def create_app(
         vouchers.router,
         shipping.router,
         returns.router,
+        favorites.router,
+        reviews.router,
+        payos.router,
     ):
         app.include_router(router, prefix="/api/v1")
     garment_app.state.settings = settings

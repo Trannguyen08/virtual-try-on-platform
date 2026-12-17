@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Banknote,
   CheckCircle2,
+  CreditCard,
   MapPin,
   Package,
   Plus,
@@ -11,6 +12,7 @@ import {
   ShoppingBag,
   Trash2,
 } from 'lucide-react';
+import { API_BASE_URL } from '../../api/config';
 import { Address, AddressInput, addressesApi, Cart, cartApi } from '../../api/shoppingApi';
 import {
   CheckoutPreviewResponse,
@@ -20,8 +22,10 @@ import {
   ordersApi,
 } from '../../api/ordersApi';
 import { PaymentAttempt, paymentsApi } from '../../api/paymentsApi';
-import { formatMoney } from '../../api/money';
+import { payosApi } from '../../api/payosApi';
+import { formatMoney, parseMoney } from '../../api/money';
 import { useAuth } from '../../hooks/useAuth';
+import { useToast } from '../../context/ToastContext';
 import { emitCartUpdated } from '../../services/cartEvents';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -31,8 +35,29 @@ import { CustomerRefunds } from '../../components/commerce/CustomerRefunds';
 import '../../styles/commerce.css';
 
 type Mode = 'cart' | 'checkout' | 'orders';
-type Props = { mode: Mode; navigate: (mode: Mode | 'catalog' | 'auth') => void };
-type Pending = { userId: string; addressId: string; key: string; cartSnapshot?: string; voucherCode?: string; customerNote?: string };
+type Props = {
+  mode: Mode;
+  navigate: (mode: Mode | 'catalog' | 'auth') => void;
+  onOpenProductById?: (productId: string) => void;
+};
+
+function resolveOrderImg(url?: string | null): string | null {
+  if (!url) return null;
+  if (url.startsWith('/api/')) return `${API_BASE_URL}${url}`;
+  return url;
+}
+type Pending = {
+  userId: string;
+  addressId: string;
+  key: string;
+  cartSnapshot?: string;
+  voucherCode?: string;
+  customerNote?: string;
+  selectedItemIds?: string[];
+  paymentMethod?: 'cod' | 'online';
+};
+
+const SELECTED_CART_KEY = 'vfit-checkout-selected-items';
 
 const pendingKey = 'vfit-checkout-pending-v1';
 const emptyAddress: AddressInput = {
@@ -104,9 +129,12 @@ const WARNING_LABELS: Record<string, string> = {
   INSUFFICIENT_STOCK: 'Số lượng vượt quá tồn kho.',
 };
 
-export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
+export const CommercePage: React.FC<Props> = ({ mode, navigate, onOpenProductById }) => {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const { showToast } = useToast();
   const [cart, setCart] = useState<Cart | null>(null);
+  const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
+  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'online'>('cod');
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [addressId, setAddressId] = useState('');
   const [form, setForm] = useState<AddressInput>(emptyAddress);
@@ -114,7 +142,9 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
   const [showAddressForm, setShowAddressForm] = useState(false);
   const [customerNote, setCustomerNote] = useState('');
   const [voucherCode, setVoucherCode] = useState('');
+  const [appliedVoucher, setAppliedVoucher] = useState('');
   const [preview, setPreview] = useState<CheckoutPreviewResponse | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [orders, setOrders] = useState<OrderDetail[]>([]);
   const [order, setOrder] = useState<OrderDetail | null>(null);
@@ -129,12 +159,57 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
   const [notice, setNotice] = useState('');
   const [confirmClearCart, setConfirmClearCart] = useState(false);
   const [confirmCancelOrder, setConfirmCancelOrder] = useState(false);
+  const [confirmSubmitOrder, setConfirmSubmitOrder] = useState(false);
 
   const syncCartState = useCallback((nextCart: Cart) => {
     setCart(nextCart);
+    const allIds = nextCart.items.map((item) => item.id);
+    setSelectedItemIds((prev) => {
+      try {
+        const storedRaw = sessionStorage.getItem(SELECTED_CART_KEY);
+        if (storedRaw) {
+          const parsed = JSON.parse(storedRaw) as string[];
+          const valid = parsed.filter((id) => allIds.includes(id));
+          if (valid.length > 0) return valid;
+        }
+      } catch {
+        /* ignore */
+      }
+      if (prev.length > 0) {
+        const kept = prev.filter((id) => allIds.includes(id));
+        if (kept.length > 0) return kept;
+      }
+      return allIds;
+    });
     const totalQty = nextCart.items.reduce((sum, item) => sum + item.quantity, 0);
     emitCartUpdated(totalQty);
   }, []);
+
+  // Handle PayOS redirect callback (?payos=success|cancel&orderId=...)
+  useEffect(() => {
+    if (!isAuthenticated || mode !== 'checkout') return;
+    const params = new URLSearchParams(window.location.search);
+    const payosStatus = params.get('payos');
+    const orderIdParam = params.get('orderId');
+    if (!payosStatus || !orderIdParam) return;
+    window.history.replaceState(null, '', '/checkout');
+    void (async () => {
+      try {
+        const res = await payosApi.verifyOrder(orderIdParam);
+        if (res.payment_status === 'paid' || res.payos_status === 'PAID') {
+          showToast(`Thanh toán PayOS thành công cho đơn ${res.order_number}!`, 'success', 5000);
+        } else if (payosStatus === 'cancel') {
+          showToast('Bạn đã hủy thanh toán PayOS. Đơn hàng vẫn ở trạng thái chờ thanh toán.', 'warning', 5000);
+        } else {
+          showToast('Đang chờ PayOS xác nhận giao dịch.', 'info', 4000);
+        }
+        const detail = await ordersApi.get(orderIdParam);
+        setOrder(detail);
+      } catch (err) {
+        showToast(errorText(err), 'error', 5000);
+      }
+    })();
+  }, [isAuthenticated, mode, showToast]);
 
   const loadCart = useCallback(async () => {
     syncCartState(await cartApi.get());
@@ -252,18 +327,55 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
     });
   };
 
-  const getPreview = () =>
-    run(async () => {
-      if (!addressId) throw new Error('Vui lòng chọn địa chỉ giao hàng.');
-      const normalizedVoucher = voucherCode.trim().toUpperCase();
-      const data = await ordersApi.preview({ address_id: addressId, ...(normalizedVoucher ? { voucher_code: normalizedVoucher } : {}) });
-      setPreview(data);
-    });
+  // Auto-load checkout preview whenever address, selected items, or applied voucher changes
+  useEffect(() => {
+    if (mode !== 'checkout' || !isAuthenticated || pending || order) return;
+    if (!addressId || selectedItemIds.length === 0) {
+      setPreview(null);
+      return;
+    }
+    let active = true;
+    setPreviewLoading(true);
+    ordersApi
+      .preview({
+        address_id: addressId,
+        selected_item_ids: selectedItemIds,
+        ...(appliedVoucher ? { voucher_code: appliedVoucher } : {}),
+      })
+      .then((data) => {
+        if (active) {
+          setPreview(data);
+          setError('');
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setPreview(null);
+          if (appliedVoucher) {
+            showToast(errorText(err), 'error');
+            setAppliedVoucher('');
+          }
+        }
+      })
+      .finally(() => {
+        if (active) setPreviewLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [addressId, appliedVoucher, isAuthenticated, mode, order, pending, selectedItemIds, showToast]);
+
+  const applyVoucher = () => {
+    const normalized = voucherCode.trim().toUpperCase();
+    setAppliedVoucher(normalized);
+  };
 
   const submit = async () => {
     if (!user || submitLock.current) return;
     if (!pending && (!preview || !addressId)) {
-      setError('Vui lòng xem lại đơn hàng trước khi xác nhận.');
+      const msg = 'Vui lòng xem lại đơn hàng trước khi xác nhận.';
+      setError(msg);
+      showToast(msg, 'warning');
       return;
     }
     submitLock.current = true;
@@ -280,19 +392,21 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
           cartSnapshot: preview.cart_snapshot,
           voucherCode: preview.promotion_snapshot?.code,
           customerNote: customerNote.trim(),
+          selectedItemIds: selectedItemIds.length > 0 ? selectedItemIds : undefined,
+          paymentMethod,
         };
-        // Persist before the network request: a lost response must retry with the same key.
         sessionStorage.setItem(`${pendingKey}:${user.id}`, JSON.stringify(request));
         setPending(request);
       } else {
         try {
           const existing = await ordersApi.byIdempotencyKey(request.key);
           sessionStorage.removeItem(`${pendingKey}:${user.id}`);
+          sessionStorage.removeItem(SELECTED_CART_KEY);
           setPending(null);
           setOrder(existing);
           setPayments([]);
-          emitCartUpdated(0);
-          setNotice('Đơn hàng đã được ghi nhận.');
+          await loadCart().catch(() => {});
+          showToast('Đơn hàng đã được ghi nhận.', 'success');
           return;
         } catch (lookupError) {
           if (!(lookupError instanceof OrderApiError) || lookupError.status !== 404) {
@@ -301,9 +415,12 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
         }
       }
       const trimmedNote = request.customerNote ?? customerNote.trim();
+      const chosenMethod = request.paymentMethod ?? paymentMethod;
       const result = await ordersApi.create(
         {
           address_id: request.addressId,
+          payment_method: chosenMethod,
+          ...(request.selectedItemIds ? { selected_item_ids: request.selectedItemIds } : {}),
           ...(request.cartSnapshot ? { cart_snapshot: request.cartSnapshot } : {}),
           ...(request.voucherCode ? { voucher_code: request.voucherCode } : {}),
           ...(trimmedNote ? { customer_note: trimmedNote } : {}),
@@ -311,11 +428,22 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
         request.key
       );
       sessionStorage.removeItem(`${pendingKey}:${user.id}`);
+      sessionStorage.removeItem(SELECTED_CART_KEY);
       setPending(null);
+      await loadCart().catch(() => {});
+
+      if (chosenMethod === 'online') {
+        showToast('Đang tạo cổng thanh toán PayOS…', 'info', 3000);
+        const link = await payosApi.createLink(result.id);
+        if (link.checkout_url) {
+          window.location.href = link.checkout_url;
+          return;
+        }
+      }
+
       setOrder(result);
       setPayments([]);
-      emitCartUpdated(0);
-      setNotice('Đặt hàng thành công. Thanh toán khi nhận hàng.');
+      showToast('Đặt hàng thành công! Thanh toán khi nhận hàng (COD).', 'success', 4500);
     } catch (e) {
       if (e instanceof OrderApiError && (e.code === 'CART_CHANGED' || e.code === 'CART_SNAPSHOT_REQUIRED')) {
         sessionStorage.removeItem(`${pendingKey}:${user.id}`);
@@ -326,17 +454,20 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
         } catch {
           /* Keep the original checkout error visible. */
         }
-        setError('Giỏ hàng đã thay đổi. Vui lòng xem lại trước khi đặt hàng.');
+        const msg = 'Giỏ hàng đã thay đổi. Vui lòng xem lại trước khi đặt hàng.';
+        setError(msg);
+        showToast(msg, 'error');
       } else if (e instanceof OrderApiError && ['VOUCHER_UNAVAILABLE', 'VOUCHER_MINIMUM', 'VOUCHER_ALREADY_USED'].includes(e.code)) {
-        // These responses confirm the order transaction was rejected; allow a new preview.
         sessionStorage.removeItem(`${pendingKey}:${user.id}`);
         setPending(null);
         setPreview(null);
-        setError(errorText(e));
+        const msg = errorText(e);
+        setError(msg);
+        showToast(msg, 'error');
       } else {
-        setError(
-          `${errorText(e)} Nếu chưa rõ kết quả, hãy thử lại bằng nút bên dưới; hệ thống giữ cùng mã yêu cầu.`
-        );
+        const msg = `${errorText(e)} Nếu chưa rõ kết quả, hãy thử lại bằng nút bên dưới; hệ thống giữ cùng mã yêu cầu.`;
+        setError(msg);
+        showToast(errorText(e), 'error');
       }
     } finally {
       submitLock.current = false;
@@ -373,9 +504,31 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
     );
   }
 
+  const selectedItems = (cart?.items ?? []).filter((i) => selectedItemIds.includes(i.id));
+  const selectedSubtotalBigInt = selectedItems.reduce((sum, i) => sum + parseMoney(i.subtotal), 0n);
+  const selectedSubtotalStr = selectedSubtotalBigInt.toString();
+  const allCartSelected = Boolean(cart?.items.length) && selectedItems.length === (cart?.items.length ?? 0);
+
+  const toggleSelectItem = (itemId: string) => {
+    setSelectedItemIds((prev) => {
+      const next = prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId];
+      sessionStorage.setItem(SELECTED_CART_KEY, JSON.stringify(next));
+      return next;
+    });
+    setPreview(null);
+  };
+
+  const toggleSelectAll = () => {
+    if (!cart) return;
+    const next = allCartSelected ? [] : cart.items.map((i) => i.id);
+    setSelectedItemIds(next);
+    sessionStorage.setItem(SELECTED_CART_KEY, JSON.stringify(next));
+    setPreview(null);
+  };
+
   const blocked =
-    !cart?.items.length ||
-    cart.items.some((i) =>
+    !selectedItems.length ||
+    selectedItems.some((i) =>
       i.warnings.some((w) => ['PRICE_CHANGED', 'INACTIVE', 'INSUFFICIENT_STOCK'].includes(w))
     );
   const totalPages = Math.max(1, Math.ceil(total / 10));
@@ -437,7 +590,7 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
           </div>
           <div className={`cm-step ${order ? 'is-done' : ''}`}>
             <span className="cm-step-num">3</span>
-            <span>Xác nhận đặt hàng COD</span>
+            <span>Xác nhận & Thanh toán</span>
           </div>
         </div>
       ) : null}
@@ -513,11 +666,55 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
           ) : (
             <div className="cm-grid">
               <div className="cm-main-col">
+                <div
+                  className="cm-panel"
+                  style={{
+                    padding: '0.75rem 1rem',
+                    marginBottom: '0.75rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.55rem', cursor: 'pointer', fontSize: '0.88rem', fontWeight: 600, color: '#0f172a' }}>
+                    <input
+                      type="checkbox"
+                      checked={allCartSelected}
+                      disabled={busy || !!pending}
+                      onChange={toggleSelectAll}
+                      style={{ width: 17, height: 17, accentColor: '#0f172a', cursor: 'pointer' }}
+                      data-testid="cart-select-all"
+                    />
+                    <span>Chọn tất cả ({selectedItems.length}/{cart.items.length} sản phẩm)</span>
+                  </label>
+                </div>
+
                 {cart.items.map((item) => {
                   const priceChanged = item.warnings.includes('PRICE_CHANGED');
+                  const isChecked = selectedItemIds.includes(item.id);
                   return (
-                    <article className="cm-cart-item" key={item.id}>
-                      <div className="cm-cart-thumb">
+                    <article
+                      className="cm-cart-item"
+                      key={item.id}
+                      style={!isChecked ? { opacity: 0.65 } : undefined}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', paddingRight: '0.25rem' }}>
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          disabled={busy || !!pending}
+                          onChange={() => toggleSelectItem(item.id)}
+                          aria-label={`Chọn ${item.product_name}`}
+                          style={{ width: 18, height: 18, accentColor: '#0f172a', cursor: 'pointer' }}
+                          data-testid={`cart-select-${item.id}`}
+                        />
+                      </div>
+                      <div
+                        className="cm-cart-thumb"
+                        style={onOpenProductById ? { cursor: 'pointer' } : undefined}
+                        onClick={() => onOpenProductById?.(item.product_id)}
+                        title="Xem chi tiết sản phẩm"
+                      >
                         {item.image ? (
                           <img src={item.image} alt={item.product_name} />
                         ) : (
@@ -528,7 +725,13 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
                       <div className="cm-cart-body">
                         <div className="cm-cart-top">
                           <div style={{ minWidth: 0 }}>
-                            <h2 className="cm-cart-name">{item.product_name}</h2>
+                            <h2
+                              className="cm-cart-name"
+                              style={onOpenProductById ? { cursor: 'pointer' } : undefined}
+                              onClick={() => onOpenProductById?.(item.product_id)}
+                            >
+                              {item.product_name}
+                            </h2>
                             <p className="cm-cart-meta">
                               SKU {item.sku} · Size {item.size} · {item.color}
                             </p>
@@ -616,13 +819,13 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
                 <div className="cm-panel">
                   <div className="cm-panel-head">
                     <h2 className="cm-panel-title">Tóm tắt đơn hàng</h2>
-                    <span className="ds-badge ds-badge--neutral">{cart.items.length} dòng hàng</span>
+                    <span className="ds-badge ds-badge--neutral">{selectedItems.length} đã chọn</span>
                   </div>
 
                   <div className="cm-summary-rows">
                     <div className="cm-summary-row">
-                      <span>Tạm tính</span>
-                      <strong>{formatMoney(cart.total)}</strong>
+                      <span>Tạm tính ({selectedItems.length} dòng)</span>
+                      <strong>{formatMoney(selectedSubtotalStr)}</strong>
                     </div>
                     <div className="cm-summary-row">
                       <span>Phí giao hàng</span>
@@ -632,7 +835,7 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
 
                   <div className="cm-summary-total">
                     <span>Tạm tính</span>
-                    <span>{formatMoney(cart.total)}</span>
+                    <span>{formatMoney(selectedSubtotalStr)}</span>
                   </div>
 
                   <div className="cm-summary-actions">
@@ -640,9 +843,16 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
                       type="button"
                       className="ds-btn ds-btn--primary ds-btn--lg ds-btn--full"
                       disabled={busy || (blocked && !pending)}
-                      onClick={() => navigate('checkout')}
+                      onClick={() => {
+                        sessionStorage.setItem(SELECTED_CART_KEY, JSON.stringify(selectedItemIds));
+                        navigate('checkout');
+                      }}
                     >
-                      {pending ? 'Kiểm tra yêu cầu đặt hàng' : 'Tiếp tục thanh toán'}
+                      {pending
+                        ? 'Kiểm tra yêu cầu đặt hàng'
+                        : selectedItems.length === 0
+                          ? 'Chọn sản phẩm để thanh toán'
+                          : `Tiếp tục thanh toán (${selectedItems.length})`}
                     </button>
                     <button
                       type="button"
@@ -876,16 +1086,69 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
             <div className="cm-panel">
               <div className="cm-panel-head">
                 <h2 className="cm-panel-title">
-                  <Banknote size={17} strokeWidth={1.75} aria-hidden="true" />
+                  <Banknote size={17} strokeWidth={1.75} className="vfit-svg-visible" aria-hidden="true" />
                   <span>Phương thức thanh toán</span>
                 </h2>
               </div>
-              <div className="cm-payment-option">
-                <input type="radio" checked readOnly aria-label="Thanh toán khi nhận hàng" style={{ marginTop: '3px' }} />
-                <div>
-                  <strong>Thanh toán khi nhận hàng (COD)</strong>
-                  <p>Kiểm tra kiện hàng và thanh toán trực tiếp cho đơn vị vận chuyển khi nhận sản phẩm.</p>
-                </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.75rem',
+                    padding: '0.85rem 1rem',
+                    borderRadius: '11px',
+                    border: `1.5px solid ${paymentMethod === 'cod' ? '#0f172a' : '#e2e8f0'}`,
+                    background: paymentMethod === 'cod' ? '#f8fafc' : '#ffffff',
+                    cursor: pending ? 'not-allowed' : 'pointer',
+                    fontSize: '0.88rem',
+                  }}
+                >
+                  <input
+                    type="radio"
+                    name="payment_method"
+                    checked={paymentMethod === 'cod'}
+                    disabled={!!pending}
+                    onChange={() => setPaymentMethod('cod')}
+                  />
+                  <Banknote size={18} className="vfit-svg-visible" color="#0f172a" />
+                  <div>
+                    <strong style={{ color: '#0f172a', display: 'block' }}>Thanh toán khi nhận hàng (COD)</strong>
+                    <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                      Kiểm tra kiện hàng và thanh toán tiền mặt cho đơn vị vận chuyển khi nhận hàng.
+                    </span>
+                  </div>
+                </label>
+
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.75rem',
+                    padding: '0.85rem 1rem',
+                    borderRadius: '11px',
+                    border: `1.5px solid ${paymentMethod === 'online' ? '#2563eb' : '#e2e8f0'}`,
+                    background: paymentMethod === 'online' ? '#eff6ff' : '#ffffff',
+                    cursor: pending ? 'not-allowed' : 'pointer',
+                    fontSize: '0.88rem',
+                  }}
+                >
+                  <input
+                    type="radio"
+                    name="payment_method"
+                    checked={paymentMethod === 'online'}
+                    disabled={!!pending}
+                    onChange={() => setPaymentMethod('online')}
+                  />
+                  <CreditCard size={18} className="vfit-svg-visible" color="#2563eb" />
+                  <div>
+                    <strong style={{ color: '#1e40af', display: 'block' }}>Thanh toán online qua PayOS</strong>
+                    <span style={{ fontSize: '0.78rem', color: '#475569' }}>
+                      Quét mã VietQR / Chuyển khoản ngân hàng, xác nhận giao dịch tự động.
+                    </span>
+                  </div>
+                </label>
               </div>
 
               {!pending ? (
@@ -911,24 +1174,87 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
             <div className="cm-panel">
               <div className="cm-panel-head">
                 <h2 className="cm-panel-title">Đơn hàng của bạn</h2>
+                <span className="ds-badge ds-badge--neutral">{selectedItems.length} sản phẩm</span>
               </div>
 
               <div className="cm-checkout-mini-list">
-                {cart?.items.map((i) => (
-                  <div className="cm-checkout-mini-row" key={i.id}>
-                    <span>
-                      {i.product_name} ({i.size} · {i.color}) × {i.quantity}
-                    </span>
-                    <strong>{formatMoney(i.subtotal)}</strong>
+                {selectedItems.map((i) => (
+                  <div className="cm-checkout-mini-row" key={i.id} style={{ alignItems: 'center', gap: '0.65rem' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.65rem',
+                        minWidth: 0,
+                        flex: 1,
+                        cursor: onOpenProductById ? 'pointer' : 'default',
+                      }}
+                      onClick={() => onOpenProductById?.(i.product_id)}
+                      title="Xem chi tiết sản phẩm"
+                    >
+                      <div
+                        style={{
+                          width: 44,
+                          height: 54,
+                          borderRadius: 8,
+                          overflow: 'hidden',
+                          border: '1px solid #e2e8f0',
+                          background: '#f8fafc',
+                          flexShrink: 0,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        {i.image ? (
+                          <img src={i.image} alt={i.product_name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        ) : (
+                          <ShoppingBag size={16} color="#94a3b8" className="vfit-svg-visible" />
+                        )}
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '0.85rem', lineHeight: 1.35 }}>
+                          {i.product_name}
+                        </div>
+                        <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '0.15rem' }}>
+                          Size {i.size} · {i.color} × {i.quantity}
+                        </div>
+                      </div>
+                    </div>
+                    <strong className="tabular-nums" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+                      {formatMoney(i.subtotal)}
+                    </strong>
                   </div>
                 ))}
               </div>
 
-              {!pending && <div className="ds-field" style={{ marginBottom: '1rem' }}>
-                <label htmlFor="checkout-voucher" className="ds-label">Mã giảm giá</label>
-                <input id="checkout-voucher" className="ds-input" value={voucherCode} maxLength={50}
-                  onChange={(event) => { setVoucherCode(event.target.value); setPreview(null); }} />
-              </div>}
+              {!pending && (
+                <div className="ds-field" style={{ marginBottom: '1rem' }}>
+                  <label htmlFor="checkout-voucher" className="ds-label">Mã giảm giá</label>
+                  <div style={{ display: 'flex', gap: '0.45rem' }}>
+                    <input
+                      id="checkout-voucher"
+                      className="ds-input"
+                      placeholder="Nhập mã voucher…"
+                      value={voucherCode}
+                      maxLength={50}
+                      onChange={(event) => {
+                        setVoucherCode(event.target.value);
+                        if (!event.target.value.trim()) setAppliedVoucher('');
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="ds-btn ds-btn--secondary ds-btn--sm"
+                      disabled={previewLoading || !voucherCode.trim()}
+                      onClick={applyVoucher}
+                      style={{ whiteSpace: 'nowrap' }}
+                    >
+                      Áp dụng
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {pending ? (
                 <div className="ds-alert ds-alert--warning" style={{ marginBottom: '0.875rem' }}>
@@ -936,39 +1262,37 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
                     Yêu cầu đặt hàng trước đó chưa có kết quả rõ ràng. Hãy thử lại để kiểm tra cùng đơn hàng.
                   </span>
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  className="ds-btn ds-btn--secondary ds-btn--full"
-                  style={{ marginBottom: '1rem' }}
-                  disabled={busy || blocked || !addressId}
-                  onClick={getPreview}
-                >
-                  Xem lại đơn hàng
-                </button>
-              )}
+              ) : null}
 
-              {preview && !pending ? (
+              {!pending ? (
                 <>
                   <div className="cm-summary-rows">
                     <div className="cm-summary-row">
                       <span>Tạm tính</span>
-                      <strong>{formatMoney(preview.subtotal)}</strong>
+                      <strong className="tabular-nums">
+                        {formatMoney(preview?.subtotal ?? selectedSubtotalStr)}
+                      </strong>
                     </div>
                     <div className="cm-summary-row">
                       <span>Phí giao hàng</span>
-                      <strong>{formatMoney(preview.shipping_fee)}</strong>
+                      <strong className="tabular-nums">
+                        {preview ? formatMoney(preview.shipping_fee) : '0 đ'}
+                      </strong>
                     </div>
                     <div className="cm-summary-row">
                       <span>Giảm giá</span>
-                      <strong>{formatMoney(preview.discount_amount)}</strong>
+                      <strong className="tabular-nums">
+                        {preview ? formatMoney(preview.discount_amount) : '0 đ'}
+                      </strong>
                     </div>
                   </div>
                   <div className="cm-summary-total">
-                    <span>Tổng cộng:</span>
-                    <span>{formatMoney(preview.total_amount)}</span>
+                    <span>Tổng cộng</span>
+                    <span className="tabular-nums">
+                      {formatMoney(preview?.total_amount ?? selectedSubtotalStr)}
+                    </span>
                   </div>
-                  {preview.warnings.map((w, idx) => (
+                  {preview?.warnings.map((w, idx) => (
                     <div
                       className="ds-alert ds-alert--warning"
                       key={`${w.variant_id}-${idx}`}
@@ -990,16 +1314,14 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
                   className="ds-btn ds-btn--primary ds-btn--lg ds-btn--full"
                   disabled={
                     busy ||
-                    (!pending && (!preview || preview.warnings.some((w) => w.code === 'PRICE_CHANGED')))
+                    previewLoading ||
+                    (!pending && (!preview || !addressId || preview.warnings.some((w) => w.code === 'PRICE_CHANGED')))
                   }
                   onClick={() => {
-                    if (
-                      pending ||
-                      window.confirm(
-                        `Xác nhận đặt hàng với tổng ${preview ? formatMoney(preview.total_amount) : ''}?`
-                      )
-                    ) {
+                    if (pending) {
                       void submit();
+                    } else {
+                      setConfirmSubmitOrder(true);
                     }
                   }}
                 >
@@ -1007,7 +1329,9 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
                     ? 'Đang xử lý…'
                     : pending
                       ? 'Thử lại yêu cầu đặt hàng'
-                      : 'Xác nhận đặt hàng'}
+                      : paymentMethod === 'online'
+                        ? 'Thanh toán ngay qua PayOS'
+                        : 'Xác nhận đặt hàng (COD)'}
                 </button>
               </div>
             </div>
@@ -1152,13 +1476,46 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate }) => {
           order={order}
           payments={payments}
           busy={busy}
+          onOpenProductById={onOpenProductById}
           onBack={() => {
             setOrder(null);
             if (mode === 'checkout') navigate('orders');
           }}
           onRequestCancel={() => setConfirmCancelOrder(true)}
+          onRetryPayOS={async (orderId) => {
+            setBusy(true);
+            try {
+              showToast('Đang tạo cổng thanh toán PayOS…', 'info', 2500);
+              const link = await payosApi.createLink(orderId);
+              if (link.checkout_url) {
+                window.location.href = link.checkout_url;
+              }
+            } catch (err) {
+              showToast(errorText(err), 'error');
+            } finally {
+              setBusy(false);
+            }
+          }}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={confirmSubmitOrder}
+        title={paymentMethod === 'online' ? 'Xác nhận thanh toán qua PayOS?' : 'Xác nhận đặt hàng COD?'}
+        description={`Tổng thanh toán cho đơn hàng của bạn là ${preview ? formatMoney(preview.total_amount) : '0 đ'}. ${
+          paymentMethod === 'online'
+            ? 'Bạn sẽ được chuyển sang cổng thanh toán QR PayOS ngay sau khi xác nhận.'
+            : 'Bạn sẽ thanh toán tiền mặt khi nhận hàng.'
+        }`}
+        confirmLabel={paymentMethod === 'online' ? 'Tiếp tục sang PayOS' : 'Đặt hàng ngay'}
+        tone="primary"
+        busy={busy}
+        onCancel={() => setConfirmSubmitOrder(false)}
+        onConfirm={() => {
+          setConfirmSubmitOrder(false);
+          void submit();
+        }}
+      />
 
       <ConfirmDialog
         open={confirmClearCart}
@@ -1202,25 +1559,120 @@ function OrderDetails({
   busy,
   onBack,
   onRequestCancel,
+  onRetryPayOS,
+  onOpenProductById,
 }: {
   order: OrderDetail;
   payments: PaymentAttempt[];
   busy: boolean;
   onBack: () => void;
   onRequestCancel: () => void;
+  onRetryPayOS: (orderId: string) => Promise<void>;
+  onOpenProductById?: (productId: string) => void;
 }) {
   const a = order.shipping_address_snapshot;
+  const isUnpaidOnline =
+    order.payment_method === 'online' &&
+    order.payment_status !== 'paid' &&
+    order.order_status !== 'cancelled';
+  const isPaidOnline = order.payment_method === 'online' && order.payment_status === 'paid';
+
   return (
-    <div className="cm-main-col">
-      <ShipmentPanel key={order.id} orderId={order.id} orderStatus={order.order_status} />
-      <ReturnPanel key={`return-${order.id}`} order={order} />
-      <CustomerRefunds key={`refund-${order.id}`} orderId={order.id} />
+    <div className="cm-main-col" style={{ gap: '1.15rem' }}>
       <div>
         <button type="button" className="ds-btn ds-btn--ghost ds-btn--sm" onClick={onBack}>
-          <ArrowLeft size={15} strokeWidth={1.75} aria-hidden="true" />
+          <ArrowLeft size={15} strokeWidth={1.75} className="vfit-svg-visible" aria-hidden="true" />
           <span>Danh sách đơn hàng</span>
         </button>
       </div>
+
+      {/* Clean Payment Status Banner for Online PayOS Orders */}
+      {isUnpaidOnline ? (
+        <div
+          className="cm-panel"
+          style={{
+            borderColor: '#fde68a',
+            background: 'linear-gradient(135deg, #fffbeb 0%, #ffffff 100%)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '1rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.85rem' }}>
+            <div
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 12,
+                background: '#fef3c7',
+                color: '#d97706',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <AlertCircle size={22} className="vfit-svg-visible" />
+            </div>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#92400e' }}>
+                Đơn hàng chưa hoàn tất thanh toán PayOS
+              </h3>
+              <p style={{ margin: '0.25rem 0 0', fontSize: '0.85rem', color: '#78350f' }}>
+                Đơn <strong>{order.order_number}</strong> đã được giữ chỗ. Bạn có thể thanh toán lại ngay qua QR PayOS hoặc thanh toán sau trong mục Hồ sơ → Đơn hàng.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="ds-btn ds-btn--primary ds-btn--sm"
+            disabled={busy}
+            onClick={() => void onRetryPayOS(order.id)}
+          >
+            <CreditCard size={15} className="vfit-svg-visible" />
+            <span>{busy ? 'Đang mở PayOS…' : 'Thanh toán lại qua PayOS'}</span>
+          </button>
+        </div>
+      ) : null}
+
+      {isPaidOnline ? (
+        <div
+          className="cm-panel"
+          style={{
+            borderColor: '#a7f3d0',
+            background: 'linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.85rem',
+          }}
+        >
+          <div
+            style={{
+              width: 42,
+              height: 42,
+              borderRadius: 12,
+              background: '#d1fae5',
+              color: '#059669',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <CheckCircle2 size={22} className="vfit-svg-visible" />
+          </div>
+          <div>
+            <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#065f46' }}>
+              Thanh toán PayOS thành công!
+            </h3>
+            <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: '#047857' }}>
+              Cảm ơn bạn đã đặt hàng. Đơn <strong>{order.order_number}</strong> đã được xác nhận thanh toán.
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       <div className="cm-panel">
         <div className="cm-order-card-head">
@@ -1229,8 +1681,10 @@ function OrderDetails({
             <p className="cm-order-meta">
               Đặt lúc {new Date(order.created_at).toLocaleString('vi-VN')} ·{' '}
               {order.payment_method === 'cod'
-                ? 'Thanh toán khi nhận hàng'
-                : order.payment_method || 'Chưa xác định'}
+                ? 'Thanh toán khi nhận hàng (COD)'
+                : order.payment_method === 'online'
+                  ? 'Thanh toán online (PayOS)'
+                  : order.payment_method || 'Chưa xác định'}
             </p>
           </div>
           <div className="cm-order-badges">
@@ -1243,64 +1697,121 @@ function OrderDetails({
           </div>
         </div>
 
-        <div className="cm-detail-grid" style={{ marginTop: '1.25rem' }}>
-          <div>
-            <h3 style={{ margin: '0 0 0.75rem', fontSize: '0.9375rem' }}>Sản phẩm trong đơn</h3>
+        <div className="cm-detail-grid" style={{ marginTop: '1.25rem', gap: '1.5rem' }}>
+          <div style={{ padding: '1rem 1.15rem', borderRadius: '12px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+            <h3 style={{ margin: '0 0 0.85rem', fontSize: '0.92rem', fontWeight: 700, color: '#0f172a' }}>
+              Sản phẩm trong đơn ({order.items.length})
+            </h3>
             <div className="cm-checkout-mini-list">
-              {order.items.map((i) => (
-                <div className="cm-checkout-mini-row" key={i.id}>
-                  <div>
-                    <strong style={{ display: 'block', whiteSpace: 'normal' }}>
-                      {i.product_name_snapshot}
+              {order.items.map((i) => {
+                const imgUrl = resolveOrderImg(i.product_image);
+                return (
+                  <div
+                    className="cm-checkout-mini-row"
+                    key={i.id}
+                    style={{
+                      padding: '0.65rem 0.75rem',
+                      borderRadius: '9px',
+                      background: '#ffffff',
+                      border: '1px solid #e2e8f0',
+                      marginBottom: '0.5rem',
+                      alignItems: 'center',
+                      gap: '0.75rem',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.65rem',
+                        minWidth: 0,
+                        flex: 1,
+                        cursor: i.product_id && onOpenProductById ? 'pointer' : 'default',
+                      }}
+                      onClick={() => {
+                        if (i.product_id) onOpenProductById?.(i.product_id);
+                      }}
+                      title={i.product_id ? 'Xem chi tiết sản phẩm' : undefined}
+                    >
+                      <div
+                        style={{
+                          width: 44,
+                          height: 54,
+                          borderRadius: 8,
+                          overflow: 'hidden',
+                          border: '1px solid #e2e8f0',
+                          background: '#f8fafc',
+                          flexShrink: 0,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        {imgUrl ? (
+                          <img src={imgUrl} alt={i.product_name_snapshot} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        ) : (
+                          <ShoppingBag size={16} color="#94a3b8" className="vfit-svg-visible" />
+                        )}
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <strong style={{ display: 'block', whiteSpace: 'normal', color: '#0f172a', fontSize: '0.88rem' }}>
+                          {i.product_name_snapshot}
+                        </strong>
+                        <span style={{ color: '#64748b', fontSize: '0.78rem' }}>
+                          Size {i.size_snapshot} · {i.color_snapshot} × {i.quantity} ({formatMoney(i.unit_price)} / sp)
+                        </span>
+                      </div>
+                    </div>
+                    <strong className="tabular-nums" style={{ color: '#0f172a', whiteSpace: 'nowrap' }}>
+                      {formatMoney(i.subtotal)}
                     </strong>
-                    <span style={{ color: 'var(--color-text-muted)' }}>
-                      SKU {i.sku_snapshot} · {i.size_snapshot} · {i.color_snapshot} × {i.quantity} (
-                      {formatMoney(i.unit_price)} / sp)
-                    </span>
                   </div>
-                  <strong>{formatMoney(i.subtotal)}</strong>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
-            <div className="cm-summary-rows">
+            <div className="cm-summary-rows" style={{ marginTop: '0.75rem' }}>
               <div className="cm-summary-row">
                 <span>Tạm tính</span>
-                <strong>{formatMoney(order.subtotal)}</strong>
+                <strong className="tabular-nums">{formatMoney(order.subtotal)}</strong>
               </div>
               <div className="cm-summary-row">
                 <span>Phí giao hàng</span>
-                <strong>{formatMoney(order.shipping_fee)}</strong>
+                <strong className="tabular-nums">{formatMoney(order.shipping_fee)}</strong>
               </div>
               <div className="cm-summary-row">
                 <span>Giảm giá</span>
-                <strong>{formatMoney(order.discount_amount)}</strong>
+                <strong className="tabular-nums">{formatMoney(order.discount_amount)}</strong>
               </div>
             </div>
-            <div className="cm-summary-total">
+            <div className="cm-summary-total" style={{ marginTop: '0.65rem', paddingTop: '0.75rem', borderTop: '1px solid #cbd5e1' }}>
               <span>Tổng cộng</span>
-              <span>{formatMoney(order.total_amount)}</span>
+              <span className="tabular-nums" style={{ color: '#0f172a' }}>{formatMoney(order.total_amount)}</span>
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            <div>
-              <h3 style={{ margin: '0 0 0.5rem', fontSize: '0.9375rem' }}>Địa chỉ giao hàng</h3>
-              <p style={{ margin: 0, fontSize: '0.875rem', lineHeight: 1.6, color: 'var(--color-text-secondary)' }}>
-                <strong style={{ color: 'var(--color-text-primary)' }}>{a.recipient_name}</strong> · {a.phone}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div style={{ padding: '1rem 1.15rem', borderRadius: '12px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+              <h3 style={{ margin: '0 0 0.55rem', fontSize: '0.92rem', fontWeight: 700, color: '#0f172a' }}>
+                Địa chỉ giao hàng
+              </h3>
+              <p style={{ margin: 0, fontSize: '0.86rem', lineHeight: 1.6, color: '#475569' }}>
+                <strong style={{ color: '#0f172a' }}>{a.recipient_name}</strong> · <span className="tabular-nums">{a.phone}</span>
                 <br />
                 {a.address_detail}, {a.ward}, {a.district}, {a.province}
               </p>
               {order.customer_note ? (
-                <p style={{ margin: '0.5rem 0 0', fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>
+                <p style={{ margin: '0.5rem 0 0', fontSize: '0.8rem', color: '#64748b' }}>
                   Ghi chú: {order.customer_note}
                 </p>
               ) : null}
             </div>
 
             {order.history.length > 0 ? (
-              <div>
-                <h3 style={{ margin: '0 0 0.625rem', fontSize: '0.9375rem' }}>Lịch sử trạng thái</h3>
+              <div style={{ padding: '1rem 1.15rem', borderRadius: '12px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                <h3 style={{ margin: '0 0 0.65rem', fontSize: '0.92rem', fontWeight: 700, color: '#0f172a' }}>
+                  Lịch sử trạng thái
+                </h3>
                 <ul className="cm-timeline">
                   {order.history.map((h, i) => (
                     <li key={`${h.created_at}-${i}`}>
@@ -1327,7 +1838,8 @@ function OrderDetails({
               </div>
             ) : null}
 
-            {order.order_status === 'pending' ? (
+            {['pending', 'confirmed', 'packing'].includes(order.order_status) &&
+            order.payment_status !== 'paid' ? (
               <div>
                 <button
                   type="button"
@@ -1342,6 +1854,14 @@ function OrderDetails({
           </div>
         </div>
       </div>
+
+      {order.order_status !== 'pending' && order.order_status !== 'cancelled' ? (
+        <>
+          <ShipmentPanel key={order.id} orderId={order.id} orderStatus={order.order_status} />
+          <ReturnPanel key={`return-${order.id}`} order={order} />
+          <CustomerRefunds key={`refund-${order.id}`} orderId={order.id} />
+        </>
+      ) : null}
     </div>
   );
 }

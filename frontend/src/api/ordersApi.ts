@@ -3,8 +3,16 @@ import { privateFetch } from './privateClient';
 import { Money, parseMoney } from './money';
 
 export type OrderStatus = 'pending' | 'confirmed' | 'packing' | 'shipping' | 'delivered' | 'cancelled';
-export interface CheckoutPreviewRequest { address_id: string; customer_note?: string | null; voucher_code?: string }
-export interface CreateOrderRequest extends CheckoutPreviewRequest { cart_snapshot?: string }
+export interface CheckoutPreviewRequest {
+  address_id: string;
+  customer_note?: string | null;
+  voucher_code?: string;
+  selected_item_ids?: string[];
+}
+export interface CreateOrderRequest extends CheckoutPreviewRequest {
+  cart_snapshot?: string;
+  payment_method?: 'cod' | 'online';
+}
 export interface ShippingSnapshot {
   recipient_name: string; phone: string; province: string; district: string; ward: string; address_detail: string;
 }
@@ -15,7 +23,7 @@ export interface CheckoutPreviewResponse {
   promotion_snapshot?: { code: string; discount_amount: Money } | null;
 }
 export interface OrderItemSnapshot {
-  id: string; variant_id: string; product_name_snapshot: string; sku_snapshot: string; size_snapshot: string;
+  id: string; variant_id: string; product_id?: string | null; product_image?: string | null; product_name_snapshot: string; sku_snapshot: string; size_snapshot: string;
   color_snapshot: string; unit_price: Money; quantity: number; subtotal: Money;
 }
 export interface OrderHistoryItem { old_status: OrderStatus | null; new_status: OrderStatus; changed_by: string | null; note: string | null; created_at: string }
@@ -24,7 +32,11 @@ export interface OrderSummary {
   shipping_fee: Money; discount_amount: Money; total_amount: Money; created_at: string; updated_at: string;
 }
 export interface OrderDetail extends OrderSummary {
-  shipping_address_snapshot: ShippingSnapshot; customer_note: string | null; items: OrderItemSnapshot[]; history: OrderHistoryItem[];
+  shipping_address_snapshot: ShippingSnapshot;
+  customer_note: string | null;
+  reviewed_product_ids?: string[];
+  items: OrderItemSnapshot[];
+  history: OrderHistoryItem[];
 }
 export interface OrderListResponse { items: OrderDetail[]; total: number; page: number; page_size: number }
 export interface AdminOrderFilters {

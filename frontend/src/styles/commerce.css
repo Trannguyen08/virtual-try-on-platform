@@ -157,7 +157,8 @@
 /* Cart Item Card */
 .cm-cart-item {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: auto 96px minmax(0, 1fr);
+  align-items: start;
   gap: 1.125rem;
   padding: 1.25rem;
   background-color: var(--color-surface);
