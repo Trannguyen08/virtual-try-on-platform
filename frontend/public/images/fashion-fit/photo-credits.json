@@ -1,4 +1,56 @@
 {
+  "studio-tshirt-raglan": {
+    "title": "Woman wearing a raglan-sleeve T-shirt",
+    "source_url": "https://www.pexels.com/photo/close-up-photo-of-smiling-woman-in-white-and-black-raglan-3-4-sleeved-t-shirt-standing-by-white-wall-2218210/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "author": "Ariel Paredes",
+    "media_type": "reference_style_photo",
+    "local_url": "/images/fashion-fit/originals/studio-tshirt-raglan.jpg",
+    "original_file": "frontend/public/images/fashion-fit/originals/studio-tshirt-raglan.jpg",
+    "original_sha256": "278d28a6044e9ed615be1433bccd7861ca84be073ea538e7a450f41d51a4a699",
+    "modifications": "Pexels image delivery resized to 900px; reference photo, not the exact VTO Studio garment",
+    "view": "three-quarter-sleeve raglan reference"
+  },
+  "studio-shirt-slim-fit": {
+    "title": "Man wearing a fitted white button-up shirt",
+    "source_url": "https://www.pexels.com/photo/a-man-in-white-long-sleeve-button-up-shirt-8973545/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "author": "Ilyas Chabli",
+    "media_type": "reference_style_photo",
+    "local_url": "/images/fashion-fit/originals/studio-shirt-slim-fit.jpg",
+    "original_file": "frontend/public/images/fashion-fit/originals/studio-shirt-slim-fit.jpg",
+    "original_sha256": "6abae461e4ff3c8fea39c90c835de45f0dc342161acd6bedde12c48a13fc9793",
+    "modifications": "Pexels image delivery resized to 900px; reference photo, not the exact VTO Studio garment",
+    "view": "front worn reference"
+  },
+  "studio-shirt-cuban-collar": {
+    "title": "Man wearing a short-sleeve camp-collar shirt",
+    "source_url": "https://www.pexels.com/photo/close-up-of-man-in-white-shirt-17251204/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "author": "Bùi Hoàng Long",
+    "media_type": "reference_style_photo",
+    "local_url": "/images/fashion-fit/originals/studio-shirt-cuban-collar.jpg",
+    "original_file": "frontend/public/images/fashion-fit/originals/studio-shirt-cuban-collar.jpg",
+    "original_sha256": "920189c8002d9c26bc3ed99eb66bbeb7e52eead1eba71d25f9d55c1f76363e4d",
+    "modifications": "Pexels image delivery resized to 900px; reference photo, not the exact VTO Studio garment",
+    "view": "front worn reference"
+  },
+  "studio-shirt-mandarin-collar": {
+    "title": "Man wearing a dark band-collar shirt",
+    "source_url": "https://www.pexels.com/photo/serene-man-in-blue-shirt-against-brick-wall-25741313/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "author": "Hera g",
+    "media_type": "reference_style_photo",
+    "local_url": "/images/fashion-fit/originals/studio-shirt-mandarin-collar.jpg",
+    "original_file": "frontend/public/images/fashion-fit/originals/studio-shirt-mandarin-collar.jpg",
+    "original_sha256": "4b54744f62a85571ea0b2f40a1072de99d37a545ffa6b769f5082d36e40c6da9",
+    "modifications": "Pexels image delivery resized to 900px; reference photo, not the exact VTO Studio garment",
+    "view": "front worn reference"
+  },
   "studio-tshirt-slim-fit": {
     "title": "File:Ambigram Ideal, polysymmetrical logo printed on a green T-shirt.jpg",
     "source_url": "https://commons.wikimedia.org/wiki/File:Ambigram_Ideal,_polysymmetrical_logo_printed_on_a_green_T-shirt.jpg",

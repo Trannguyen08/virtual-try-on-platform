@@ -25,9 +25,9 @@
   },
   {
     "product_id": "studio-tshirt-raglan",
-    "status": "awaiting_matching_licensed_photo",
-    "source": null,
-    "missing_reason": "No reviewed licensed photograph of the complete matching design is available locally. Some candidates are drawings, cropped details or have a different neckline/sleeve cut; stock downloads also returned 403. Do not substitute an incorrect garment. Render retained only as secondary preview."
+    "status": "reference_style_photo",
+    "source": "https://www.pexels.com/photo/close-up-photo-of-smiling-woman-in-white-and-black-raglan-3-4-sleeved-t-shirt-standing-by-white-wall-2218210/",
+    "missing_reason": "Exact product photo unavailable; grid uses a licensed raglan style reference with longer sleeves."
   },
   {
     "product_id": "studio-tshirt-longline",
@@ -43,9 +43,9 @@
   },
   {
     "product_id": "studio-shirt-slim-fit",
-    "status": "awaiting_matching_licensed_photo",
-    "source": null,
-    "missing_reason": "No reviewed licensed photograph of the complete matching design is available locally. Some candidates are drawings, cropped details or have a different neckline/sleeve cut; stock downloads also returned 403. Do not substitute an incorrect garment. Render retained only as secondary preview."
+    "status": "reference_style_photo",
+    "source": "https://www.pexels.com/photo/a-man-in-white-long-sleeve-button-up-shirt-8973545/",
+    "missing_reason": "Exact product photo unavailable; grid uses a licensed slim shirt style reference."
   },
   {
     "product_id": "studio-shirt-short-sleeve",
@@ -55,15 +55,15 @@
   },
   {
     "product_id": "studio-shirt-cuban-collar",
-    "status": "awaiting_matching_licensed_photo",
-    "source": null,
-    "missing_reason": "No reviewed licensed photograph of the complete matching design is available locally. Some candidates are drawings, cropped details or have a different neckline/sleeve cut; stock downloads also returned 403. Do not substitute an incorrect garment. Render retained only as secondary preview."
+    "status": "reference_style_photo",
+    "source": "https://www.pexels.com/photo/close-up-of-man-in-white-shirt-17251204/",
+    "missing_reason": "Exact product photo unavailable; grid uses a licensed camp-collar style reference in a different color."
   },
   {
     "product_id": "studio-shirt-mandarin-collar",
-    "status": "awaiting_matching_licensed_photo",
-    "source": null,
-    "missing_reason": "No reviewed licensed photograph of the complete matching design is available locally. Some candidates are drawings, cropped details or have a different neckline/sleeve cut; stock downloads also returned 403. Do not substitute an incorrect garment. Render retained only as secondary preview."
+    "status": "reference_style_photo",
+    "source": "https://www.pexels.com/photo/serene-man-in-blue-shirt-against-brick-wall-25741313/",
+    "missing_reason": "Exact product photo unavailable; grid uses a licensed band-collar style reference with a longer hem."
   },
   {
     "product_id": "studio-shirt-oversized",

@@ -122,12 +122,21 @@ export function demoProductIllustration(product: Product): string {
 }
 
 export function setProductImageFallback(image: HTMLImageElement, product: Product): void {
-  const fallback = productFallbackImage(product);
+  const customThumbnail = product.isCustom
+    ? product.customGlbUrl?.replace(/\/model\.glb(?:\?.*)?$/, '/thumbnail.png')
+    : undefined;
   if (image.dataset.fallbackProductId !== product.id) {
     image.dataset.fallbackProductId = product.id;
-    delete image.dataset.fallbackApplied;
+    image.dataset.fallbackIndex = '0';
   }
-  if (image.dataset.fallbackApplied === 'true' || image.src.endsWith(fallback)) return;
-  image.dataset.fallbackApplied = 'true';
-  image.src = fallback;
+  const fallbacks = [product.imageUrl, customThumbnail, productFallbackImage(product)]
+    .filter((url): url is string => Boolean(url) && url !== product.customGlbUrl);
+  let index = Number(image.dataset.fallbackIndex || 0);
+  while (index < fallbacks.length) {
+    const fallback = fallbacks[index++];
+    if (new URL(fallback, window.location.href).href === image.src) continue;
+    image.dataset.fallbackIndex = String(index);
+    image.src = fallback;
+    return;
+  }
 }

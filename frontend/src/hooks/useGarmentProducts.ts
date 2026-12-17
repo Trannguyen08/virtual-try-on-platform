@@ -94,7 +94,7 @@ async function fetchCatalogDeduped(): Promise<CatalogResult> {
   inflightCatalogPromise = (async () => {
     try {
       const res = await fetch(`${API_BASE_URL}/api/v1/products`);
-      const credits: Record<string, { author?: string; license?: string; source_url?: string; preview_3d_url?: string; view?: string }> = await fetch('/images/fashion-fit/photo-credits.json')
+      const credits: Record<string, { author?: string; license?: string; source_url?: string; original_file?: string; preview_3d_url?: string; view?: string }> = await fetch('/images/fashion-fit/photo-credits.json')
         .then((response) => (response.ok ? response.json() : {}))
         .catch(() => ({}));
       if (res.ok) {
@@ -112,6 +112,15 @@ async function fetchCatalogDeduped(): Promise<CatalogResult> {
               : presentation?.asset3dId || item.asset_3d_id;
             const category = item.category === 'tshirt' ? 't_shirt' : item.category;
             const illustrativeProductImage = shouldIllustrateMissingDemoImage(item.name, String(item.id), item.image_url);
+            const isStudioProduct = String(item.id).startsWith('studio-');
+            const catalogImage = resolveProductImageUrl(item.image_url);
+            const collectionPreview = `/images/fashion-fit/collection/${item.id}.png`;
+            const displayImage = isStudioProduct && (!catalogImage || catalogImage.includes('/photo-pending.svg'))
+              ? collectionPreview
+              : catalogImage;
+            const gridImageUrl = photo?.original_file
+              ? `/images/fashion-fit/originals/${item.id}.jpg`
+              : displayImage;
             return {
               id: item.id,
               name: item.name,
@@ -119,7 +128,7 @@ async function fetchCatalogDeduped(): Promise<CatalogResult> {
               category,
               categoryLabel: labels[category as Product['category']] || 'Trang phục',
               tagline: String(item.id).startsWith('studio-')
-                ? `${item.brand} • ${item.material} • ${photo ? 'Ảnh chụp tham khảo' : 'Bản thiết kế 3D'}`
+                ? `${item.brand} • ${item.material}`
                 : presentation?.disable3dAsset
                   ? `${item.brand} • Chưa có mô hình 3D váy`
                   : `${item.brand} • ${item.material}`,
@@ -135,7 +144,8 @@ async function fetchCatalogDeduped(): Promise<CatalogResult> {
                     category,
                     colors: item.colors?.length ? item.colors : [{ name: 'Demo', hex: '#54788a' }],
                   } as Product)
-                : resolveProductImageUrl(item.image_url) || presentation?.imageUrl || '/images/mpfb-tshirt.svg',
+                : displayImage || presentation?.imageUrl || '/images/mpfb-tshirt.svg',
+              gridImageUrl,
               gender: item.gender || 'unisex',
               sizes: item.available_sizes || ['S', 'M', 'L'],
               colors: item.colors?.length ? item.colors : [{ name: 'Mặc định', hex: '#ffffff' }],

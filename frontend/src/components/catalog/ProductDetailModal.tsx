@@ -255,9 +255,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         <div className="pdm-grid">
           <div className="pdm-media-col">
             <div className="pdm-image-stage">
-              {product.imageUrl ? (
+              {(product.gridImageUrl || product.imageUrl) ? (
                 <img
-                  src={product.imageUrl}
+                  src={product.gridImageUrl || product.imageUrl}
                   alt={product.name}
                   className={product.fittingMode ? 'is-contain' : undefined}
                 />
@@ -287,7 +287,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               ) : null}
               {product.author ? (
                 <div className="pdm-spec-cell">
-                  <span className="pdm-spec-label">Nguồn 3D</span>
+                  <span className="pdm-spec-label">Nguồn ảnh</span>
                   <span className="pdm-spec-value">
                     {product.author}{product.license ? ` (${product.license})` : ''}
                   </span>
