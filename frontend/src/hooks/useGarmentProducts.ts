@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { API_BASE_URL } from '../api/config';
-import { bodyBuilderApi } from '../api/bodyBuilderApi';
 import { Product } from '../data/mockProducts';
 import { customGarmentStorage } from '../services/customGarmentStorage';
 import { demoProductIllustration, PRODUCT_PRESENTATION, shouldIllustrateMissingDemoImage } from '../data/garmentPresentation';
@@ -94,7 +93,7 @@ async function fetchCatalogDeduped(): Promise<CatalogResult> {
   inflightCatalogPromise = (async () => {
     try {
       const res = await fetch(`${API_BASE_URL}/api/v1/products`);
-      const credits: Record<string, { author?: string; license?: string; source_url?: string; preview_3d_url?: string; view?: string }> = await fetch('/images/fashion-fit/photo-credits.json')
+      const credits: Record<string, { author?: string; license?: string; source_url?: string; original_file?: string; preview_3d_url?: string; view?: string }> = await fetch('/images/fashion-fit/photo-credits.json')
         .then((response) => (response.ok ? response.json() : {}))
         .catch(() => ({}));
       if (res.ok) {
@@ -112,6 +111,15 @@ async function fetchCatalogDeduped(): Promise<CatalogResult> {
               : presentation?.asset3dId || item.asset_3d_id;
             const category = item.category === 'tshirt' ? 't_shirt' : item.category;
             const illustrativeProductImage = shouldIllustrateMissingDemoImage(item.name, String(item.id), item.image_url);
+            const isStudioProduct = String(item.id).startsWith('studio-');
+            const catalogImage = resolveProductImageUrl(item.image_url);
+            const collectionPreview = `/images/fashion-fit/collection/${item.id}.png`;
+            const displayImage = isStudioProduct && (!catalogImage || catalogImage.includes('/photo-pending.svg'))
+              ? collectionPreview
+              : catalogImage;
+            const gridImageUrl = photo?.original_file
+              ? `/images/fashion-fit/originals/${item.id}.jpg`
+              : displayImage;
             return {
               id: item.id,
               name: item.name,
@@ -119,7 +127,7 @@ async function fetchCatalogDeduped(): Promise<CatalogResult> {
               category,
               categoryLabel: labels[category as Product['category']] || 'Trang phục',
               tagline: String(item.id).startsWith('studio-')
-                ? `${item.brand} • ${item.material} • ${photo ? 'Ảnh chụp tham khảo' : 'Bản thiết kế 3D'}`
+                ? `${item.brand} • ${item.material}`
                 : presentation?.disable3dAsset
                   ? `${item.brand} • Chưa có mô hình 3D váy`
                   : `${item.brand} • ${item.material}`,
@@ -135,7 +143,8 @@ async function fetchCatalogDeduped(): Promise<CatalogResult> {
                     category,
                     colors: item.colors?.length ? item.colors : [{ name: 'Demo', hex: '#54788a' }],
                   } as Product)
-                : resolveProductImageUrl(item.image_url) || presentation?.imageUrl || '/images/mpfb-tshirt.svg',
+                : displayImage || presentation?.imageUrl || '/images/mpfb-tshirt.svg',
+              gridImageUrl,
               gender: item.gender || 'unisex',
               sizes: item.available_sizes || ['S', 'M', 'L'],
               colors: item.colors?.length ? item.colors : [{ name: 'Mặc định', hex: '#ffffff' }],
@@ -166,51 +175,17 @@ async function fetchCatalogDeduped(): Promise<CatalogResult> {
         }
       }
     } catch (err) {
-      console.warn('Không thể nạp từ /api/v1/products, chuyển sang fallback MakeHuman:', err);
+      console.warn('Không thể nạp Catalog từ /api/v1/products:', err);
     }
 
-    try {
-      const entries = await bodyBuilderApi.garments();
-      const ready: Product[] = entries
-        .filter((item) => item.available && (!item.assets || item.assets.length === 1))
-        .sort((a, b) => Number(b.collection === 'makehuman-20') - Number(a.collection === 'makehuman-20'))
-        .map((item): Product => ({
-          id: item.id,
-          name: item.name,
-          category: item.category,
-          categoryLabel: labels[item.category],
-          tagline: item.mode === 'reference_alignment'
-            ? 'Căn theo chiều cao • giữ tư thế gốc'
-            : item.thumbnail_url
-              ? 'MakeHuman Community • ảnh asset gốc'
-              : 'Refit theo body • ảnh biểu tượng',
-          price: '0',
-          material: 'Chất liệu gốc của asset',
-          imageUrl: item.thumbnail_url || (item.category === 'pants' ? '/images/mpfb-pants.svg' : '/images/mpfb-tshirt.svg'),
-          gender: item.gender || 'unisex',
-          sizes: item.sizes,
-          colors: [{ name: 'Chất liệu gốc', hex: '#ffffff' }],
-          fittingMode: item.mode,
-          isNew: true,
-          author: item.author,
-          license: item.license,
-          sourceUrl: item.source?.startsWith('https://') ? item.source : undefined,
-          collection: item.collection,
-        }));
-      const result: CatalogResult = {
-        items: ready,
-        status: `Có ${ready.length} mẫu sẵn sàng từ kho trang phục.`,
-      };
-      cachedCatalog = result;
-      return result;
-    } catch {
-      return {
-        items: [],
-        status: 'Không tải được danh sách trang phục. Vui lòng thử lại sau.',
-      };
-    } finally {
-      inflightCatalogPromise = null;
-    }
+    // Catalog data is owned by the commerce API. Falling back to the Body Builder
+    // garment inventory silently shows obsolete MakeHuman items after API failures.
+    inflightCatalogPromise = null;
+    return {
+      items: [],
+      status: 'Không tải được Catalog từ API. Kiểm tra kết nối backend và dữ liệu Studio.',
+    };
+
   })();
 
   return inflightCatalogPromise;

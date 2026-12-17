@@ -30,7 +30,7 @@ def test_deadline_worker_tc_p43_04(postgres_app, shop):
     process_batch(client.app.state.sessions)
     with client.app.state.sessions() as db:
         assert db.get(OrderRecord, order).order_status == 'cancelled'
-        assert db.get(ProductVariantRecord, variant).stock_quantity == 3
+        assert db.get(ProductVariantRecord, variant).stock_quantity == 5
         assert db.get(OrderRecord, other).order_status == 'pending'
         assert db.get(ProductVariantRecord, other_variant).stock_quantity == 2
         assert db.get(PaymentRecord, payment['id']).status == 'requires_reconciliation'

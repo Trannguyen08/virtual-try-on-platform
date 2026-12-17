@@ -13,6 +13,7 @@ export interface Product {
   sizeChart?: Record<string, Record<string, number>>;
   chartProductId?: string;
   imageUrl: string;
+  gridImageUrl?: string;
   gender: 'womenswear' | 'menswear' | 'unisex';
   sizes: string[];
   colors: { name: string; hex: string }[];
