@@ -22,8 +22,8 @@ export const customGarmentStorage = {
       if (!raw) return [];
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed)) return [];
-      // Older uploads may point at an opaque front image, a persistent data URL,
-      // or an expired blob: URL. The generated thumbnail is the alpha cutout.
+      // The generated front image preserves the uploaded garment appearance.
+      // Older persisted blob URLs expire when the page is reloaded.
       let repaired = false;
       const products = parsed.map((product: Product) => {
         const normalizedProduct: Product = {
@@ -34,15 +34,15 @@ export const customGarmentStorage = {
               ? undefined
               : normalizeLegacyMoney(product.originalPrice),
         };
-        const thumbnail = normalizedProduct.customGlbUrl?.replace(/\/model\.glb(?:\?.*)?$/, '/thumbnail.png');
-        if (!thumbnail || thumbnail === normalizedProduct.customGlbUrl) return normalizedProduct;
-        const generatedPreview = (url: string | undefined) => Boolean(
-          url?.startsWith('blob:') || url?.startsWith('data:image/')
-          || /\/garment3d\/artifacts\/[^/]+\/(front|thumbnail)\.png$/.test(url || ''),
+        const front = normalizedProduct.customGlbUrl?.replace(/\/model\.glb(?:\?.*)?$/, '/front.png');
+        if (!front || front === normalizedProduct.customGlbUrl) return normalizedProduct;
+        const needsRestoredPreview = (url: string | undefined) => Boolean(
+          url?.startsWith('blob:')
+          || /\/garment3d\/artifacts\/[^/]+\/thumbnail\.png$/.test(url || ''),
         );
-        const imageUrl = generatedPreview(normalizedProduct.imageUrl) ? thumbnail : normalizedProduct.imageUrl;
-        const customTextureUrl = generatedPreview(normalizedProduct.customTextureUrl)
-          ? thumbnail : normalizedProduct.customTextureUrl;
+        const imageUrl = needsRestoredPreview(normalizedProduct.imageUrl) ? front : normalizedProduct.imageUrl;
+        const customTextureUrl = needsRestoredPreview(normalizedProduct.customTextureUrl)
+          ? front : normalizedProduct.customTextureUrl;
         if (imageUrl === normalizedProduct.imageUrl && customTextureUrl === normalizedProduct.customTextureUrl) {
           return normalizedProduct;
         }

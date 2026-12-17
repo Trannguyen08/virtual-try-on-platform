@@ -2,6 +2,7 @@ import React from 'react';
 import { Eye, Sparkles } from 'lucide-react';
 import { compareMoney, formatMoney, parseMoney } from '../../api/money';
 import { Product } from '../../data/mockProducts';
+import { setProductImageFallback } from '../../data/garmentPresentation';
 
 interface ProductCardProps {
   product: Product;
@@ -50,12 +51,13 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
           aria-label={`Xem chi tiết ${product.name}`}
         >
           <img
-            src={product.imageUrl}
+            src={product.gridImageUrl || product.imageUrl}
             alt={product.name}
             loading="lazy"
             width={360}
             height={480}
             className={product.fittingMode ? 'is-contain' : undefined}
+            onError={(event) => setProductImageFallback(event.currentTarget, product)}
           />
         </button>
 
