@@ -2,6 +2,8 @@
 pandas>=2.2.0
 scikit-learn>=1.4.0
 joblib>=1.4.0
+networkx>=3.0
+rtree>=1.2.0
 pytest>=8,<10
 httpx>=0.27,<1
 ruff>=0.11,<1
