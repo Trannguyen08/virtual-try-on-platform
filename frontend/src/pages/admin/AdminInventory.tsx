@@ -10,6 +10,34 @@ import {
 import { formatMoney } from '../../api/money';
 import { useToast } from '../../context/ToastContext';
 import { AdminPagination } from './AdminPagination';
+import { WarehouseCashflowTab, WarehouseLedgerTab, WarehouseReceiptsTab } from './AdminWarehousePanels';
+
+type WarehouseSubTab = 'stock' | 'receipts' | 'ledger' | 'cashflow';
+
+function readInitialSubTab(): WarehouseSubTab {
+  const params = new URLSearchParams(window.location.search);
+  const t = params.get('tab');
+  if (t === 'receipts' || t === 'ledger' || t === 'cashflow' || t === 'stock') return t;
+  return 'stock';
+}
+
+function readInitialPage(): number {
+  const params = new URLSearchParams(window.location.search);
+  const p = Number(params.get('page'));
+  return Number.isFinite(p) && p >= 1 ? Math.floor(p) : 1;
+}
+
+function syncWarehouseUrl(tab: WarehouseSubTab, pageNum: number): void {
+  const params = new URLSearchParams();
+  params.set('tab', tab);
+  if (tab !== 'cashflow' && pageNum > 1) {
+    params.set('page', String(pageNum));
+  }
+  const nextUrl = `/admin/inventory?${params.toString()}`;
+  if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+    window.history.replaceState(null, '', nextUrl);
+  }
+}
 
 export const AdminInventory: React.FC<{
   canEditSku?: boolean;
@@ -17,10 +45,11 @@ export const AdminInventory: React.FC<{
   initialLowStock?: boolean;
 }> = ({ canEditSku = false, canAdjust = false, initialLowStock = false }) => {
   const { showToast } = useToast();
+  const [subTab, setSubTab] = useState<WarehouseSubTab>(readInitialSubTab);
   const [items, setItems] = useState<AdminInventoryItem[]>([]);
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState<number>(readInitialPage);
   const [search, setSearch] = useState('');
   const [lowStockOnly, setLowStockOnly] = useState(initialLowStock);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -36,6 +65,10 @@ export const AdminInventory: React.FC<{
     setLowStockOnly(initialLowStock);
     setPage(1);
   }, [initialLowStock]);
+
+  useEffect(() => {
+    syncWarehouseUrl(subTab, subTab === 'stock' ? page : 1);
+  }, [subTab, page]);
 
   // Variant create/edit modal
   const [variantModalOpen, setVariantModalOpen] = useState(false);
@@ -275,26 +308,69 @@ export const AdminInventory: React.FC<{
     <div className="adm-panel">
       <div className="adm-panel-head">
         <div>
-          <h2 className="adm-panel-title">Quản lý Kho & Biến thể (SKU)</h2>
+          <h2 className="adm-panel-title">Quản lý Kho hàng, Lô Nhập/Xuất & Dòng tiền</h2>
           <p className="adm-panel-sub">
-            Theo dõi tồn kho theo từng size/màu, nhập-xuất kho có ghi nhận lý do và xem lịch sử biến động.
+            Theo dõi tồn kho SKU, lập phiếu nhập/xuất theo lô (hỗ trợ Excel), sổ cái biến động và dòng tiền kho.
           </p>
         </div>
-        <div className="adm-actions">
-          <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={() => void handleExportCsv()} disabled={!items.length || exportingCsv}>
-            <Download size={14} aria-hidden="true" />
-            <span>{exportingCsv ? 'Đang xuất…' : 'Xuất CSV'}</span>
-          </button>
-          <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={() => void load()} disabled={loading}>
-            <RefreshCw size={14} aria-hidden="true" />
-            <span>Làm mới</span>
-          </button>
-          {canEditSku && <button type="button" className="ds-btn ds-btn--primary ds-btn--sm" onClick={openCreateVariant}>
-            <Plus size={14} aria-hidden="true" />
-            <span>Thêm SKU</span>
-          </button>}
-        </div>
+        {subTab === 'stock' ? (
+          <div className="adm-actions">
+            <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={() => void handleExportCsv()} disabled={!items.length || exportingCsv}>
+              <Download size={14} aria-hidden="true" />
+              <span>{exportingCsv ? 'Đang xuất…' : 'Xuất CSV'}</span>
+            </button>
+            <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={() => void load()} disabled={loading}>
+              <RefreshCw size={14} aria-hidden="true" />
+              <span>Làm mới</span>
+            </button>
+            {canEditSku && <button type="button" className="ds-btn ds-btn--primary ds-btn--sm" onClick={openCreateVariant}>
+              <Plus size={14} aria-hidden="true" />
+              <span>Thêm SKU</span>
+            </button>}
+          </div>
+        ) : null}
       </div>
+
+      <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '1rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.75rem' }}>
+        {(
+          [
+            ['stock', 'Tồn kho & Biến thể'],
+            ['receipts', 'Phiếu Nhập / Xuất (Lô)'],
+            ['ledger', 'Sổ cái Nhập – Xuất'],
+            ['cashflow', 'Dòng tiền & Giá trị kho'],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            data-testid={`warehouse-subtab-${key}`}
+            className={`ds-btn ds-btn--sm ${subTab === key ? 'ds-btn--primary' : 'ds-btn--secondary'}`}
+            onClick={() => {
+              setSubTab(key);
+              syncWarehouseUrl(key, 1);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {subTab === 'receipts' ? (
+        <WarehouseReceiptsTab
+          canWrite={canAdjust}
+          onStockMutated={() => void load()}
+          onPageSync={(p) => syncWarehouseUrl('receipts', p)}
+        />
+      ) : null}
+
+      {subTab === 'ledger' ? (
+        <WarehouseLedgerTab onPageSync={(p) => syncWarehouseUrl('ledger', p)} />
+      ) : null}
+
+      {subTab === 'cashflow' ? <WarehouseCashflowTab /> : null}
+
+      {subTab === 'stock' ? (
+        <>
 
       <div className="adm-toolbar">
         <div className="adm-search-wrap">
@@ -326,34 +402,36 @@ export const AdminInventory: React.FC<{
         </label>
       </div>
 
-      {canAdjust && selectedIds.length > 0 ? (
-        <div className="adm-bulk-bar">
-          <span>
-            Đã chọn <strong>{selectedIds.length}</strong> SKU
-          </span>
-          <div className="adm-actions">
-            <button
-              type="button"
-              className="ds-btn ds-btn--primary ds-btn--sm"
-              onClick={() => {
-                setBulkQty('20');
-                setBulkReason('Nhập kho hàng loạt');
-                setBulkModalOpen(true);
-              }}
-            >
-              <ArrowDownUp size={14} aria-hidden="true" />
-              <span>Nhập / Xuất hàng loạt ({selectedIds.length})</span>
-            </button>
-            <button
-              type="button"
-              className="ds-btn ds-btn--secondary ds-btn--sm"
-              onClick={() => setSelectedIds([])}
-            >
-              Bỏ chọn
-            </button>
-          </div>
-        </div>
-      ) : null}
+      <div
+        style={{
+          marginBottom: '0.75rem',
+          padding: '0.55rem 0.85rem',
+          borderRadius: 8,
+          background: '#f8fafc',
+          border: '1px solid #e2e8f0',
+          fontSize: '0.8rem',
+          color: '#475569',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '0.5rem',
+        }}
+      >
+        <span>
+          Tồn kho được cập nhật tự động qua <strong>Phiếu Nhập / Xuất (Lô)</strong> và đơn hàng (không sửa tay trực tiếp để đảm bảo đối soát dòng tiền).
+        </span>
+        <button
+          type="button"
+          className="ds-btn ds-btn--secondary ds-btn--sm"
+          onClick={() => {
+            setSubTab('receipts');
+            syncWarehouseUrl('receipts', 1);
+          }}
+        >
+          Mở Phiếu Nhập / Xuất →
+        </button>
+      </div>
 
       {error ? <p className="ds-alert ds-alert--error">{error}</p> : null}
 
@@ -366,16 +444,6 @@ export const AdminInventory: React.FC<{
           <table className="adm-table">
             <thead>
               <tr>
-                {canAdjust ? (
-                  <th style={{ width: 36, textAlign: 'center' }}>
-                    <input
-                      type="checkbox"
-                      aria-label="Chọn tất cả SKU trên trang"
-                      checked={allOnPageSelected}
-                      onChange={(e) => toggleSelectAllOnPage(e.target.checked)}
-                    />
-                  </th>
-                ) : null}
                 <th style={{ textAlign: 'left' }}>SKU</th>
                 <th style={{ textAlign: 'left' }}>Sản phẩm</th>
                 <th>Size / Màu</th>
@@ -397,16 +465,6 @@ export const AdminInventory: React.FC<{
                       : `${it.stock_quantity}`;
                 return (
                   <tr key={it.id}>
-                    {canAdjust ? (
-                      <td style={{ textAlign: 'center' }}>
-                        <input
-                          type="checkbox"
-                          aria-label={`Chọn ${it.sku}`}
-                          checked={selectedIds.includes(it.id)}
-                          onChange={() => toggleSelectOne(it.id)}
-                        />
-                      </td>
-                    ) : null}
                     <td style={{ textAlign: 'left' }}><code>{it.sku}</code></td>
                     <td style={{ textAlign: 'left' }}>
                       <div className="adm-user-name">{it.product_name || it.product_id}</div>
@@ -430,19 +488,6 @@ export const AdminInventory: React.FC<{
                     </td>
                     <td>
                       <div className="adm-actions">
-                        {canAdjust && <button
-                          type="button"
-                          className="adm-icon-btn success"
-                          onClick={() => {
-                            setAdjustTarget(it);
-                            setAdjustQty('10');
-                            setAdjustReason('Nhập kho bổ sung');
-                          }}
-                          title="Nhập / xuất kho"
-                          aria-label={`Điều chỉnh kho ${it.sku}`}
-                        >
-                          <ArrowDownUp className="vfit-svg-visible" size={15} />
-                        </button>}
                         <button
                           type="button"
                           className="adm-icon-btn"
@@ -729,6 +774,8 @@ export const AdminInventory: React.FC<{
             </div>
           </div>
         </div>
+      ) : null}
+        </>
       ) : null}
     </div>
   );

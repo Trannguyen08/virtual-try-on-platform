@@ -23,19 +23,38 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 1.25rem 0.85rem;
+  gap: 0.65rem;
+  padding: 0.95rem 0.85rem;
   box-sizing: border-box;
   position: sticky;
   top: 0;
   height: 100vh;
+  overflow: hidden;
   z-index: 40;
+}
+
+.adm-sidebar > div:first-child {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #334155 transparent;
+}
+
+.adm-sidebar > div:first-child::-webkit-scrollbar {
+  width: 4px;
+}
+
+.adm-sidebar > div:first-child::-webkit-scrollbar-thumb {
+  background-color: #334155;
+  border-radius: 999px;
 }
 
 .adm-brand {
   display: flex;
   align-items: center;
   gap: 0.7rem;
-  padding: 0.25rem 0.5rem 1.15rem;
+  padding: 0.15rem 0.5rem 0.85rem;
   border-bottom: 1px solid #1e293b;
 }
 
@@ -65,14 +84,14 @@
 }
 
 .adm-nav-group {
-  margin-top: 1.15rem;
+  margin-top: 0.85rem;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.16rem;
 }
 
 .adm-nav-label {
-  padding: 0 0.65rem 0.45rem;
+  padding: 0 0.65rem 0.35rem;
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -87,7 +106,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
-  padding: 0.62rem 0.75rem;
+  padding: 0.48rem 0.72rem;
   border-radius: 8px;
   border: none;
   background: transparent;
@@ -143,11 +162,12 @@
 }
 
 .adm-sidebar-footer {
+  flex-shrink: 0;
   border-top: 1px solid #1e293b;
-  padding-top: 0.9rem;
+  padding-top: 0.75rem;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.55rem;
 }
 
 .adm-profile-chip {

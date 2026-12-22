@@ -1,11 +1,12 @@
 """SQLAlchemy metadata. Binary assets live on disk; rows store safe references."""
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import (
     Boolean,
     BigInteger,
     CheckConstraint,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -82,6 +83,7 @@ class ProductVariantRecord(Base):
     size: Mapped[str] = mapped_column(String(32), nullable=False)
     color: Mapped[str] = mapped_column(String(120), nullable=False)
     price_override: Mapped[int | None] = mapped_column(BigInteger)
+    cost_price: Mapped[int | None] = mapped_column(BigInteger)
     stock_quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
@@ -100,6 +102,7 @@ class InventoryMovementRecord(Base):
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     balance_after: Mapped[int] = mapped_column(Integer, nullable=False)
     reason: Mapped[str] = mapped_column(String(255), nullable=False)
+    receipt_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
     __table_args__ = (
@@ -678,3 +681,42 @@ class StoreSettingsRecord(Base):
     banner_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     banner_text: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class WarehouseReceiptRecord(Base):
+    __tablename__ = "warehouse_receipts"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    receipt_code: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    supplier_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    batch_code: Mapped[str | None] = mapped_column(String(100))
+    receipt_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
+    total_quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    total_cost: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    payment_status: Mapped[str] = mapped_column(String(16), nullable=False, default="paid")
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    note: Mapped[str | None] = mapped_column(String(500))
+    created_by: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    __table_args__ = (
+        CheckConstraint("kind IN ('import', 'export')", name="ck_warehouse_receipt_kind"),
+        CheckConstraint("payment_status IN ('paid', 'unpaid')", name="ck_warehouse_receipt_payment"),
+        CheckConstraint("total_quantity > 0 AND total_cost >= 0", name="ck_warehouse_receipt_totals"),
+    )
+
+
+class WarehouseReceiptItemRecord(Base):
+    __tablename__ = "warehouse_receipt_items"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    receipt_id: Mapped[str] = mapped_column(ForeignKey("warehouse_receipts.id", ondelete="CASCADE"), nullable=False, index=True)
+    variant_id: Mapped[str] = mapped_column(ForeignKey("product_variants.id"), nullable=False, index=True)
+    sku_snapshot: Mapped[str] = mapped_column(String(100), nullable=False)
+    product_name_snapshot: Mapped[str] = mapped_column(String(255), nullable=False)
+    size_snapshot: Mapped[str] = mapped_column(String(32), nullable=False)
+    color_snapshot: Mapped[str] = mapped_column(String(120), nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    unit_cost: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    subtotal: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    __table_args__ = (
+        CheckConstraint("quantity > 0 AND unit_cost >= 0 AND subtotal = quantity * unit_cost", name="ck_warehouse_item_amounts"),
+    )
