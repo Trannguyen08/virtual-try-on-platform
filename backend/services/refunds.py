@@ -285,8 +285,20 @@ def record_manual_evidence(sessions, refund_id, actor_id, key, reference, transf
             raise AppException(409, 'INVALID_REFUND_TRANSITION', 'A processing COD refund is required')
         approval = db.scalar(select(RefundWorkflowEventRecord).where(RefundWorkflowEventRecord.refund_id == refund_id,
                                                                       RefundWorkflowEventRecord.new_status == 'approved'))
-        if not approval or approval.actor_id == actor_id:
-            raise AppException(403, 'INDEPENDENT_ACTOR_REQUIRED', 'A different actor from the approver must record evidence')
+        if not approval:
+            raise AppException(403, 'INDEPENDENT_ACTOR_REQUIRED', 'Refund must be approved before recording evidence')
+        if approval.actor_id == actor_id:
+            active_admins = int(
+                db.scalar(
+                    select(func.count(UserRecord.id)).where(
+                        UserRecord.role == 'admin',
+                        UserRecord.is_active.is_(True),
+                    )
+                )
+                or 0
+            )
+            if active_admins > 1:
+                raise AppException(403, 'INDEPENDENT_ACTOR_REQUIRED', 'A different actor from the approver must record evidence')
         if db.scalar(select(RefundEvidenceRecord.id).where(RefundEvidenceRecord.reference_hash == ref_hash)):
             raise AppException(409, 'EVIDENCE_REFERENCE_USED', 'Reference already recorded')
         db.add(RefundEvidenceRecord(id=str(uuid4()), refund_id=refund_id, recorded_by=actor_id,

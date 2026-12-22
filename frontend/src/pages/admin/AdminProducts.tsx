@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Download, Edit3, Eye, EyeOff, Plus, RefreshCw, Search, Star, Trash2, Upload, X } from 'lucide-react';
 import { AdminReviews } from './AdminReviews';
+import { AdminPagination } from './AdminPagination';
 import {
   adminApi,
   AdminProduct,
@@ -155,7 +156,7 @@ export const AdminProducts: React.FC<{ canWrite?: boolean }> = ({ canWrite = fal
   const [formError, setFormError] = useState('');
 
   useEffect(() => {
-    adminApi.list3DAssets().then(setAssets3d).catch(() => {});
+    adminApi.list3DAssets().then(setAssets3d).catch(() => { });
   }, []);
 
   const load = useCallback(async () => {
@@ -164,7 +165,7 @@ export const AdminProducts: React.FC<{ canWrite?: boolean }> = ({ canWrite = fal
     try {
       const data = await adminApi.listProducts({
         page,
-        page_size: 12,
+        page_size: 10,
         search: search.trim() || undefined,
         category: categoryFilter || undefined,
         is_active: activeFilter === 'all' ? undefined : activeFilter === 'active',
@@ -605,19 +606,7 @@ export const AdminProducts: React.FC<{ canWrite?: boolean }> = ({ canWrite = fal
         </div>
       )}
 
-      <div className="adm-pagination">
-        <div className="adm-pagination-info">
-          Tổng <strong>{total}</strong> sản phẩm · Trang <strong>{page}</strong> / {totalPages}
-        </div>
-        <div className="adm-pagination-controls">
-          <button type="button" className="adm-page-btn" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-            Trước
-          </button>
-          <button type="button" className="adm-page-btn" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-            Sau
-          </button>
-        </div>
-      </div>
+      <AdminPagination page={page} pageSize={10} total={total} disabled={loading} onPageChange={setPage} testId="admin-products-pagination" />
 
       {modalOpen ? (
         <div className="adm-modal-backdrop" role="dialog" aria-modal="true" aria-label={editingId ? 'Sửa sản phẩm' : 'Thêm sản phẩm'}>

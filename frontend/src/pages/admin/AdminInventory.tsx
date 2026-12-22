@@ -9,6 +9,7 @@ import {
 } from '../../api/adminApi';
 import { formatMoney } from '../../api/money';
 import { useToast } from '../../context/ToastContext';
+import { AdminPagination } from './AdminPagination';
 
 export const AdminInventory: React.FC<{
   canEditSku?: boolean;
@@ -64,7 +65,7 @@ export const AdminInventory: React.FC<{
     try {
       const data = await adminApi.listInventory({
         page,
-        page_size: 15,
+        page_size: 10,
         search: search.trim() || undefined,
         low_stock: lowStockOnly || undefined,
       });
@@ -470,19 +471,7 @@ export const AdminInventory: React.FC<{
         </div>
       )}
 
-      <div className="adm-pagination">
-        <div className="adm-pagination-info">
-          Tổng <strong>{total}</strong> SKU · Trang <strong>{page}</strong> / {totalPages}
-        </div>
-        <div className="adm-pagination-controls">
-          <button type="button" className="adm-page-btn" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-            Trước
-          </button>
-          <button type="button" className="adm-page-btn" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-            Sau
-          </button>
-        </div>
-      </div>
+      <AdminPagination page={page} pageSize={10} total={total} disabled={loading} onPageChange={setPage} testId="admin-inventory-pagination" />
 
       {/* Create / Edit Variant Modal */}
       {variantModalOpen ? (

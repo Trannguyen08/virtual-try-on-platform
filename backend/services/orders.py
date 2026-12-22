@@ -8,7 +8,7 @@ from backend.core.money import MAX_MONEY, money_string
 from backend.db.models import (OrderRecord, OrderItemRecord, OrderHistoryRecord, CartRecord, CartItemRecord,
     ProductVariantRecord, ProductRecord, ProductReviewRecord, UserAddressRecord, InventoryMovementRecord, AuthAuditLogRecord, PaymentRecord, PaymentEventRecord, utc_now)
 from backend.services.shopping import lock_user, price
-from backend.services.vouchers import quote_voucher
+from backend.services.vouchers import quote_vouchers
 from backend.db.models import VoucherRedemptionRecord, ShipmentRecord
 
 TRANSITIONS = {"pending": {"confirmed", "cancelled"}, "confirmed": {"packing", "cancelled"},
@@ -132,9 +132,10 @@ def preview(sessions, uid, payload, fee):
     with sessions.begin() as db:
         lock_user(db, uid)
         cart, rows, address, subtotal, warnings = build_checkout(db, uid, payload, fee)
-        _, promotion = quote_voucher(db, payload.voucher_code, uid, subtotal)
+        product_codes = getattr(payload, "product_voucher_codes", None)
+        _, promotion = quote_vouchers(db, payload.voucher_code, product_codes, uid, rows, subtotal)
         discount = int(promotion['discount_amount']) if promotion else 0
-        return {"items": [{"product_name": p.name, "sku": v.sku, "size": v.size, "color": v.color,
+        return {"items": [{"product_id": p.id, "product_name": p.name, "product_image": p.image_url, "sku": v.sku, "size": v.size, "color": v.color,
             "quantity": i.quantity, "unit_price": money_string(unit), "subtotal": money_string(i.quantity * unit)} for i, v, p, unit in rows],
             "shipping_address": address, "subtotal": money_string(subtotal), "shipping_fee": money_string(fee), "discount_amount": money_string(discount),
             "total_amount": money_string(subtotal + fee - discount), "warnings": warnings, "checkout_valid": True,
@@ -148,12 +149,15 @@ def create_order(sessions, uid, payload, key, fee):
         data.pop('cart_snapshot', None)  # Preserve idempotency of orders created before this contract.
     if data.get('voucher_code') is None:
         data.pop('voucher_code', None)  # Preserve hashes for all orders before voucher support.
+    if not data.get('product_voucher_codes'):
+        data.pop('product_voucher_codes', None)
     if data.get('selected_item_ids') is None:
         data.pop('selected_item_ids', None)
     if data.get('payment_method') == 'cod':
         data.pop('payment_method', None)
     digest = hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
     selected_ids = getattr(payload, "selected_item_ids", None)
+    product_codes = getattr(payload, "product_voucher_codes", None)
     pay_method = getattr(payload, "payment_method", "cod") or "cod"
     with sessions.begin() as db:
         lock_user(db, uid)
@@ -165,13 +169,13 @@ def create_order(sessions, uid, payload, key, fee):
         if not payload.cart_snapshot:
             fail('CART_SNAPSHOT_REQUIRED', 'Review checkout before placing an order', 422)
         promotion = None
-        if payload.voucher_code:
-            _, _, _, subtotal_before, _ = build_checkout(db, uid, payload, fee)
-            _, promotion = quote_voucher(db, payload.voucher_code, uid, subtotal_before)
+        if payload.voucher_code or product_codes:
+            _, rows_before, _, subtotal_before, _ = build_checkout(db, uid, payload, fee)
+            _, promotion = quote_vouchers(db, payload.voucher_code, product_codes, uid, rows_before, subtotal_before)
         if cart_snapshot(db, uid, payload.address_id, fee, promotion, selected_ids) != payload.cart_snapshot:
             fail('CART_CHANGED', 'Cart or delivery details changed; review checkout again')
         cart, rows, address, subtotal, warnings = build_checkout(db, uid, payload, fee, lock=True)
-        voucher, promotion = quote_voucher(db, payload.voucher_code, uid, subtotal, lock=True)
+        applied_vouchers, promotion = quote_vouchers(db, payload.voucher_code, product_codes, uid, rows, subtotal, lock=True)
         if cart_snapshot(db, uid, payload.address_id, fee, promotion, selected_ids) != payload.cart_snapshot:
             fail('CART_CHANGED', 'Cart or product details changed; review checkout again')
         if any(w["code"] == "PRICE_CHANGED" for w in warnings):
@@ -184,10 +188,10 @@ def create_order(sessions, uid, payload, key, fee):
             promotion_snapshot=promotion, shipping_address_snapshot=address, customer_note=payload.customer_note)
         db.add(order)
         db.flush()
-        if voucher is not None:
+        for voucher, v_discount in applied_vouchers:
             voucher.usage_count += 1
             db.add(VoucherRedemptionRecord(id=str(uuid4()), voucher_id=voucher.id, user_id=uid,
-                                          order_id=identifier, discount_amount=discount))
+                                          order_id=identifier, discount_amount=v_discount))
         if pay_method == "cod":
             db.add(PaymentRecord(id=str(uuid4()), order_id=identifier, payment_method="cod", amount=order.total_amount, currency="VND", status="unpaid"))
         for item, variant, product, unit in rows:

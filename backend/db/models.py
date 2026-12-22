@@ -464,6 +464,8 @@ class VoucherRecord(Base):
     usage_limit: Mapped[int] = mapped_column(Integer, nullable=False)
     usage_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    new_user_only: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    applicable_product_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     __table_args__ = (
         CheckConstraint("kind IN ('fixed','percent') AND value > 0 AND (kind != 'percent' OR value <= 100)", name="ck_voucher_kind_value"),
         CheckConstraint("minimum_subtotal >= 0 AND (maximum_discount IS NULL OR maximum_discount >= 0)", name="ck_voucher_amounts"),
@@ -477,11 +479,14 @@ class VoucherRedemptionRecord(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     voucher_id: Mapped[str] = mapped_column(ForeignKey("vouchers.id"), nullable=False)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
-    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id"), nullable=False, unique=True)
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id"), nullable=False, index=True)
     discount_amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
-    __table_args__ = (UniqueConstraint("voucher_id", "user_id", name="uq_voucher_redemption_user"),
-                      CheckConstraint("discount_amount >= 0", name="ck_voucher_redemption_amount"))
+    __table_args__ = (
+        UniqueConstraint("voucher_id", "user_id", name="uq_voucher_redemption_user"),
+        UniqueConstraint("voucher_id", "order_id", name="uq_voucher_redemption_order"),
+        CheckConstraint("discount_amount >= 0", name="ck_voucher_redemption_amount"),
+    )
 
 
 class OrderItemRecord(Base):
@@ -660,3 +665,16 @@ class ProductReviewRecord(Base):
         UniqueConstraint("user_id", "product_id", "order_id", name="uq_user_product_order_review"),
         CheckConstraint("rating >= 1 AND rating <= 5", name="ck_product_review_rating"),
     )
+
+
+class StoreSettingsRecord(Base):
+    __tablename__ = "store_settings"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default="default")
+    shipping_fee_vnd: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    low_stock_threshold: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
+    return_window_days: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
+    enable_cod: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    enable_payos: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    banner_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    banner_text: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)

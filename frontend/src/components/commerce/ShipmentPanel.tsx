@@ -205,45 +205,69 @@ export function ShipmentPanel({ orderId, admin = false, canWrite = false, canRec
             e.preventDefault();
             void submit(endpoint, { carrier, tracking_number: tracking, shipping_fee: '0' });
           }}
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr)) auto',
-            gap: '0.75rem',
-            alignItems: 'end',
-          }}
+          style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}
         >
-          <div className="ds-field">
-            <label htmlFor="ship-carrier" className="ds-label">Đơn vị vận chuyển</label>
-            <input
-              id="ship-carrier"
-              className="ds-input"
-              required
-              maxLength={120}
-              placeholder="VD: Giao Hàng Nhanh, GHTK..."
-              value={carrier}
-              onChange={e => setCarrier(e.target.value)}
-            />
+          <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Chọn nhanh:</span>
+            {['Giao Hàng Nhanh (GHN)', 'GHTK', 'Viettel Post', 'J&T Express', 'SPX Express'].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                className="ds-btn ds-btn--secondary ds-btn--sm"
+                style={{ padding: '0.2rem 0.55rem', fontSize: '0.73rem' }}
+                onClick={() => {
+                  setCarrier(preset);
+                  if (!tracking.trim()) {
+                    const prefix = preset.includes('GHN') ? 'GHN' : preset.includes('GHTK') ? 'GHTK' : preset.includes('Viettel') ? 'VTP' : preset.includes('J&T') ? 'JT' : 'SPX';
+                    setTracking(`${prefix}${Date.now().toString().slice(-8)}`);
+                  }
+                }}
+              >
+                {preset}
+              </button>
+            ))}
           </div>
-          <div className="ds-field">
-            <label htmlFor="ship-tracking" className="ds-label">Mã vận đơn</label>
-            <input
-              id="ship-tracking"
-              className="ds-input"
-              required
-              maxLength={120}
-              placeholder="VD: GHN123456789"
-              value={tracking}
-              onChange={e => setTracking(e.target.value)}
-            />
-          </div>
-          <button
-            type="submit"
-            className="ds-btn ds-btn--primary ds-btn--sm"
-            disabled={busy}
-            style={{ height: '38px', whiteSpace: 'nowrap' }}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr)) auto',
+              gap: '0.75rem',
+              alignItems: 'end',
+            }}
           >
-            {busy ? 'Đang tạo…' : 'Tạo vận đơn'}
-          </button>
+            <div className="ds-field">
+              <label htmlFor="ship-carrier" className="ds-label">Đơn vị vận chuyển</label>
+              <input
+                id="ship-carrier"
+                className="ds-input"
+                required
+                maxLength={120}
+                placeholder="VD: Giao Hàng Nhanh (GHN)"
+                value={carrier}
+                onChange={e => setCarrier(e.target.value)}
+              />
+            </div>
+            <div className="ds-field">
+              <label htmlFor="ship-tracking" className="ds-label">Mã vận đơn</label>
+              <input
+                id="ship-tracking"
+                className="ds-input"
+                required
+                maxLength={120}
+                placeholder="VD: GHN12345678"
+                value={tracking}
+                onChange={e => setTracking(e.target.value)}
+              />
+            </div>
+            <button
+              type="submit"
+              className="ds-btn ds-btn--primary ds-btn--sm"
+              disabled={busy}
+              style={{ height: '38px', whiteSpace: 'nowrap' }}
+            >
+              {busy ? 'Đang tạo…' : 'Tạo vận đơn'}
+            </button>
+          </div>
         </form>
       )}
     </section>

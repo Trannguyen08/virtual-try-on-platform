@@ -30,6 +30,9 @@ import { MyReviewItem, reviewsApi } from '../../api/reviewsApi';
 import { Address, AddressInput, addressesApi } from '../../api/shoppingApi';
 import { Avatar } from '../../components/ui/Avatar';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { ShipmentPanel } from '../../components/commerce/ShipmentPanel';
+import { ReturnPanel } from '../../components/commerce/ReturnPanel';
+import { OrderAppliedVouchers } from '../../components/commerce/OrderAppliedVouchers';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../hooks/useAuth';
 
@@ -146,6 +149,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const [payingOrderId, setPayingOrderId] = useState<string | null>(null);
   const [cancelOrderTarget, setCancelOrderTarget] = useState<OrderDetail | null>(null);
   const [cancellingOrder, setCancellingOrder] = useState(false);
+  const [detailOrder, setDetailOrder] = useState<OrderDetail | null>(null);
 
   // Reviews state
   const [myReviews, setMyReviews] = useState<MyReviewItem[]>([]);
@@ -990,8 +994,17 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                               <strong className="tabular-nums" style={{ fontSize: '0.98rem', color: '#0f172a' }}>
                                 {formatMoney(ord.total_amount)}
                               </strong>
+                              <OrderAppliedVouchers order={ord} compact />
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                              <button
+                                type="button"
+                                className="ds-btn ds-btn--secondary ds-btn--sm"
+                                onClick={() => setDetailOrder(ord)}
+                              >
+                                <Eye size={14} className="vfit-svg-visible" />
+                                <span>{ord.order_status === 'delivered' ? 'Chi tiết & Đổi trả' : 'Chi tiết & Vận đơn'}</span>
+                              </button>
                               {['pending', 'confirmed', 'packing'].includes(ord.order_status) &&
                               ord.payment_status !== 'paid' ? (
                                 <button
@@ -1231,6 +1244,55 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           </div>
         </div>
       ) : null}
+      {/* Order Detail, Shipment Tracking & Return Modal */}
+      {detailOrder ? (
+        <div
+          className="pf-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Chi tiết đơn ${detailOrder.order_number}`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDetailOrder(null);
+          }}
+        >
+          <div className="pf-modal" style={{ maxWidth: 680, maxHeight: '88vh', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem 1.25rem', borderBottom: '1px solid #e2e8f0' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1rem', color: '#0f172a' }}>Đơn {detailOrder.order_number}</h3>
+                <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                  Đặt lúc {new Date(detailOrder.created_at).toLocaleString('vi-VN')} · Tổng {formatMoney(detailOrder.total_amount)}
+                </div>
+              </div>
+              <button type="button" className="adm-icon-btn" onClick={() => setDetailOrder(null)} aria-label="Đóng">
+                <X size={16} className="vfit-svg-visible" />
+              </button>
+            </div>
+            <div style={{ padding: '1.15rem 1.25rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <OrderAppliedVouchers order={detailOrder} />
+              <div style={{ padding: '0.85rem 1rem', borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '0.84rem', color: '#334155' }}>
+                <strong style={{ color: '#0f172a', display: 'block', marginBottom: '0.25rem' }}>Địa chỉ giao hàng</strong>
+                <div>
+                  {detailOrder.shipping_address_snapshot.recipient_name} · {detailOrder.shipping_address_snapshot.phone}
+                </div>
+                <div>
+                  {detailOrder.shipping_address_snapshot.address_detail}, {detailOrder.shipping_address_snapshot.ward},{' '}
+                  {detailOrder.shipping_address_snapshot.district}, {detailOrder.shipping_address_snapshot.province}
+                </div>
+                {detailOrder.customer_note ? (
+                  <div style={{ marginTop: '0.35rem', color: '#64748b' }}>Ghi chú: {detailOrder.customer_note}</div>
+                ) : null}
+              </div>
+
+              <ShipmentPanel key={detailOrder.id} orderId={detailOrder.id} orderStatus={detailOrder.order_status} />
+
+              {detailOrder.order_status === 'delivered' ? (
+                <ReturnPanel key={`pf-return-${detailOrder.id}`} order={detailOrder} />
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       <ConfirmDialog
         open={Boolean(cancelOrderTarget)}
         title="Hủy đơn hàng này?"

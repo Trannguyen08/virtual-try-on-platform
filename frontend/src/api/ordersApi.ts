@@ -7,6 +7,7 @@ export interface CheckoutPreviewRequest {
   address_id: string;
   customer_note?: string | null;
   voucher_code?: string;
+  product_voucher_codes?: string[];
   selected_item_ids?: string[];
 }
 export interface CreateOrderRequest extends CheckoutPreviewRequest {
@@ -16,11 +17,20 @@ export interface CreateOrderRequest extends CheckoutPreviewRequest {
 export interface ShippingSnapshot {
   recipient_name: string; phone: string; province: string; district: string; ward: string; address_detail: string;
 }
+export interface AppliedVoucherEntry {
+  voucher_id: string;
+  code: string;
+  kind: 'fixed' | 'percent';
+  scope: 'order' | 'product';
+  discount_amount: Money;
+  matched_product_ids?: string[];
+  new_user_only?: boolean;
+}
 export interface CheckoutPreviewResponse {
-  items: { product_name: string; sku: string; size: string; color: string; quantity: number; unit_price: Money; subtotal: Money }[];
+  items: { product_id?: string; product_name: string; product_image?: string | null; sku: string; size: string; color: string; quantity: number; unit_price: Money; subtotal: Money }[];
   shipping_address: ShippingSnapshot; subtotal: Money; shipping_fee: Money; discount_amount: Money;
   total_amount: Money; warnings: { variant_id: string; code: 'PRICE_CHANGED' | 'STOCK_CHANGED' }[]; checkout_valid: boolean; cart_snapshot: string;
-  promotion_snapshot?: { code: string; discount_amount: Money } | null;
+  promotion_snapshot?: { code: string; discount_amount: Money; applied_vouchers?: AppliedVoucherEntry[] } | null;
 }
 export interface OrderItemSnapshot {
   id: string; variant_id: string; product_id?: string | null; product_image?: string | null; product_name_snapshot: string; sku_snapshot: string; size_snapshot: string;
@@ -34,6 +44,7 @@ export interface OrderSummary {
 export interface OrderDetail extends OrderSummary {
   shipping_address_snapshot: ShippingSnapshot;
   customer_note: string | null;
+  promotion_snapshot?: { code: string; discount_amount: Money; applied_vouchers?: AppliedVoucherEntry[] } | null;
   reviewed_product_ids?: string[];
   items: OrderItemSnapshot[];
   history: OrderHistoryItem[];

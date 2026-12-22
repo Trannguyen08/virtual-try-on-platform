@@ -6,6 +6,7 @@ import { downloadCsv } from '../../api/adminApi';
 import { OrderDetail, OrderStatus, ordersApi } from '../../api/ordersApi';
 import { ShipmentData, ShipmentPanel } from '../../components/commerce/ShipmentPanel';
 import { ReturnPanel } from '../../components/commerce/ReturnPanel';
+import { OrderAppliedVouchers } from '../../components/commerce/OrderAppliedVouchers';
 import { AdminRefundActions } from '../../components/commerce/AdminRefundActions';
 import { formatMoney } from '../../api/money';
 import {
@@ -19,6 +20,8 @@ import {
 } from '../../api/paymentsApi';
 import { authService } from '../../api/authService';
 import { adminRefundIntent } from '../../services/adminRefundIntent';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { useToast } from '../../context/ToastContext';
 
 function getVisiblePages(current: number, total: number): Array<number | 'ellipsis'> {
   if (total <= 7) {
@@ -110,7 +113,15 @@ export function AdminPayments({
   refundPermissions?: string[];
   initialStatus?: OrderStatus | '';
 }) {
+  const { showToast } = useToast();
   const [subTab, setSubTab] = useState<'orders' | 'refunds' | 'reconciliation'>('orders');
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    tone: 'primary' | 'danger';
+    action: () => Promise<void>;
+  } | null>(null);
   const [orders, setOrders] = useState<OrderDetail[]>([]);
   const [reconItems, setReconItems] = useState<PaymentAttempt[]>([]);
   const [reconTotal, setReconTotal] = useState(0);
@@ -315,11 +326,8 @@ export function AdminPayments({
     }
   };
 
-  const confirmCod = async () => {
+  const executeConfirmCod = async () => {
     if (!selected?.payment_id || !reason.trim() || busy) return;
-    if (!window.confirm(`Xác nhận đã thu ${formatMoney(selected.total_amount)} cho đơn ${selected.order_number}?`)) {
-      return;
-    }
     setBusy(true);
     setError('');
     try {
@@ -328,11 +336,25 @@ export function AdminPayments({
       setEvents(await paymentsApi.events(selected.payment_id));
       await load();
       setReason('');
+      showToast(`Đã xác nhận thu COD cho đơn ${selected.order_number}.`, 'success');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Không thể xác nhận thu tiền');
+      const msg = e instanceof Error ? e.message : 'Không thể xác nhận thu tiền';
+      setError(msg);
+      showToast(msg, 'error');
     } finally {
       setBusy(false);
     }
+  };
+
+  const confirmCod = () => {
+    if (!selected?.payment_id || !reason.trim() || busy) return;
+    setConfirmState({
+      title: 'Xác nhận đã thu tiền COD?',
+      description: `Xác nhận đã thu ${formatMoney(selected.total_amount)} cho đơn ${selected.order_number}?`,
+      confirmLabel: 'Xác nhận đã thu',
+      tone: 'primary',
+      action: executeConfirmCod,
+    });
   };
 
   const postShipmentEvent = async (shipmentId: string, status: string, note: string) => {
@@ -424,9 +446,8 @@ export function AdminPayments({
     }
   };
 
-  const handleReturnToWarehouse = async () => {
+  const executeReturnToWarehouse = async () => {
     if (!selectedShipment || busy) return;
-    if (!window.confirm('Xác nhận hoàn hàng về kho cho vận đơn này?')) return;
     setBusy(true);
     setError('');
     try {
@@ -440,24 +461,43 @@ export function AdminPayments({
       setSelectedShipment(current);
       setCancelNote((prev) => prev || 'Hoàn hàng về kho');
       setShipmentVersion((v) => v + 1);
+      showToast('Đã xác nhận hoàn hàng về kho.', 'success');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Không thể chuyển trạng thái hoàn hàng');
+      const msg = e instanceof Error ? e.message : 'Không thể chuyển trạng thái hoàn hàng';
+      setError(msg);
+      showToast(msg, 'error');
     } finally {
       setBusy(false);
     }
   };
 
-  const handleCancelOrder = async () => {
-    if (!selected || busy || !cancelNote.trim()) return;
-    if (!window.confirm(`Hủy đơn hàng ${selected.order_number} với lý do "${cancelNote.trim()}"?`)) return;
-    await advanceOrderStatus('cancelled', cancelNote.trim());
+  const handleReturnToWarehouse = () => {
+    if (!selectedShipment || busy) return;
+    setConfirmState({
+      title: 'Xác nhận hoàn hàng về kho?',
+      description: 'Vận đơn sẽ được chuyển sang trạng thái Đã hoàn hàng về kho.',
+      confirmLabel: 'Xác nhận hoàn kho',
+      tone: 'danger',
+      action: executeReturnToWarehouse,
+    });
   };
 
-  const handleCreateRefund = async () => {
+  const handleCancelOrder = () => {
+    if (!selected || busy || !cancelNote.trim()) return;
+    setConfirmState({
+      title: `Hủy đơn hàng ${selected.order_number}?`,
+      description: `Lý do hủy: "${cancelNote.trim()}". Tồn kho sẽ được hoàn trả lại hệ thống.`,
+      confirmLabel: 'Xác nhận hủy đơn',
+      tone: 'danger',
+      action: async () => {
+        await advanceOrderStatus('cancelled', cancelNote.trim());
+        showToast(`Đã hủy đơn hàng ${selected.order_number}.`, 'success');
+      },
+    });
+  };
+
+  const executeCreateRefund = async () => {
     if (!selected?.payment_id || !refundAmount.trim() || !refundReason.trim() || busy || refundSubmitLock.current) return;
-    if (!window.confirm(`Tạo yêu cầu hoàn tiền ${formatMoney(refundAmount.trim())} cho đơn ${selected.order_number}?`)) {
-      return;
-    }
     refundSubmitLock.current = true;
     setBusy(true);
     setError('');
@@ -465,7 +505,6 @@ export function AdminPayments({
       if (!actorId) throw new Error('Vui lòng đăng nhập lại để xác nhận người tạo yêu cầu.');
       const existing = adminRefundIntent.read(actorId, selected.payment_id);
       const intent = existing || { key: crypto.randomUUID(), amount: BigInt(refundAmount.trim()).toString(), reason: refundReason.trim() };
-      // Persist before sending; an uncertain response must reuse this exact intent.
       adminRefundIntent.save(actorId, selected.payment_id, intent);
       setPendingRefund(true);
       if (existing) {
@@ -493,6 +532,17 @@ export function AdminPayments({
       refundSubmitLock.current = false;
       setBusy(false);
     }
+  };
+
+  const handleCreateRefund = () => {
+    if (!selected?.payment_id || !refundAmount.trim() || !refundReason.trim() || busy || refundSubmitLock.current) return;
+    setConfirmState({
+      title: 'Tạo yêu cầu hoàn tiền?',
+      description: `Tạo yêu cầu hoàn tiền ${formatMoney(refundAmount.trim())} cho đơn ${selected.order_number}?`,
+      confirmLabel: 'Tạo hoàn tiền',
+      tone: 'danger',
+      action: executeCreateRefund,
+    });
   };
 
   const handleExportCsv = () => {
@@ -694,6 +744,37 @@ export function AdminPayments({
                         </td>
                         <td>
                           <div className="adm-actions">
+                            {canWriteOrders && o.order_status === 'pending' && typeof ordersApi.adminUpdateStatus === 'function' ? (
+                              <button
+                                type="button"
+                                className="adm-icon-btn success"
+                                disabled={busy}
+                                onClick={() => {
+                                  setConfirmState({
+                                    title: `Xác nhận đơn ${o.order_number}?`,
+                                    description: `Duyệt nhanh đơn hàng trị giá ${formatMoney(o.total_amount)} sang trạng thái Đã xác nhận.`,
+                                    confirmLabel: 'Xác nhận đơn',
+                                    tone: 'primary',
+                                    action: async () => {
+                                      setBusy(true);
+                                      try {
+                                        await ordersApi.adminUpdateStatus(o.id, 'confirmed', 'Duyệt nhanh từ danh sách đơn hàng');
+                                        showToast(`Đã xác nhận đơn ${o.order_number}.`, 'success');
+                                        await load();
+                                      } catch (err) {
+                                        showToast(err instanceof Error ? err.message : 'Không thể xác nhận đơn.', 'error');
+                                      } finally {
+                                        setBusy(false);
+                                      }
+                                    },
+                                  });
+                                }}
+                                title="Duyệt nhanh đơn hàng"
+                                aria-label={`Duyệt nhanh ${o.order_number}`}
+                              >
+                                <CheckCircle2 className="vfit-svg-visible" size={16} />
+                              </button>
+                            ) : null}
                             <button
                               type="button"
                               className="adm-icon-btn"
@@ -1352,6 +1433,13 @@ export function AdminPayments({
             ) : null}
           </div>
 
+          {/* Applied vouchers summary */}
+          {selected.promotion_snapshot ? (
+            <div style={{ marginBottom: '1rem' }}>
+              <OrderAppliedVouchers order={selected} />
+            </div>
+          ) : null}
+
           {/* Shipment & Return panels only when relevant to the current stage */}
           {selected.order_status !== 'pending' ? (
             <div style={{ marginBottom: '1rem' }}>
@@ -1654,6 +1742,20 @@ export function AdminPayments({
           </div>
         </div>
       ) : null}
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title ?? ''}
+        description={confirmState?.description ?? ''}
+        confirmLabel={confirmState?.confirmLabel ?? 'Xác nhận'}
+        tone={confirmState?.tone ?? 'primary'}
+        busy={busy}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={() => {
+          const fn = confirmState?.action;
+          setConfirmState(null);
+          if (fn) void fn();
+        }}
+      />
     </div>
   );
 }

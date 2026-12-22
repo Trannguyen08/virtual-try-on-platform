@@ -4,13 +4,17 @@ import {
   ArrowLeft,
   Banknote,
   CheckCircle2,
+  ChevronRight,
   CreditCard,
   MapPin,
   Package,
   Plus,
   RefreshCw,
   ShoppingBag,
+  Tag,
+  Ticket,
   Trash2,
+  X,
 } from 'lucide-react';
 import { API_BASE_URL } from '../../api/config';
 import { Address, AddressInput, addressesApi, Cart, cartApi } from '../../api/shoppingApi';
@@ -23,6 +27,7 @@ import {
 } from '../../api/ordersApi';
 import { PaymentAttempt, paymentsApi } from '../../api/paymentsApi';
 import { payosApi } from '../../api/payosApi';
+import { VoucherItem, vouchersApi } from '../../api/storeApi';
 import { formatMoney, parseMoney } from '../../api/money';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../context/ToastContext';
@@ -32,6 +37,8 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { ShipmentPanel } from '../../components/commerce/ShipmentPanel';
 import { ReturnPanel } from '../../components/commerce/ReturnPanel';
 import { CustomerRefunds } from '../../components/commerce/CustomerRefunds';
+import { CheckoutVoucherModal } from '../../components/commerce/CheckoutVoucherModal';
+import { OrderAppliedVouchers } from '../../components/commerce/OrderAppliedVouchers';
 import '../../styles/commerce.css';
 
 type Mode = 'cart' | 'checkout' | 'orders';
@@ -52,12 +59,14 @@ type Pending = {
   key: string;
   cartSnapshot?: string;
   voucherCode?: string;
+  productVoucherCodes?: string[];
   customerNote?: string;
   selectedItemIds?: string[];
   paymentMethod?: 'cod' | 'online';
 };
 
 const SELECTED_CART_KEY = 'vfit-checkout-selected-items';
+const PENDING_PRODUCT_VOUCHERS_KEY = 'vfit-pending-product-vouchers';
 
 const pendingKey = 'vfit-checkout-pending-v1';
 const emptyAddress: AddressInput = {
@@ -143,6 +152,20 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate, onOpenProductByI
   const [customerNote, setCustomerNote] = useState('');
   const [voucherCode, setVoucherCode] = useState('');
   const [appliedVoucher, setAppliedVoucher] = useState('');
+  const [appliedProductVouchers, setAppliedProductVouchers] = useState<string[]>(() => {
+    try {
+      const raw = sessionStorage.getItem(PENDING_PRODUCT_VOUCHERS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as string[];
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      /* ignore */
+    }
+    return [];
+  });
+  const [voucherModalOpen, setVoucherModalOpen] = useState(false);
+  const [activeVouchers, setActiveVouchers] = useState<VoucherItem[]>([]);
   const [preview, setPreview] = useState<CheckoutPreviewResponse | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -327,7 +350,13 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate, onOpenProductByI
     });
   };
 
-  // Auto-load checkout preview whenever address, selected items, or applied voucher changes
+  // Load public active vouchers on checkout
+  useEffect(() => {
+    if (mode !== 'checkout') return;
+    vouchersApi.listActive().then(setActiveVouchers).catch(() => {});
+  }, [mode]);
+
+  // Auto-load checkout preview whenever address, selected items, or applied vouchers change
   useEffect(() => {
     if (mode !== 'checkout' || !isAuthenticated || pending || order) return;
     if (!addressId || selectedItemIds.length === 0) {
@@ -341,6 +370,7 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate, onOpenProductByI
         address_id: addressId,
         selected_item_ids: selectedItemIds,
         ...(appliedVoucher ? { voucher_code: appliedVoucher } : {}),
+        ...(appliedProductVouchers.length > 0 ? { product_voucher_codes: appliedProductVouchers } : {}),
       })
       .then((data) => {
         if (active) {
@@ -351,9 +381,11 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate, onOpenProductByI
       .catch((err) => {
         if (active) {
           setPreview(null);
-          if (appliedVoucher) {
+          if (appliedVoucher || appliedProductVouchers.length > 0) {
             showToast(errorText(err), 'error');
             setAppliedVoucher('');
+            setAppliedProductVouchers([]);
+            sessionStorage.removeItem(PENDING_PRODUCT_VOUCHERS_KEY);
           }
         }
       })
@@ -363,7 +395,7 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate, onOpenProductByI
     return () => {
       active = false;
     };
-  }, [addressId, appliedVoucher, isAuthenticated, mode, order, pending, selectedItemIds, showToast]);
+  }, [addressId, appliedVoucher, appliedProductVouchers, isAuthenticated, mode, order, pending, selectedItemIds, showToast]);
 
   const applyVoucher = () => {
     const normalized = voucherCode.trim().toUpperCase();
@@ -390,7 +422,8 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate, onOpenProductByI
           addressId,
           key: crypto.randomUUID(),
           cartSnapshot: preview.cart_snapshot,
-          voucherCode: preview.promotion_snapshot?.code,
+          voucherCode: appliedVoucher || undefined,
+          productVoucherCodes: appliedProductVouchers.length > 0 ? appliedProductVouchers : undefined,
           customerNote: customerNote.trim(),
           selectedItemIds: selectedItemIds.length > 0 ? selectedItemIds : undefined,
           paymentMethod,
@@ -423,12 +456,14 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate, onOpenProductByI
           ...(request.selectedItemIds ? { selected_item_ids: request.selectedItemIds } : {}),
           ...(request.cartSnapshot ? { cart_snapshot: request.cartSnapshot } : {}),
           ...(request.voucherCode ? { voucher_code: request.voucherCode } : {}),
+          ...(request.productVoucherCodes?.length ? { product_voucher_codes: request.productVoucherCodes } : {}),
           ...(trimmedNote ? { customer_note: trimmedNote } : {}),
         },
         request.key
       );
       sessionStorage.removeItem(`${pendingKey}:${user.id}`);
       sessionStorage.removeItem(SELECTED_CART_KEY);
+      sessionStorage.removeItem(PENDING_PRODUCT_VOUCHERS_KEY);
       setPending(null);
       await loadCart().catch(() => {});
 
@@ -1230,7 +1265,34 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate, onOpenProductByI
 
               {!pending && (
                 <div className="ds-field" style={{ marginBottom: '1rem' }}>
-                  <label htmlFor="checkout-voucher" className="ds-label">Mã giảm giá</label>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
+                    <label htmlFor="checkout-voucher" className="ds-label" style={{ margin: 0 }}>
+                      Mã giảm giá
+                    </label>
+                    {activeVouchers.length > 0 ? (
+                      <button
+                        type="button"
+                        data-testid="open-voucher-picker-btn"
+                        onClick={() => setVoucherModalOpen(true)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.25rem',
+                          background: 'transparent',
+                          border: 'none',
+                          color: '#2563eb',
+                          fontSize: '0.78rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          padding: 0,
+                        }}
+                      >
+                        <Ticket size={13} className="vfit-svg-visible" />
+                        <span>Chọn mã ({activeVouchers.length} khả dụng)</span>
+                        <ChevronRight size={13} className="vfit-svg-visible" />
+                      </button>
+                    ) : null}
+                  </div>
                   <div style={{ display: 'flex', gap: '0.45rem' }}>
                     <input
                       id="checkout-voucher"
@@ -1253,6 +1315,97 @@ export const CommercePage: React.FC<Props> = ({ mode, navigate, onOpenProductByI
                       Áp dụng
                     </button>
                   </div>
+
+                  {(appliedVoucher || appliedProductVouchers.length > 0) ? (
+                    <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
+                      {appliedProductVouchers.map((code) => (
+                        <span
+                          key={`pv-${code}`}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.3rem',
+                            padding: '0.2rem 0.5rem',
+                            borderRadius: 7,
+                            background: '#eff6ff',
+                            border: '1px solid #bfdbfe',
+                            color: '#1d4ed8',
+                            fontSize: '0.74rem',
+                            fontWeight: 600,
+                          }}
+                        >
+                          <Tag size={11} className="vfit-svg-visible" />
+                          <span>{code}</span>
+                          <button
+                            type="button"
+                            aria-label={`Gỡ mã ${code}`}
+                            onClick={() => {
+                              const next = appliedProductVouchers.filter((c) => c !== code);
+                              setAppliedProductVouchers(next);
+                              if (next.length === 0) sessionStorage.removeItem(PENDING_PRODUCT_VOUCHERS_KEY);
+                            }}
+                            style={{ background: 'none', border: 'none', color: '#1d4ed8', cursor: 'pointer', padding: 0, display: 'inline-flex' }}
+                          >
+                            <X size={11} className="vfit-svg-visible" />
+                          </button>
+                        </span>
+                      ))}
+                      {appliedVoucher ? (
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.3rem',
+                            padding: '0.2rem 0.5rem',
+                            borderRadius: 7,
+                            background: '#f1f5f9',
+                            border: '1px solid #cbd5e1',
+                            color: '#0f172a',
+                            fontSize: '0.74rem',
+                            fontWeight: 600,
+                          }}
+                        >
+                          <Ticket size={11} className="vfit-svg-visible" />
+                          <span>{appliedVoucher}</span>
+                          <button
+                            type="button"
+                            aria-label={`Gỡ mã ${appliedVoucher}`}
+                            onClick={() => {
+                              setAppliedVoucher('');
+                              setVoucherCode('');
+                            }}
+                            style={{ background: 'none', border: 'none', color: '#475569', cursor: 'pointer', padding: 0, display: 'inline-flex' }}
+                          >
+                            <X size={11} className="vfit-svg-visible" />
+                          </button>
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  <CheckoutVoucherModal
+                    open={voucherModalOpen}
+                    vouchers={activeVouchers}
+                    productsInCheckout={selectedItems.map((it) => ({
+                      product_id: it.product_id,
+                      product_name: it.product_name,
+                      subtotalNum: Number(parseMoney(it.subtotal)),
+                    }))}
+                    orderSubtotal={Number(parseMoney(selectedSubtotalStr))}
+                    selectedOrderVoucher={appliedVoucher}
+                    selectedProductVouchers={appliedProductVouchers}
+                    onClose={() => setVoucherModalOpen(false)}
+                    onApply={(ordCode, prodCodes) => {
+                      setAppliedVoucher(ordCode);
+                      setVoucherCode(ordCode);
+                      setAppliedProductVouchers(prodCodes);
+                      if (prodCodes.length > 0) {
+                        sessionStorage.setItem(PENDING_PRODUCT_VOUCHERS_KEY, JSON.stringify(prodCodes));
+                      } else {
+                        sessionStorage.removeItem(PENDING_PRODUCT_VOUCHERS_KEY);
+                      }
+                    }}
+                  />
                 </div>
               )}
 
@@ -1784,6 +1937,11 @@ function OrderDetails({
                 <strong className="tabular-nums">{formatMoney(order.discount_amount)}</strong>
               </div>
             </div>
+            {order.promotion_snapshot ? (
+              <div style={{ marginTop: '0.65rem' }}>
+                <OrderAppliedVouchers order={order} />
+              </div>
+            ) : null}
             <div className="cm-summary-total" style={{ marginTop: '0.65rem', paddingTop: '0.75rem', borderTop: '1px solid #cbd5e1' }}>
               <span>Tổng cộng</span>
               <span className="tabular-nums" style={{ color: '#0f172a' }}>{formatMoney(order.total_amount)}</span>

@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { HardDrive, RefreshCw, RotateCcw, XCircle } from 'lucide-react';
 import { adminApi, AdminJobItem, AdminJobKind, AdminStorageSummary } from '../../api/adminApi';
 import { useToast } from '../../context/ToastContext';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { AdminPagination } from './AdminPagination';
 
 const KIND_TABS: { id: AdminJobKind; label: string }[] = [
   { id: 'image_tryon', label: 'Thử đồ từ ảnh (Image Try-On)' },
@@ -25,6 +27,7 @@ export const AdminJobs: React.FC<{ canWrite?: boolean }> = ({ canWrite = false }
   const [total, setTotal] = useState(0);
   const [storage, setStorage] = useState<AdminStorageSummary | null>(null);
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
+  const [cancelJobTarget, setCancelJobTarget] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -37,7 +40,7 @@ export const AdminJobs: React.FC<{ canWrite?: boolean }> = ({ canWrite = false }
           kind,
           status: statusFilter || undefined,
           page,
-          page_size: 15,
+          page_size: 10,
         }),
         adminApi.getStorageSummary().catch(() => null),
       ]);
@@ -69,10 +72,10 @@ export const AdminJobs: React.FC<{ canWrite?: boolean }> = ({ canWrite = false }
   };
 
   const handleCancel = async (jobId: string) => {
-    if (!window.confirm(`Đánh dấu hủy job ${jobId}?`)) return;
     setBusyJobId(jobId);
     try {
       await adminApi.cancelImageTryOnJob(jobId);
+      setCancelJobTarget(null);
       showToast(`Đã hủy job ${jobId}.`, 'success', 3500);
       await load();
     } catch (e) {
@@ -225,7 +228,7 @@ export const AdminJobs: React.FC<{ canWrite?: boolean }> = ({ canWrite = false }
                             type="button"
                             className="adm-icon-btn danger"
                             disabled={busyJobId === job.id}
-                            onClick={() => void handleCancel(job.id)}
+                            onClick={() => setCancelJobTarget(job.id)}
                             title="Hủy job đang treo"
                             aria-label={`Hủy ${job.id}`}
                           >
@@ -242,19 +245,20 @@ export const AdminJobs: React.FC<{ canWrite?: boolean }> = ({ canWrite = false }
         </div>
       )}
 
-      <div className="adm-pagination">
-        <div className="adm-pagination-info">
-          Tổng <strong>{total}</strong> bản ghi · Trang <strong>{page}</strong> / {totalPages}
-        </div>
-        <div className="adm-pagination-controls">
-          <button type="button" className="adm-page-btn" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-            Trước
-          </button>
-          <button type="button" className="adm-page-btn" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-            Sau
-          </button>
-        </div>
-      </div>
+      <AdminPagination page={page} pageSize={10} total={total} disabled={loading} onPageChange={setPage} testId="admin-jobs-pagination" />
+
+      <ConfirmDialog
+        open={Boolean(cancelJobTarget)}
+        title="Hủy job 3D / AI?"
+        description={cancelJobTarget ? `Đánh dấu hủy job ${cancelJobTarget}?` : ''}
+        confirmLabel="Xác nhận hủy"
+        tone="danger"
+        busy={Boolean(busyJobId)}
+        onCancel={() => setCancelJobTarget(null)}
+        onConfirm={() => {
+          if (cancelJobTarget) void handleCancel(cancelJobTarget);
+        }}
+      />
     </div>
   );
 };

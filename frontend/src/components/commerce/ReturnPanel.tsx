@@ -37,7 +37,11 @@ type Pending = { key: string; body: { reason: string; items: { order_item_id: st
 
 function getReturnStatusLabel(row: ReturnRow): { label: string; tone: 'ok' | 'warn' | 'danger' | 'neutral' } {
   if (row.status === 'requested') return { label: 'Chờ duyệt yêu cầu trả hàng', tone: 'warn' };
-  if (row.status === 'approved') return { label: 'Đã duyệt · Chờ hàng về', tone: 'warn' };
+  if (row.status === 'approved') {
+    return row.tracking_number
+      ? { label: 'Đã gửi hàng hoàn · Chờ kho nhận', tone: 'ok' }
+      : { label: 'Đã duyệt · Chờ gửi hàng hoàn', tone: 'warn' };
+  }
   if (row.status === 'rejected') return { label: 'Đã hủy / Từ chối', tone: 'danger' };
   if (row.status === 'cancelled') return { label: 'Khách đã hủy', tone: 'neutral' };
   if (row.status === 'received') return { label: 'Đã nhận, chờ kiểm định', tone: 'warn' };
@@ -376,6 +380,25 @@ export function ReturnPanel({
                 Phản hồi người bán: {row.decision_reason}
               </p>
             )}
+
+            {!admin && row.status === 'approved' && !row.tracking_number ? (
+              <div
+                style={{
+                  margin: '0.5rem 0',
+                  padding: '0.65rem 0.8rem',
+                  borderRadius: 8,
+                  background: '#eff6ff',
+                  border: '1px solid #bfdbfe',
+                  fontSize: '0.8rem',
+                  color: '#1e3a8a',
+                  lineHeight: 1.5,
+                }}
+              >
+                <strong>Hướng dẫn gửi hàng hoàn:</strong> Vui lòng đóng gói sản phẩm gửi về{' '}
+                <strong>Kho AI TRY-ON — 123 Lê Lợi, Q.1, TP.HCM (SĐT: 1900 6868)</strong>, sau đó nhập{' '}
+                <strong>Đơn vị vận chuyển & Mã vận đơn</strong> bên dưới để shop xác nhận bạn đã gửi hàng.
+              </div>
+            ) : null}
 
             <ul style={{ margin: '0.4rem 0', paddingLeft: '1.15rem', fontSize: '0.82rem' }}>
               {items.map((item) => (

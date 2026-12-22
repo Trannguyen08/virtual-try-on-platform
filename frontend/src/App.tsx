@@ -6,6 +6,7 @@ import { AppTab, Navbar } from './components/common/Navbar';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ToastContainer } from './components/common/ToastContainer';
 import { ProductDetailModal } from './components/catalog/ProductDetailModal';
+import { VoucherAnnouncementBar } from './components/commerce/VoucherAnnouncementBar';
 import { ShimejiCompanion } from './components/chat/ShimejiCompanion';
 import { favoriteStorage } from './services/favoriteStorage';
 import { AuthProvider } from './context/AuthContext';
@@ -284,6 +285,8 @@ const MainContent: React.FC = () => {
       <a className="ds-skip-link" href="#main-content">
         Chuyển đến nội dung chính
       </a>
+
+      <VoucherAnnouncementBar />
 
       <Navbar
         currentTab={currentTab}

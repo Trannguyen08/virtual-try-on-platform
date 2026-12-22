@@ -12,6 +12,7 @@ import {
   ShoppingBag,
   Sparkles,
   Star,
+  Tag,
   X,
   Zap,
 } from 'lucide-react';
@@ -19,6 +20,7 @@ import { compareMoney, formatMoney, parseMoney } from '../../api/money';
 import { cartApi } from '../../api/shoppingApi';
 import { getVariants, Variant } from '../../api/paymentsApi';
 import { ProductReviewsResponse, reviewsApi } from '../../api/reviewsApi';
+import { VoucherItem, vouchersApi } from '../../api/storeApi';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../context/ToastContext';
 import { Avatar } from '../ui/Avatar';
@@ -85,6 +87,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const [variantError, setVariantError] = useState(false);
   const [cartBusy, setCartBusy] = useState(false);
   const [buyNowBusy, setBuyNowBusy] = useState(false);
+  const [productVouchers, setProductVouchers] = useState<VoucherItem[]>([]);
+  const [pickedVoucherCode, setPickedVoucherCode] = useState<string>('');
   const { isAuthenticated, user } = useAuth();
   const [isAiSizeModalOpen, setIsAiSizeModalOpen] = useState<boolean>(false);
   const [aiRecommendedSize, setAiRecommendedSize] = useState<string | null>(null);
@@ -176,6 +180,21 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     };
   }, [product.id]);
 
+  useEffect(() => {
+    let active = true;
+    vouchersApi
+      .listActive(product.id)
+      .then((list) => {
+        if (active) setProductVouchers(list);
+      })
+      .catch(() => {
+        if (active) setProductVouchers([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [product.id, isAuthenticated]);
+
   const selectedVariant = useMemo(
     () => variants.find((item) => item.size === selectedSize && item.color === selectedColor),
     [variants, selectedSize, selectedColor]
@@ -237,6 +256,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       const matched = updatedCart.items.find((it) => it.variant_id === selectedVariant.id);
       if (matched) {
         sessionStorage.setItem('vfit-checkout-selected-items', JSON.stringify([matched.id]));
+      }
+      if (pickedVoucherCode) {
+        sessionStorage.setItem('vfit-pending-product-vouchers', JSON.stringify([pickedVoucherCode]));
       }
       showToast('Đang chuyển tới trang thanh toán…', 'info', 2500);
       if (onBuyNow) {
@@ -382,6 +404,62 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 <span className="pdm-original-price">{formatMoney(product.originalPrice)}</span>
               ) : null}
             </div>
+
+            {productVouchers.length > 0 ? (
+              <div
+                data-testid="pdm-product-vouchers"
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  marginBottom: '0.65rem',
+                }}
+              >
+                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Ưu đãi riêng:</span>
+                {productVouchers.map((v) => {
+                  const picked = pickedVoucherCode === v.code;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => {
+                        setPickedVoucherCode(picked ? '' : v.code);
+                        navigator.clipboard?.writeText(v.code).catch(() => {});
+                        if (!picked) {
+                          sessionStorage.setItem('vfit-pending-product-vouchers', JSON.stringify([v.code]));
+                          showToast(`Đã lưu mã ${v.code} cho sản phẩm này (tự áp dụng khi Mua ngay).`, 'success');
+                        } else {
+                          sessionStorage.removeItem('vfit-pending-product-vouchers');
+                        }
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.3rem',
+                        padding: '0.22rem 0.55rem',
+                        borderRadius: 7,
+                        border: `1px dashed ${picked ? '#2563eb' : '#94a3b8'}`,
+                        background: picked ? '#eff6ff' : '#f8fafc',
+                        color: picked ? '#1d4ed8' : '#0f172a',
+                        fontSize: '0.74rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                      title={`Áp dụng riêng cho sản phẩm này${Number(v.minimum_subtotal) > 0 ? ` · Từ ${formatMoney(v.minimum_subtotal)}` : ''}`}
+                    >
+                      <Tag size={11} className="vfit-svg-visible" />
+                      <span>
+                        {v.code} · {v.kind === 'percent' ? `-${v.value}%` : `-${formatMoney(v.value)}`}
+                      </span>
+                      {v.new_user_only ? (
+                        <span style={{ fontSize: '0.66rem', color: '#a16207' }}>· Mới</span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
 
             <div className="pdm-stock-row" role="status" aria-live="polite">
               {variantsLoading ? (

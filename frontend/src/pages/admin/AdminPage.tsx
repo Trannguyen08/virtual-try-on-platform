@@ -22,12 +22,14 @@ import {
   Menu,
   Package,
   RefreshCw,
+  RotateCcw,
   Search,
   Shield,
   ShieldAlert,
   ShoppingBag,
   ShoppingCart,
   Star,
+  Ticket,
   TrendingUp,
   UserCheck,
   UserPlus,
@@ -43,6 +45,9 @@ import {
   downloadCsv,
 } from '../../api/adminApi';
 import { AdminReviews } from './AdminReviews';
+import { AdminVouchers } from './AdminVouchers';
+import { AdminReturns } from './AdminReturns';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { OrderStatus } from '../../api/ordersApi';
 import { API_BASE_URL } from '../../api/config';
 import { privateFetch } from '../../api/privateClient';
@@ -70,6 +75,8 @@ const ADMIN_SECTION_PATHS: Record<AdminSection, string> = {
   products: '/admin/products',
   inventory: '/admin/inventory',
   payments: '/admin/payments',
+  vouchers: '/admin/vouchers',
+  returns: '/admin/returns',
   jobs: '/admin/jobs',
   reviews: '/admin/reviews',
   users: '/admin/users',
@@ -104,6 +111,8 @@ function readAdminRouteState(): {
   else if (path === '/admin/inventory') section = 'inventory';
   else if (path === '/admin/jobs') section = 'jobs';
   else if (path === '/admin/reviews') section = 'reviews';
+  else if (path === '/admin/vouchers') section = 'vouchers';
+  else if (path === '/admin/returns') section = 'returns';
   else if (path === '/admin/users') section = 'users';
   else if (path === '/admin/logs') section = 'logs';
   else if (path === '/admin/security') section = 'security';
@@ -214,6 +223,14 @@ const SECTION_META: Record<AdminSection, { title: string; subtitle: string }> = 
   payments: {
     title: 'Đơn hàng & Thanh toán',
     subtitle: 'Theo dõi vòng đời đơn hàng, xác nhận thu COD, hoàn tiền và đối soát',
+  },
+  vouchers: {
+    title: 'Mã giảm giá (Voucher)',
+    subtitle: 'Tạo và quản lý chương trình khuyến mãi, giới hạn lượt dùng và thời gian hiệu lực',
+  },
+  returns: {
+    title: 'Quản lý Đổi trả',
+    subtitle: 'Duyệt yêu cầu trả hàng từ khách, nhận hàng hoàn về kho và khởi tạo hoàn tiền',
   },
   jobs: {
     title: 'Giám sát Hàng đợi 3D / AI',
@@ -529,6 +546,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [analyticsPeriod, setAnalyticsPeriod] = useState<AnalyticsPeriod>('day');
   const [chartMetric, setChartMetric] = useState<'revenue' | 'orders'>('revenue');
   const [userSummary, setUserSummary] = useState<AdminUserSummary | null>(null);
+  const [roleToggleTarget, setRoleToggleTarget] = useState<AdminUser | null>(null);
   const [loadingUserSummary, setLoadingUserSummary] = useState(false);
   const [createUserOpen, setCreateUserOpen] = useState(false);
   const [newUserName, setNewUserName] = useState('');
@@ -881,10 +899,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const handleToggleRole = async (target: AdminUser) => {
     const nextRole = target.role === 'admin' ? 'user' : 'admin';
     const label = nextRole === 'admin' ? 'Quản trị viên (Admin)' : 'Thành viên (User)';
-    if (!window.confirm(`Chuyển vai trò của ${target.email} sang ${label}?`)) return;
     setBusyUserId(target.id);
     try {
       await adminApi.updateUserRole(target.id, nextRole);
+      setRoleToggleTarget(null);
       showToast(`Đã chuyển ${target.email} thành ${label}.`, 'success', 4000);
       await refreshActiveSection();
     } catch (err: unknown) {
@@ -1108,6 +1126,37 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             </button>
             )}
 
+            {canAccess('vouchers') && (
+            <button
+              type="button"
+              className={`adm-nav-item ${section === 'vouchers' ? 'active' : ''}`}
+              onClick={() => selectSection('vouchers')}
+              data-testid="admin-nav-vouchers"
+            >
+              <span className="adm-nav-left">
+                <Ticket className="vfit-svg-visible" size={17} />
+                <span>Mã giảm giá</span>
+              </span>
+            </button>
+            )}
+
+            {canAccess('returns') && (
+            <button
+              type="button"
+              className={`adm-nav-item ${section === 'returns' ? 'active' : ''}`}
+              onClick={() => selectSection('returns')}
+              data-testid="admin-nav-returns"
+            >
+              <span className="adm-nav-left">
+                <RotateCcw className="vfit-svg-visible" size={17} />
+                <span>Đổi trả hàng</span>
+              </span>
+              {analytics?.action_center?.pending_returns ? (
+                <span className="adm-nav-count alert">{analytics.action_center.pending_returns}</span>
+              ) : null}
+            </button>
+            )}
+
             <div className="adm-nav-label" style={{ marginTop: '0.85rem' }}>Hệ thống & Bảo mật</div>
 
             {canAccess('users') && (
@@ -1302,6 +1351,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           )}
           {section === 'jobs' && <AdminJobs canWrite={permissions?.includes('jobs.write')} />}
           {section === 'reviews' && <AdminReviews canWrite={permissions?.includes('catalog.write')} />}
+          {section === 'vouchers' && <AdminVouchers canWrite={permissions?.includes('catalog.write')} />}
+          {section === 'returns' && <AdminReturns canWrite={permissions?.includes('orders.write')} />}
           {/* SECTION 1: OVERVIEW */}
           {section === 'overview' && (
             <>
@@ -2117,7 +2168,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                 type="button"
                                 className="adm-icon-btn"
                                 disabled={busyUserId === u.id || isSelf}
-                                onClick={() => void handleToggleRole(u)}
+                                onClick={() => setRoleToggleTarget(u)}
                                 title={
                                   isSelf
                                     ? 'Không thể tự đổi quyền chính mình'
@@ -2708,6 +2759,24 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           </div>
         </div>
       ) : null}
+      <ConfirmDialog
+        open={Boolean(roleToggleTarget)}
+        title="Thay đổi vai trò tài khoản?"
+        description={
+          roleToggleTarget
+            ? `Chuyển vai trò của ${roleToggleTarget.email} sang ${
+                roleToggleTarget.role === 'admin' ? 'Thành viên (User)' : 'Quản trị viên (Admin)'
+              }?`
+            : ''
+        }
+        confirmLabel="Xác nhận đổi quyền"
+        tone="primary"
+        busy={Boolean(busyUserId)}
+        onCancel={() => setRoleToggleTarget(null)}
+        onConfirm={() => {
+          if (roleToggleTarget) void handleToggleRole(roleToggleTarget);
+        }}
+      />
     </div>
   );
 };

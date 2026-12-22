@@ -6,7 +6,7 @@ import time
 from uuid import uuid4
 
 import httpx
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
@@ -21,6 +21,7 @@ from backend.db.models import (
     utc_now,
 )
 from backend.schemas.common import SuccessResponse
+from backend.services.orders import order_view
 
 router = APIRouter(prefix="/payments/payos", tags=["payos"])
 
@@ -67,9 +68,9 @@ def _sign_payos_data_dict(data: dict, checksum_key: str) -> str:
     return hmac.new(checksum_key.encode("utf-8"), raw.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
-def _mark_payos_paid(db, order: OrderRecord, payment: PaymentRecord, provider_tx_id: str | None, reason: str):
+def _mark_payos_paid(db, order: OrderRecord, payment: PaymentRecord, provider_tx_id: str | None, reason: str) -> bool:
     if payment.status == "succeeded" and order.payment_status == "paid":
-        return
+        return False
     old_status = payment.status
     payment.status = "succeeded"
     if provider_tx_id:
@@ -99,6 +100,7 @@ def _mark_payos_paid(db, order: OrderRecord, payment: PaymentRecord, provider_tx
                 detail=f"order={order.order_number} ref={payment.transaction_reference}"[:255],
             )
         )
+    return True
 
 
 @router.post("/create-link")
@@ -225,6 +227,7 @@ def create_payos_link(
 def verify_payos_order(
     order_id: str,
     request: Request,
+    background_tasks: BackgroundTasks,
     user: UserRecord = Depends(get_current_user),
 ):
     """Query PayOS directly to confirm payment status (works on localhost without public webhook)."""
@@ -267,9 +270,13 @@ def verify_payos_order(
         order = db.scalar(select(OrderRecord).where(OrderRecord.id == order_id).with_for_update())
         payment = db.scalar(select(PaymentRecord).where(PaymentRecord.id == payment_id).with_for_update())
         if order and payment:
+            newly_paid = False
+            order_snapshot = None
             if payos_status == "PAID":
                 tx_id = str(payos_data.get("id") or f"payos-{order_code}")
-                _mark_payos_paid(db, order, payment, tx_id, "Xác nhận thanh toán thành công qua PayOS")
+                newly_paid = _mark_payos_paid(db, order, payment, tx_id, "Xác nhận thanh toán thành công qua PayOS")
+                if newly_paid:
+                    order_snapshot = order_view(db, order)
             elif payos_status in {"CANCELLED", "EXPIRED"} and payment.status != "succeeded":
                 payment.status = "cancelled" if payos_status == "CANCELLED" else "expired"
                 payment.updated_at = utc_now()
@@ -277,6 +284,17 @@ def verify_payos_order(
                     order.payment_status = "unpaid"
                     order.updated_at = utc_now()
             db.flush()
+            if newly_paid and order_snapshot is not None:
+                email_svc = getattr(request.app.state, "email_service", None)
+                if email_svc is not None:
+                    background_tasks.add_task(
+                        email_svc.send_payment_success_email_background,
+                        to_email=user.email,
+                        full_name=user.full_name,
+                        order=order_snapshot,
+                        provider_label="PayOS (VietQR)",
+                        transaction_ref=str(order_code),
+                    )
             return SuccessResponse(
                 data={
                     "order_id": order.id,
@@ -290,7 +308,7 @@ def verify_payos_order(
 
 
 @router.post("/webhook")
-async def payos_webhook(request: Request):
+async def payos_webhook(request: Request, background_tasks: BackgroundTasks):
     """Receive PayOS payment confirmation webhook."""
     settings = request.app.state.settings
     payload = await request.json()
@@ -318,5 +336,17 @@ async def payos_webhook(request: Request):
                 )
                 if order is not None:
                     tx_id = str(data.get("reference") or data.get("paymentLinkId") or f"payos-{order_code}")
-                    _mark_payos_paid(db, order, payment, tx_id, "Webhook PayOS xác nhận đã thanh toán")
+                    newly_paid = _mark_payos_paid(db, order, payment, tx_id, "Webhook PayOS xác nhận đã thanh toán")
+                    if newly_paid:
+                        owner = db.get(UserRecord, order.user_id)
+                        email_svc = getattr(request.app.state, "email_service", None)
+                        if owner is not None and email_svc is not None:
+                            background_tasks.add_task(
+                                email_svc.send_payment_success_email_background,
+                                to_email=owner.email,
+                                full_name=owner.full_name,
+                                order=order_view(db, order),
+                                provider_label="PayOS (VietQR)",
+                                transaction_ref=order_code,
+                            )
     return {"success": True}

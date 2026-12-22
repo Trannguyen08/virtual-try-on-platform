@@ -1,7 +1,7 @@
 """Checkout and order APIs; no payment is collected in this checkpoint."""
 from datetime import datetime
 from typing import Literal
-from fastapi import APIRouter, Depends, Header, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import func, select
 from backend.api.dependencies import get_current_user, require_admin, require_permission
@@ -41,12 +41,23 @@ class CheckoutInput(BaseModel):
     address_id: str = Field(min_length=1, max_length=36)
     customer_note: str | None = Field(default=None, max_length=500)
     voucher_code: str | None = Field(default=None, min_length=1, max_length=50, pattern=r"^[A-Z0-9_-]+$")
+    product_voucher_codes: list[str] | None = Field(default=None, max_length=50)
     selected_item_ids: list[str] | None = Field(default=None)
 
     @field_validator("voucher_code", mode="before")
     @classmethod
     def normalize_voucher(cls, value):
         return (value.strip().upper() or None) if isinstance(value, str) else value
+
+    @field_validator("product_voucher_codes", mode="before")
+    @classmethod
+    def normalize_product_vouchers(cls, value):
+        if value is None:
+            return None
+        if isinstance(value, list):
+            cleaned = list(dict.fromkeys(str(v).strip().upper() for v in value if isinstance(v, str) and v.strip()))
+            return cleaned or None
+        return value
 
 
 class CreateOrderInput(CheckoutInput):
@@ -65,14 +76,39 @@ class CancelInput(BaseModel):
     note: str | None = Field(default=None, max_length=255)
 
 
+def _lookup_order_owner(request: Request, order_id: str) -> tuple[str, str] | None:
+    with request.app.state.sessions() as db:
+        row = db.execute(
+            select(UserRecord.email, UserRecord.full_name)
+            .join(OrderRecord, OrderRecord.user_id == UserRecord.id)
+            .where(OrderRecord.id == order_id)
+        ).first()
+        return (row[0], row[1]) if row else None
+
+
 @router.post("/checkout/preview")
 def checkout_preview(payload: CheckoutInput, request: Request, user: UserRecord = Depends(order_user)):
     return SuccessResponse(data=preview(request.app.state.sessions, user.id, payload, request.app.state.settings.ecommerce_shipping_fee_vnd))
 
 
 @router.post("/orders", status_code=201)
-def submit_order(payload: CreateOrderInput, request: Request, key: str = Header(alias="Idempotency-Key", min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.:-]+$"), user: UserRecord = Depends(order_user)):
-    return SuccessResponse(data=create_order(request.app.state.sessions, user.id, payload, key, request.app.state.settings.ecommerce_shipping_fee_vnd))
+def submit_order(
+    payload: CreateOrderInput,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    key: str = Header(alias="Idempotency-Key", min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.:-]+$"),
+    user: UserRecord = Depends(order_user),
+):
+    order_data = create_order(request.app.state.sessions, user.id, payload, key, request.app.state.settings.ecommerce_shipping_fee_vnd)
+    email_svc = getattr(request.app.state, "email_service", None)
+    if email_svc is not None:
+        background_tasks.add_task(
+            email_svc.send_order_created_email_background,
+            to_email=user.email,
+            full_name=user.full_name,
+            order=order_data,
+        )
+    return SuccessResponse(data=order_data)
 
 
 def list_orders(request, user_id=None, status=None, payment_status=None, order_number=None, start=None, end=None, page=1, page_size=20):
@@ -123,8 +159,19 @@ def my_history(identifier: str, request: Request, user: UserRecord = Depends(ord
 
 
 @router.post("/orders/{identifier}/cancel")
-def cancel(identifier: str, payload: CancelInput, request: Request, user: UserRecord = Depends(order_user)):
-    return SuccessResponse(data=transition(request.app.state.sessions, user.id, identifier, "cancelled", payload.note))
+def cancel(identifier: str, payload: CancelInput, request: Request, background_tasks: BackgroundTasks, user: UserRecord = Depends(order_user)):
+    order_data = transition(request.app.state.sessions, user.id, identifier, "cancelled", payload.note)
+    email_svc = getattr(request.app.state, "email_service", None)
+    if email_svc is not None:
+        background_tasks.add_task(
+            email_svc.send_order_status_email_background,
+            to_email=user.email,
+            full_name=user.full_name,
+            order=order_data,
+            new_status="cancelled",
+            note=payload.note,
+        )
+    return SuccessResponse(data=order_data)
 
 
 @router.get("/admin/orders")
@@ -146,8 +193,27 @@ def admin_history(identifier: str, request: Request, admin: UserRecord = Depends
 
 
 @router.patch("/admin/orders/{identifier}/status")
-def admin_transition(identifier: str, payload: TransitionInput, request: Request, admin: UserRecord = Depends(require_permission("orders.write"))):
-    return SuccessResponse(data=transition(request.app.state.sessions, admin.id, identifier, payload.status, payload.note, admin=True))
+def admin_transition(
+    identifier: str,
+    payload: TransitionInput,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    admin: UserRecord = Depends(require_permission("orders.write")),
+):
+    order_data = transition(request.app.state.sessions, admin.id, identifier, payload.status, payload.note, admin=True)
+    email_svc = getattr(request.app.state, "email_service", None)
+    if email_svc is not None:
+        owner = _lookup_order_owner(request, order_data["id"])
+        if owner:
+            background_tasks.add_task(
+                email_svc.send_order_status_email_background,
+                to_email=owner[0],
+                full_name=owner[1],
+                order=order_data,
+                new_status=payload.status,
+                note=payload.note,
+            )
+    return SuccessResponse(data=order_data)
 
 
 class ConfirmCODInput(BaseModel):
@@ -156,8 +222,27 @@ class ConfirmCODInput(BaseModel):
 
 
 @router.post("/admin/payments/{payment_id}/confirm-cod")
-def admin_confirm_cod(payment_id: str, payload: ConfirmCODInput, request: Request, admin: UserRecord = Depends(require_permission("payments.write"))):
-    return SuccessResponse(data=confirm_cod(request.app.state.sessions, admin.id, payment_id, payload.reason))
+def admin_confirm_cod(
+    payment_id: str,
+    payload: ConfirmCODInput,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    admin: UserRecord = Depends(require_permission("payments.write")),
+):
+    order_data = confirm_cod(request.app.state.sessions, admin.id, payment_id, payload.reason)
+    email_svc = getattr(request.app.state, "email_service", None)
+    if email_svc is not None:
+        owner = _lookup_order_owner(request, order_data["id"])
+        if owner:
+            background_tasks.add_task(
+                email_svc.send_payment_success_email_background,
+                to_email=owner[0],
+                full_name=owner[1],
+                order=order_data,
+                provider_label="Thanh toán khi nhận hàng (COD)",
+                transaction_ref=payment_id,
+            )
+    return SuccessResponse(data=order_data)
 
 
 class CreatePaymentAttemptInput(BaseModel):
