@@ -10,7 +10,7 @@ interface ApiEnvelope<T> {
 export type WarehouseReceiptKind = 'import' | 'export';
 export type WarehousePaymentStatus = 'paid' | 'unpaid';
 export type WarehouseLedgerSource = 'import' | 'export' | 'order_sale' | 'order_cancel' | 'return_restock' | 'manual_adjust';
-export type CashflowPeriod = 'day' | 'week' | 'month' | 'year';
+export type CashflowPeriod = 'day' | 'week' | 'month' | 'quarter' | 'year';
 
 export interface WarehouseReceiptItem {
   id: string;
@@ -29,6 +29,10 @@ export interface WarehouseReceipt {
   receipt_code: string;
   kind: WarehouseReceiptKind;
   supplier_name: string;
+  recipient_phone?: string | null;
+  recipient_email?: string | null;
+  recipient_address?: string | null;
+  linked_order_id?: string | null;
   batch_code: string | null;
   receipt_date: string;
   total_quantity: number;
@@ -60,6 +64,7 @@ export interface WarehouseLedgerItem {
   quantity: number;
   balance_after: number;
   reason: string;
+  order_number?: string | null;
   source: WarehouseLedgerSource;
   receipt_id: string | null;
   actor_name: string;
@@ -74,8 +79,49 @@ export interface WarehouseLedgerResponse {
   total_pages: number;
 }
 
+export interface PaginatedAnalyticsTable<T> {
+  items: T[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+export interface FastestSelloutItem {
+  product_id: string;
+  product_name: string;
+  first_import_date: string | null;
+  sold_out_date: string | null;
+  days_to_sell_out: number | null;
+  units_sold: number;
+  revenue: Money;
+  stock_quantity: number;
+}
+
+export interface SlowestMovingItem {
+  product_id: string;
+  product_name: string;
+  first_import_date: string | null;
+  days_in_stock: number | null;
+  units_sold: number;
+  stock_quantity: number;
+  stock_value: Money;
+}
+
+export interface HighestProfitItem {
+  product_id: string;
+  product_name: string;
+  units_sold: number;
+  revenue: Money;
+  cogs: Money;
+  gross_profit: string;
+  margin_pct: number;
+}
+
 export interface WarehouseCashflowResponse {
   period: CashflowPeriod;
+  sub?: string;
+  period_label?: string;
   revenue_inflow: Money;
   import_outflow_paid: Money;
   import_payable_unpaid: Money;
@@ -86,6 +132,9 @@ export interface WarehouseCashflowResponse {
   estimated_cogs: Money;
   estimated_gross_profit: string;
   series: { label: string; date: string; inflow: Money; outflow: Money }[];
+  fastest_sellout?: PaginatedAnalyticsTable<FastestSelloutItem>;
+  slowest_moving?: PaginatedAnalyticsTable<SlowestMovingItem>;
+  highest_profit?: PaginatedAnalyticsTable<HighestProfitItem>;
 }
 
 export interface ExcelPreviewValidItem {
@@ -112,6 +161,9 @@ export interface ExcelPreviewResponse {
   total_cost: Money;
   suggested_receipt_date?: string;
   suggested_supplier?: string;
+  suggested_recipient_phone?: string;
+  suggested_recipient_email?: string;
+  suggested_recipient_address?: string;
   suggested_note?: string;
   can_import: boolean;
 }
@@ -150,6 +202,9 @@ export const warehouseApi = {
   async createReceipt(body: {
     kind: WarehouseReceiptKind;
     supplier_name: string;
+    recipient_phone?: string | null;
+    recipient_email?: string | null;
+    recipient_address?: string | null;
     receipt_date?: string | null;
     payment_status?: WarehousePaymentStatus;
     note?: string | null;
@@ -176,6 +231,9 @@ export const warehouseApi = {
     receiptId: string,
     body: {
       supplier_name?: string;
+      recipient_phone?: string | null;
+      recipient_email?: string | null;
+      recipient_address?: string | null;
       receipt_date?: string | null;
       payment_status?: WarehousePaymentStatus;
       note?: string | null;
@@ -216,12 +274,35 @@ export const warehouseApi = {
     return parseEnvelope<WarehouseLedgerResponse>(res);
   },
 
-  async getCashflow(period: CashflowPeriod = 'month'): Promise<WarehouseCashflowResponse> {
-    const res = await privateFetch(`${API_BASE_URL}/api/v1/admin/warehouse/cashflow?period=${encodeURIComponent(period)}`);
+  async getCashflow(params: {
+    period?: CashflowPeriod;
+    ref_date?: string;
+    year?: number;
+    quarter?: number;
+    month?: number;
+    sub?: string;
+    fastest_page?: number;
+    slowest_page?: number;
+    profit_page?: number;
+    table_page_size?: number;
+  } = {}): Promise<WarehouseCashflowResponse> {
+    const qs = new URLSearchParams();
+    qs.set('period', params.period ?? 'week');
+    if (params.ref_date) qs.set('ref_date', params.ref_date);
+    if (params.year) qs.set('year', String(params.year));
+    if (params.quarter) qs.set('quarter', String(params.quarter));
+    if (params.month) qs.set('month', String(params.month));
+    if (params.sub) qs.set('sub', params.sub);
+    if (params.fastest_page) qs.set('fastest_page', String(params.fastest_page));
+    if (params.slowest_page) qs.set('slowest_page', String(params.slowest_page));
+    if (params.profit_page) qs.set('profit_page', String(params.profit_page));
+    qs.set('table_page_size', String(params.table_page_size ?? 7));
+    const res = await privateFetch(`${API_BASE_URL}/api/v1/admin/warehouse/cashflow?${qs.toString()}`);
     return parseEnvelope<WarehouseCashflowResponse>(res);
   },
 
   async downloadImportTemplate(options?: {
+    kind?: WarehouseReceiptKind;
     selections?: { product_id: string; sizes: string[]; colors: string[] }[];
     include_existing?: boolean;
     include_new?: boolean;
@@ -231,8 +312,12 @@ export const warehouseApi = {
     colors?: string[];
     receipt_date?: string;
     supplier_name?: string;
+    recipient_phone?: string;
+    recipient_email?: string;
+    recipient_address?: string;
     note?: string;
   }): Promise<void> {
+    const isExp = options?.kind === 'export';
     const res = options
       ? await privateFetch(`${API_BASE_URL}/api/v1/admin/warehouse/import-template`, {
           method: 'POST',
@@ -245,17 +330,17 @@ export const warehouseApi = {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'mau-nhap-kho-vfit.xlsx';
+    a.download = isExp ? 'mau-xuat-kho-vfit.xlsx' : 'mau-nhap-kho-vfit.xlsx';
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
   },
 
-  async previewImportExcel(file: File): Promise<ExcelPreviewResponse> {
+  async previewImportExcel(file: File, kind: WarehouseReceiptKind = 'import'): Promise<ExcelPreviewResponse> {
     const fd = new FormData();
     fd.append('file', file);
-    const res = await privateFetch(`${API_BASE_URL}/api/v1/admin/warehouse/import-preview`, {
+    const res = await privateFetch(`${API_BASE_URL}/api/v1/admin/warehouse/import-preview?kind=${encodeURIComponent(kind)}`, {
       method: 'POST',
       body: fd,
     });

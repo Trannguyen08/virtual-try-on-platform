@@ -117,11 +117,47 @@ def test_warehouse_receipts_cost_average_payables_and_export_tc_wh_01(isolated_m
         exp = client.post(
             "/api/v1/admin/warehouse/receipts",
             headers=admin_hdrs,
-            json={"kind": "export", "supplier_name": "Xuất mẫu livestream", "items": [{"variant_id": v1, "quantity": 2}]},
+            json={
+                "kind": "export",
+                "supplier_name": "Khách sỉ Hà Nội",
+                "recipient_phone": "0909888777",
+                "recipient_email": "khachsi@tryon.dev",
+                "recipient_address": "88 Phố Huế, Hai Bà Trưng, Hà Nội",
+                "items": [{"variant_id": v1, "quantity": 2}],
+            },
         )
         assert exp.status_code == 201
-        assert exp.json()["data"]["receipt_code"].startswith("PX-")
-        assert exp.json()["data"]["total_cost"] == "500000"  # 2 * avg cost 250k
+        exp_data = exp.json()["data"]
+        assert exp_data["receipt_code"].startswith("PX-")
+        assert exp_data["total_cost"] == "500000"  # 2 * avg cost 250k
+        assert exp_data["recipient_phone"] == "0909888777"
+        assert exp_data["recipient_email"] == "khachsi@tryon.dev"
+        assert exp_data["linked_order_id"] is not None
+
+        # Verify flexible date search (DD/MM and DD.MM) on receipts, ledger & orders
+        assert client.get("/api/v1/admin/warehouse/receipts?search=20/12", headers=admin_hdrs).json()["data"]["total"] >= 2
+        assert client.get("/api/v1/admin/warehouse/receipts?search=20.12", headers=admin_hdrs).json()["data"]["total"] >= 2
+        assert client.get("/api/v1/admin/orders?order_number=23/12", headers=admin_hdrs).status_code == 200
+
+        # Verify Excel export template & preview (valid + over-stock rejection)
+        exp_tpl = client.post(
+            "/api/v1/admin/warehouse/import-template",
+            headers=admin_hdrs,
+            json={"kind": "export", "supplier_name": "Khách sỉ", "recipient_phone": "0901", "recipient_address": "HCM"},
+        )
+        assert exp_tpl.status_code == 200 and "spreadsheetml" in exp_tpl.headers["content-type"]
+        wb_exp = load_workbook(BytesIO(exp_tpl.content))
+        ws_exp = wb_exp["Xuat_Kho"]
+        ws_exp.cell(row=2, column=9).value = 1
+        ws_exp.cell(row=2, column=10).value = 400000
+        buf_exp = BytesIO()
+        wb_exp.save(buf_exp)
+        prev_exp = client.post(
+            "/api/v1/admin/warehouse/import-preview?kind=export",
+            headers=admin_hdrs,
+            files={"file": ("xuat.xlsx", buf_exp.getvalue(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+        )
+        assert prev_exp.status_code == 200 and prev_exp.json()["data"]["can_import"] is True
 
         # Batch import #3: brand-new product typed directly by user with multiple sizes & colors!
         r_new_prod = client.post(
@@ -331,14 +367,37 @@ def test_warehouse_ledger_and_cashflow_periods_tc_wh_03(isolated_main_database) 
             assert res.status_code == 200
         assert client.get("/api/v1/admin/warehouse/ledger?search=Jean", headers=admin_hdrs).json()["data"]["total"] >= 3
 
-        # Cashflow across all 4 periods
-        for period in ("day", "week", "month", "year"):
-            cf = client.get(f"/api/v1/admin/warehouse/cashflow?period={period}", headers=admin_hdrs)
+        # Cashflow across all 5 periods + sub-filters + 3 paginated product tables
+        for qs in (
+            "period=day",
+            "period=week",
+            "period=month",
+            "period=month&sub=4",
+            "period=quarter",
+            "period=quarter&sub=3",
+            "period=year",
+            "period=year&sub=4",
+        ):
+            cf = client.get(f"/api/v1/admin/warehouse/cashflow?{qs}", headers=admin_hdrs)
             assert cf.status_code == 200, cf.text
             cdata = cf.json()["data"]
-            assert cdata["revenue_inflow"] == "1230000"
-            assert cdata["import_outflow_paid"] == "2500000"
-            assert cdata["import_payable_unpaid"] == "1250000"
-            assert cdata["inventory_valuation"] == "3250000"  # 13 units * 250k
-            assert cdata["estimated_cogs"] == "500000"
-            assert cdata["estimated_gross_profit"] == "730000"
+            assert cdata["period_label"]
+            assert "fastest_sellout" in cdata and cdata["fastest_sellout"]["page_size"] == 7
+            assert "slowest_moving" in cdata and cdata["slowest_moving"]["page_size"] == 7
+            assert "highest_profit" in cdata and cdata["highest_profit"]["page_size"] == 7
+
+        cf_week = client.get("/api/v1/admin/warehouse/cashflow?period=week", headers=admin_hdrs).json()["data"]
+        assert cf_week["revenue_inflow"] == "1230000"
+        assert cf_week["import_outflow_paid"] == "2500000"
+        assert cf_week["import_payable_unpaid"] == "1250000"
+        assert cf_week["inventory_valuation"] == "3250000"  # 13 units * 250k
+        assert cf_week["estimated_cogs"] == "500000"
+        assert cf_week["estimated_gross_profit"] == "730000"
+        assert cf_week["highest_profit"]["total"] >= 1
+        assert cf_week["slowest_moving"]["total"] >= 1
+
+        # Dashboard analytics with new period/sub filters
+        for dqs in ("period=day", "period=week", "period=month&sub=all", "period=quarter&sub=all", "period=year&sub=4"):
+            da = client.get(f"/api/v1/admin/analytics?{dqs}", headers=admin_hdrs)
+            assert da.status_code == 200, da.text
+            assert da.json()["data"]["period_label"]

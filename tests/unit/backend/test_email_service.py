@@ -118,6 +118,36 @@ def test_email_smtp_transport_errors_and_background_tc_email_02() -> None:
 
     with patch.object(svc_local, "send_order_created_email", side_effect=RuntimeError("boom")):
         svc_local.send_order_created_email_background(to_email="a@b.com", full_name="A", order={"order_number": "1"})
+
+    # Refund transferred email with XSS escaping & background exception guard
+    svc_local.send_refund_transferred_email(
+        to_email="buyer@example.com",
+        full_name="<b>Khách</b>",
+        order_number="VF261223001",
+        refund_amount=389000,
+        bank_info="Vietcombank · 1029384756",
+        confirm_url="http://127.0.0.1:5173/returns/confirm-refund?token=abc123",
+    )
+    assert svc_local.outbox[-1].purpose == "refund_transferred"
+    assert "389.000 đ" in svc_local.outbox[-1].body_html
+    assert "http://127.0.0.1:5173/returns/confirm-refund?token=abc123" in svc_local.outbox[-1].body_html
+    svc_local.send_refund_transferred_email_background(
+        to_email="buyer@example.com",
+        full_name="Khách",
+        order_number="VF261223001",
+        refund_amount=150000,
+        bank_info="MB Bank",
+        confirm_url="http://127.0.0.1:5173/returns/confirm-refund?token=xyz",
+    )
+    with patch.object(svc_local, "send_refund_transferred_email", side_effect=RuntimeError("smtp")):
+        svc_local.send_refund_transferred_email_background(
+            to_email="buyer@example.com",
+            full_name="Khách",
+            order_number="VF261223001",
+            refund_amount=150000,
+            bank_info="MB Bank",
+            confirm_url="http://127.0.0.1:5173/returns/confirm-refund?token=xyz",
+        )
     with patch.object(svc_local, "send_order_status_email", side_effect=RuntimeError("boom")):
         svc_local.send_order_status_email_background(to_email="a@b.com", full_name="A", order={"order_number": "1"}, new_status="confirmed")
     with patch.object(svc_local, "send_payment_success_email", side_effect=RuntimeError("boom")):

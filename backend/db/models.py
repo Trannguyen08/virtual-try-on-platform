@@ -412,7 +412,7 @@ class OrderRecord(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
     __table_args__ = (UniqueConstraint("user_id", "idempotency_key", name="uq_order_idempotency"),
         CheckConstraint("subtotal >= 0 AND shipping_fee >= 0 AND discount_amount >= 0 AND total_amount >= 0 AND total_amount = subtotal + shipping_fee - discount_amount", name="ck_order_amounts"),
-        CheckConstraint("order_status IN ('pending','confirmed','packing','shipping','delivered','cancelled')", name="ck_order_status"),
+        CheckConstraint("order_status IN ('pending','confirmed','packing','shipping','delivered','cancelled','returned')", name="ck_order_status"),
         CheckConstraint("payment_status IN ('unpaid','pending','paid')", name="ck_order_payment_status"),
         CheckConstraint("payment_method IS NULL OR payment_method IN ('cod','online')", name="ck_order_payment_method"))
 
@@ -521,11 +521,19 @@ class ReturnRequestRecord(Base):
     decision_reason: Mapped[str | None] = mapped_column(String(255))
     tracking_carrier: Mapped[str | None] = mapped_column(String(120))
     tracking_number: Mapped[str | None] = mapped_column(String(120))
+    evidence_images: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    refund_bank_name: Mapped[str | None] = mapped_column(String(120))
+    refund_account_number: Mapped[str | None] = mapped_column(String(64))
+    refund_account_holder: Mapped[str | None] = mapped_column(String(120))
+    refund_qr_image: Mapped[str | None] = mapped_column(String(500))
+    refund_confirm_token: Mapped[str | None] = mapped_column(String(128), index=True)
+    refunded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    customer_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     refund_id: Mapped[str | None] = mapped_column(ForeignKey("payment_refunds.id"), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
     __table_args__ = (UniqueConstraint("user_id", "idempotency_key", name="uq_return_user_key"),
-        CheckConstraint("status IN ('requested','approved','rejected','cancelled','received','inspected','refund_requested')", name="ck_return_status"))
+        CheckConstraint("status IN ('requested','approved','rejected','cancelled','received','inspected','refund_requested','refunded','completed')", name="ck_return_status"))
 
 
 class ReturnItemRecord(Base):
@@ -557,7 +565,7 @@ class OrderHistoryRecord(Base):
     changed_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     note: Mapped[str | None] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
-    __table_args__ = (CheckConstraint("(old_status IS NULL OR old_status IN ('pending','confirmed','packing','shipping','delivered','cancelled')) AND new_status IN ('pending','confirmed','packing','shipping','delivered','cancelled')", name="ck_order_history_status"),)
+    __table_args__ = (CheckConstraint("(old_status IS NULL OR old_status IN ('pending','confirmed','packing','shipping','delivered','cancelled','returned')) AND new_status IN ('pending','confirmed','packing','shipping','delivered','cancelled','returned')", name="ck_order_history_status"),)
 
 
 class PaymentRecord(Base):
@@ -689,6 +697,10 @@ class WarehouseReceiptRecord(Base):
     receipt_code: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
     supplier_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    recipient_phone: Mapped[str | None] = mapped_column(String(32))
+    recipient_email: Mapped[str | None] = mapped_column(String(255))
+    recipient_address: Mapped[str | None] = mapped_column(String(500))
+    linked_order_id: Mapped[str | None] = mapped_column(ForeignKey("orders.id"), nullable=True)
     batch_code: Mapped[str | None] = mapped_column(String(100))
     receipt_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
     total_quantity: Mapped[int] = mapped_column(Integer, nullable=False)

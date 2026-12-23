@@ -1,10 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, ClipboardCheck, PackageCheck, RefreshCw, RotateCcw, Search, Truck, X, XCircle } from 'lucide-react';
+import { CheckCircle2, ClipboardCheck, Copy, Image as ImageIcon, PackageCheck, RefreshCw, RotateCcw, Search, Truck, X, XCircle } from 'lucide-react';
+import { API_BASE_URL } from '../../api/config';
 import { formatMoney } from '../../api/money';
 import { AdminReturnRow, adminReturnsApi } from '../../api/storeApi';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useToast } from '../../context/ToastContext';
 import { AdminPagination } from './AdminPagination';
+
+function resolveReturnImageUrl(url: string): string {
+  if (!url) return '';
+  if (url.startsWith('/api/')) return `${API_BASE_URL}${url}`;
+  return url;
+}
 
 const PAGE_SIZE = 10;
 
@@ -14,8 +21,10 @@ const RETURN_STATUS_META: Record<string, { label: string; cls: string }> = {
   rejected: { label: 'Từ chối', cls: 'fail' },
   cancelled: { label: 'Khách đã hủy', cls: 'neutral' },
   received: { label: '3. Đã nhận kho', cls: 'admin' },
-  inspected: { label: '4. Đã kiểm định', cls: 'ok' },
-  refund_requested: { label: '5. Đã tạo hoàn tiền', cls: 'ok' },
+  inspected: { label: '4. Đã kiểm định', cls: 'info' },
+  refund_requested: { label: '4. Chờ chuyển hoàn', cls: 'warn' },
+  refunded: { label: '5. Đã chuyển hoàn · Chờ khách XN', cls: 'ok' },
+  completed: { label: '6. Hoàn tất (Hoàn hàng)', cls: 'ok' },
 };
 
 export const AdminReturns: React.FC<{ canWrite?: boolean }> = ({ canWrite = true }) => {
@@ -33,6 +42,7 @@ export const AdminReturns: React.FC<{ canWrite?: boolean }> = ({ canWrite = true
 
   // Inspection modal state (Step 4: received -> inspected)
   const [inspectTarget, setInspectTarget] = useState<AdminReturnRow | null>(null);
+  const [evidencePreview, setEvidencePreview] = useState<{ code: string; images: string[] } | null>(null);
   const [inspectDrafts, setInspectDrafts] = useState<
     Record<string, { sellable: number; damaged: number; rejected: number; note: string }>
   >({});
@@ -53,18 +63,30 @@ export const AdminReturns: React.FC<{ canWrite?: boolean }> = ({ canWrite = true
     void load();
   }, [load]);
 
+  const handleCopyOrderCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      showToast(`Đã copy mã đơn ${code}`, 'success', 2500);
+    } catch {
+      showToast('Không thể copy mã đơn vào clipboard.', 'warning');
+    }
+  };
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const normDateQ = q.replace(/\./g, '/').replace(/-/g, '/');
     return rows.filter((r) => {
       if (statusFilter && r.status !== statusFilter) return false;
-      if (
-        q &&
-        !r.order_id.toLowerCase().includes(q) &&
-        !r.reason.toLowerCase().includes(q) &&
-        !r.id.toLowerCase().includes(q) &&
-        !(r.tracking_number || '').toLowerCase().includes(q)
-      ) {
-        return false;
+      if (q) {
+        const dStr = new Date(r.created_at).toLocaleDateString('vi-VN'); // dd/mm/yyyy
+        const matchText =
+          r.order_id.toLowerCase().includes(q) ||
+          (r.order_number || '').toLowerCase().includes(q) ||
+          r.reason.toLowerCase().includes(q) ||
+          r.id.toLowerCase().includes(q) ||
+          (r.tracking_number || '').toLowerCase().includes(q) ||
+          dStr.includes(normDateQ);
+        if (!matchText) return false;
       }
       return true;
     });
@@ -160,14 +182,14 @@ export const AdminReturns: React.FC<{ canWrite?: boolean }> = ({ canWrite = true
     }
   };
 
-  const handleRefund = async (row: AdminReturnRow) => {
+  const handleMarkRefunded = async (row: AdminReturnRow) => {
     setBusyId(row.id);
     try {
-      await adminReturnsApi.requestRefund(row.id);
-      showToast('Đã tạo yêu cầu hoàn tiền. Quản trị viên có thể xử lý tiếp tại mục Đơn hàng & Thanh toán → Yêu cầu hoàn tiền.', 'success', 5000);
+      await adminReturnsApi.markRefunded(row.id);
+      showToast('Đã đánh dấu chuyển hoàn tiền và gửi email kèm nút xác nhận tới khách hàng!', 'success', 5000);
       await load();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Không thể tạo yêu cầu hoàn tiền.', 'error');
+      showToast(err instanceof Error ? err.message : 'Không thể đánh dấu đã hoàn tiền.', 'error');
     } finally {
       setBusyId(null);
     }
@@ -198,7 +220,7 @@ export const AdminReturns: React.FC<{ canWrite?: boolean }> = ({ canWrite = true
           <input
             type="text"
             className="adm-input"
-            placeholder="Tìm theo mã đơn, mã phiếu, mã vận đơn hoặc lý do..."
+            placeholder="Tìm mã đơn, mã phiếu, vận đơn, lý do hoặc ngày (22/12, 22.12)..."
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -234,6 +256,8 @@ export const AdminReturns: React.FC<{ canWrite?: boolean }> = ({ canWrite = true
               <tr>
                 <th>Mã phiếu / Đơn hàng</th>
                 <th>Lý do trả hàng</th>
+                <th>Ảnh hàng lỗi</th>
+                <th>TK / QR Hoàn tiền</th>
                 <th>Số lượng & Tiền hoàn</th>
                 <th>Vận đơn khách gửi trả</th>
                 <th>Trạng thái</th>
@@ -254,14 +278,105 @@ export const AdminReturns: React.FC<{ canWrite?: boolean }> = ({ canWrite = true
                   (acc, it) => acc + Number(it.eligible_refund_amount ?? it.refund_amount ?? 0),
                   0,
                 );
+                const orderCode = r.order_number || r.order_id;
+                const imgs = r.evidence_images || [];
                 return (
                   <tr key={r.id}>
                     <td>
                       <div className="adm-user-name">#{r.id.slice(0, 8).toUpperCase()}</div>
-                      <div className="adm-user-email">Đơn: {r.order_id.slice(0, 10)}…</div>
+                      <div className="adm-user-email" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                        <a
+                          href={`/admin/payments?search=${encodeURIComponent(orderCode)}`}
+                          style={{ color: '#2563eb', fontWeight: 600, textDecoration: 'underline' }}
+                          title={`Lọc đúng đơn ${orderCode} ở trang Đơn hàng`}
+                        >
+                          {orderCode.length > 16 ? `${orderCode.slice(0, 14)}…` : orderCode}
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyOrderCode(orderCode)}
+                          title={`Copy mã đơn ${orderCode}`}
+                          aria-label={`Copy mã đơn ${orderCode}`}
+                          style={{
+                            border: '1px solid #cbd5e1',
+                            background: '#ffffff',
+                            borderRadius: 5,
+                            padding: '2px 4px',
+                            cursor: 'pointer',
+                            color: '#475569',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <Copy size={11} className="vfit-svg-visible" />
+                        </button>
+                      </div>
                     </td>
-                    <td style={{ maxWidth: 240, textAlign: 'left', fontSize: '0.82rem', color: '#334155' }}>
+                    <td style={{ maxWidth: 200, textAlign: 'left', fontSize: '0.8rem', color: '#334155' }}>
                       {r.reason}
+                    </td>
+                    <td>
+                      {imgs.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setEvidencePreview({ code: `Ảnh hàng lỗi — Đơn ${orderCode}`, images: imgs })}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.3rem',
+                            background: '#f8fafc',
+                            border: '1px solid #cbd5e1',
+                            borderRadius: 8,
+                            padding: '3px 6px',
+                            cursor: 'pointer',
+                          }}
+                          title="Nhấn để phóng to ảnh minh chứng hàng lỗi"
+                        >
+                          <img
+                            src={resolveReturnImageUrl(imgs[0])}
+                            alt="Ảnh hàng lỗi"
+                            style={{ width: 28, height: 28, objectFit: 'cover', borderRadius: 4, display: 'block' }}
+                          />
+                          <span style={{ fontSize: '0.73rem', fontWeight: 600, color: '#0f172a' }}>
+                            {imgs.length} ảnh
+                          </span>
+                        </button>
+                      ) : (
+                        <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>—</span>
+                      )}
+                    </td>
+                    <td style={{ fontSize: '0.76rem', color: '#334155', textAlign: 'left', maxWidth: 190 }}>
+                      {r.refund_bank_name || r.refund_account_number || r.refund_qr_image ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                          {r.refund_bank_name ? <strong style={{ color: '#0f172a' }}>{r.refund_bank_name}</strong> : null}
+                          {r.refund_account_number ? (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                              <code>{r.refund_account_number}</code>
+                              <button
+                                type="button"
+                                onClick={() => void handleCopyOrderCode(r.refund_account_number || '')}
+                                title="Copy số tài khoản"
+                                style={{ border: 'none', background: 'none', padding: 0, cursor: 'pointer', color: '#2563eb' }}
+                              >
+                                <Copy size={11} className="vfit-svg-visible" />
+                              </button>
+                            </span>
+                          ) : null}
+                          {r.refund_account_holder ? <span style={{ color: '#64748b' }}>{r.refund_account_holder}</span> : null}
+                          {r.refund_qr_image ? (
+                            <button
+                              type="button"
+                              onClick={() => setEvidencePreview({ code: `Mã QR chuyển khoản — Đơn ${orderCode}`, images: [r.refund_qr_image!] })}
+                              className="ds-btn ds-btn--secondary ds-btn--sm"
+                              style={{ padding: '2px 6px', fontSize: '0.71rem', width: 'fit-content' }}
+                            >
+                              Xem mã QR
+                            </button>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <span style={{ color: '#94a3b8' }}>Chưa cung cấp</span>
+                      )}
                     </td>
                     <td className="tabular-nums">
                       <strong>{totalQty} sp</strong>
@@ -338,15 +453,17 @@ export const AdminReturns: React.FC<{ canWrite?: boolean }> = ({ canWrite = true
                               <ClipboardCheck className="vfit-svg-visible" size={15} />
                             </button>
                           ) : null}
-                          {r.status === 'inspected' && !r.refund_id && totalRefund > 0 ? (
+                          {(r.status === 'inspected' || r.status === 'refund_requested') && totalRefund > 0 ? (
                             <button
                               type="button"
-                              className="adm-icon-btn warn"
+                              className="ds-btn ds-btn--primary ds-btn--sm"
+                              style={{ padding: '0.22rem 0.55rem', fontSize: '0.72rem', whiteSpace: 'nowrap' }}
                               disabled={busyId === r.id}
-                              onClick={() => void handleRefund(r)}
-                              title="Tạo yêu cầu hoàn tiền"
+                              onClick={() => void handleMarkRefunded(r)}
+                              title="Xác nhận đã chuyển hoàn tiền & gửi email cho khách hàng"
                             >
-                              <RotateCcw className="vfit-svg-visible" size={15} />
+                              <RotateCcw className="vfit-svg-visible" size={13} />
+                              <span>Đã hoàn tiền</span>
                             </button>
                           ) : null}
                         </div>
@@ -519,6 +636,63 @@ export const AdminReturns: React.FC<{ canWrite?: boolean }> = ({ canWrite = true
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Evidence Images Lightbox Modal */}
+      {evidencePreview ? (
+        <div
+          className="adm-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEvidencePreview(null);
+          }}
+        >
+          <div className="adm-modal" style={{ maxWidth: 760 }}>
+            <div className="adm-modal-head">
+              <h3>{evidencePreview.code}</h3>
+              <button type="button" className="adm-icon-btn" onClick={() => setEvidencePreview(null)} aria-label="Đóng">
+                <X className="vfit-svg-visible" size={16} />
+              </button>
+            </div>
+            <div
+              className="adm-modal-body"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: evidencePreview.images.length === 1 ? '1fr' : 'repeat(auto-fit, minmax(240px, 1fr))',
+                gap: '0.75rem',
+                maxHeight: '78vh',
+                overflowY: 'auto',
+              }}
+            >
+              {evidencePreview.images.map((imgUrl, idx) => (
+                <a
+                  key={idx}
+                  href={resolveReturnImageUrl(imgUrl)}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{
+                    borderRadius: 10,
+                    overflow: 'hidden',
+                    border: '1px solid #cbd5e1',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    background: '#f8fafc',
+                    padding: '0.5rem',
+                  }}
+                  title="Nhấn để mở ảnh gốc trong tab mới"
+                >
+                  <img
+                    src={resolveReturnImageUrl(imgUrl)}
+                    alt={`Ảnh minh chứng ${idx + 1}`}
+                    style={{ maxWidth: '100%', maxHeight: '65vh', width: 'auto', height: 'auto', objectFit: 'contain', display: 'block' }}
+                  />
+                </a>
+              ))}
+            </div>
           </div>
         </div>
       ) : null}

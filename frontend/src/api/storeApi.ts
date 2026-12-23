@@ -54,12 +54,20 @@ export interface AdminReturnItemRow {
 export interface AdminReturnRow {
   id: string;
   order_id: string;
+  order_number?: string;
   user_id: string;
   status: string;
   reason: string;
   decision_reason: string | null;
   tracking_carrier: string | null;
   tracking_number: string | null;
+  evidence_images?: string[];
+  refund_bank_name?: string | null;
+  refund_account_number?: string | null;
+  refund_account_holder?: string | null;
+  refund_qr_image?: string | null;
+  refunded_at?: string | null;
+  customer_confirmed_at?: string | null;
   refund_id: string | null;
   created_at: string;
   updated_at: string;
@@ -150,6 +158,13 @@ export const adminReturnsApi = {
 
   async requestRefund(returnId: string): Promise<AdminReturnRow> {
     const res = await privateFetch(`${API_BASE_URL}/api/v1/admin/returns/${encodeURIComponent(returnId)}/refund`, {
+      method: 'POST',
+    });
+    return parseEnvelope<AdminReturnRow>(res);
+  },
+
+  async markRefunded(returnId: string): Promise<AdminReturnRow> {
+    const res = await privateFetch(`${API_BASE_URL}/api/v1/admin/returns/${encodeURIComponent(returnId)}/mark-refunded`, {
       method: 'POST',
     });
     return parseEnvelope<AdminReturnRow>(res);

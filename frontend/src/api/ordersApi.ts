@@ -2,7 +2,7 @@ import { API_BASE_URL } from './config';
 import { privateFetch } from './privateClient';
 import { Money, parseMoney } from './money';
 
-export type OrderStatus = 'pending' | 'confirmed' | 'packing' | 'shipping' | 'delivered' | 'cancelled';
+export type OrderStatus = 'pending' | 'confirmed' | 'packing' | 'shipping' | 'delivered' | 'cancelled' | 'returned';
 export interface CheckoutPreviewRequest {
   address_id: string;
   customer_note?: string | null;

@@ -18,6 +18,7 @@ import { TryOnHistoryItem } from './data/mockHistory';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { ProfilePage } from './pages/auth/ProfilePage';
+import { ReturnConfirmRefundPage } from './pages/commerce/ReturnConfirmRefundPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
 import { VerifyOtpPage } from './pages/auth/VerifyOtpPage';
 import { CatalogPage } from './pages/catalog/CatalogPage';
@@ -416,6 +417,10 @@ const MainContent: React.FC = () => {
 };
 
 export const App: React.FC = () => {
+  if (window.location.pathname === '/returns/confirm-refund') {
+    return <ReturnConfirmRefundPage />;
+  }
+
   return (
     <ToastProvider>
       <AuthProvider>

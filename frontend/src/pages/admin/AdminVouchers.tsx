@@ -8,6 +8,25 @@ import { AdminPagination } from './AdminPagination';
 
 const PAGE_SIZE = 10;
 
+function digitsOnly(raw: string): string {
+  return raw.replace(/[^0-9]/g, '');
+}
+
+function formatThousands(raw: string): string {
+  const clean = digitsOnly(raw).replace(/^0+(?=\d)/, '');
+  if (!clean) return '';
+  return clean.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+function normalizeVi(str: string): string {
+  return (str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase();
+}
+
 function toLocalDateTimeInput(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -62,16 +81,16 @@ export const AdminVouchers: React.FC<{ canWrite?: boolean }> = ({ canWrite = tru
   useEffect(() => {
     if (!createOpen || catalogProducts.length > 0) return;
     adminApi
-      .listProducts({ page: 1, page_size: 200 })
+      .listProducts({ page: 1, page_size: 100 })
       .then((res) => setCatalogProducts(res.items || []))
       .catch(() => {});
   }, [createOpen, catalogProducts.length]);
 
   const filteredCatalog = useMemo(() => {
-    const q = productSearch.trim().toLowerCase();
+    const q = normalizeVi(productSearch.trim());
     if (!q) return catalogProducts;
     return catalogProducts.filter(
-      (p) => p.name.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q) || p.id.toLowerCase().includes(q),
+      (p) => normalizeVi(p.name).includes(q) || normalizeVi(p.brand).includes(q) || normalizeVi(p.id).includes(q),
     );
   }, [catalogProducts, productSearch]);
 
@@ -100,17 +119,33 @@ export const AdminVouchers: React.FC<{ canWrite?: boolean }> = ({ canWrite = tru
       showToast('Vui lòng chọn ít nhất 1 sản phẩm áp dụng mã giảm giá.', 'warning');
       return;
     }
+    const cleanVal = digitsOnly(value);
+    const cleanMin = digitsOnly(minSubtotal) || '0';
+    const cleanMax = digitsOnly(maxDiscount);
+    const cleanLimit = Number(digitsOnly(usageLimit) || '0');
+    if (!cleanVal || Number(cleanVal) <= 0) {
+      showToast('Giá trị giảm phải lớn hơn 0.', 'warning');
+      return;
+    }
+    if (kind === 'percent' && Number(cleanVal) > 100) {
+      showToast('Phần trăm giảm không được vượt quá 100%.', 'warning');
+      return;
+    }
+    if (cleanLimit <= 0) {
+      showToast('Giới hạn lượt sử dụng phải lớn hơn 0.', 'warning');
+      return;
+    }
     setSaving(true);
     try {
       await vouchersApi.adminCreate({
         code: code.trim().toUpperCase(),
         kind,
-        value: value.trim(),
-        minimum_subtotal: minSubtotal.trim() || '0',
-        maximum_discount: maxDiscount.trim() ? maxDiscount.trim() : null,
+        value: cleanVal,
+        minimum_subtotal: cleanMin,
+        maximum_discount: cleanMax ? cleanMax : null,
         starts_at: new Date(startsAt).toISOString(),
         ends_at: new Date(endsAt).toISOString(),
-        usage_limit: Number(usageLimit),
+        usage_limit: cleanLimit,
         new_user_only: newUserOnly,
         applicable_product_ids: scopeMode === 'product' ? selectedProductIds : [],
       });
@@ -338,24 +373,25 @@ export const AdminVouchers: React.FC<{ canWrite?: boolean }> = ({ canWrite = tru
                 <div className="ds-field">
                   <label className="ds-label">{kind === 'percent' ? 'Giá trị (%)' : 'Số tiền giảm (VNĐ)'}</label>
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
                     className="ds-input"
                     required
-                    min={1}
-                    max={kind === 'percent' ? 100 : 100000000}
-                    value={value}
-                    onChange={(e) => setValue(e.target.value)}
+                    placeholder={kind === 'percent' ? 'VD: 15' : 'VD: 100.000'}
+                    value={kind === 'percent' ? digitsOnly(value) : formatThousands(value)}
+                    onChange={(e) => setValue(digitsOnly(e.target.value))}
                   />
                 </div>
                 <div className="ds-field">
                   <label className="ds-label">Giới hạn lượt sử dụng</label>
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
                     className="ds-input"
                     required
-                    min={1}
-                    value={usageLimit}
-                    onChange={(e) => setUsageLimit(e.target.value)}
+                    placeholder="VD: 1.000"
+                    value={formatThousands(usageLimit)}
+                    onChange={(e) => setUsageLimit(digitsOnly(e.target.value))}
                   />
                 </div>
               </div>
@@ -364,22 +400,23 @@ export const AdminVouchers: React.FC<{ canWrite?: boolean }> = ({ canWrite = tru
                 <div className="ds-field">
                   <label className="ds-label">Đơn tối thiểu (VNĐ)</label>
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
                     className="ds-input"
-                    min={0}
-                    value={minSubtotal}
-                    onChange={(e) => setMinSubtotal(e.target.value)}
+                    placeholder="0"
+                    value={minSubtotal === '0' ? '0' : formatThousands(minSubtotal)}
+                    onChange={(e) => setMinSubtotal(digitsOnly(e.target.value) || '0')}
                   />
                 </div>
                 <div className="ds-field">
                   <label className="ds-label">Giảm tối đa (VNĐ, tùy chọn)</label>
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
                     className="ds-input"
-                    min={0}
                     placeholder="Không giới hạn"
-                    value={maxDiscount}
-                    onChange={(e) => setMaxDiscount(e.target.value)}
+                    value={formatThousands(maxDiscount)}
+                    onChange={(e) => setMaxDiscount(digitsOnly(e.target.value))}
                   />
                 </div>
               </div>
@@ -454,10 +491,34 @@ export const AdminVouchers: React.FC<{ canWrite?: boolean }> = ({ canWrite = tru
                   <input
                     type="text"
                     className="ds-input"
-                    placeholder="Tìm tên sản phẩm để gắn voucher..."
+                    placeholder="Tìm tên sản phẩm trong shop (gõ không dấu)..."
                     value={productSearch}
                     onChange={(e) => setProductSearch(e.target.value)}
                   />
+                  {selectedProductIds.length > 0 ? (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                      {selectedProductIds.map((pid) => {
+                        const prod = catalogProducts.find((p) => p.id === pid);
+                        return (
+                          <span
+                            key={pid}
+                            className="adm-tag info"
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.74rem' }}
+                          >
+                            <span>{prod?.name || pid}</span>
+                            <button
+                              type="button"
+                              onClick={() => toggleProductId(pid)}
+                              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'inherit', display: 'inline-flex' }}
+                              aria-label="Bỏ chọn sản phẩm"
+                            >
+                              <X size={12} className="vfit-svg-visible" />
+                            </button>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  ) : null}
                   <div style={{ maxHeight: 165, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                     {filteredCatalog.length === 0 ? (
                       <div style={{ fontSize: '0.8rem', color: '#64748b', padding: '0.4rem' }}>Không tìm thấy sản phẩm phù hợp.</div>

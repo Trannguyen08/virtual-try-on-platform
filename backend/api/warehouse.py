@@ -49,6 +49,7 @@ class ProductTemplateSelection(BaseModel):
 
 class ImportTemplateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    kind: Literal["import", "export"] = "import"
     selections: list[ProductTemplateSelection] | None = Field(default=None, max_length=100)
     include_existing: bool = True
     include_new: bool = False
@@ -58,6 +59,9 @@ class ImportTemplateRequest(BaseModel):
     colors: list[str] | None = Field(default=None, max_length=50)
     receipt_date: date | None = None
     supplier_name: str | None = Field(default=None, max_length=200)
+    recipient_phone: str | None = Field(default=None, max_length=32)
+    recipient_email: str | None = Field(default=None, max_length=255)
+    recipient_address: str | None = Field(default=None, max_length=500)
     note: str | None = Field(default=None, max_length=500)
 
 
@@ -70,6 +74,9 @@ class UpdateReceiptItemInput(BaseModel):
 class UpdateReceiptInput(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     supplier_name: str | None = Field(default=None, min_length=1, max_length=200)
+    recipient_phone: str | None = Field(default=None, max_length=32)
+    recipient_email: str | None = Field(default=None, max_length=255)
+    recipient_address: str | None = Field(default=None, max_length=500)
     receipt_date: date | None = None
     payment_status: Literal["paid", "unpaid"] | None = None
     note: str | None = Field(default=None, max_length=500)
@@ -80,6 +87,9 @@ class CreateReceiptInput(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     kind: Literal["import", "export"]
     supplier_name: str = Field(min_length=1, max_length=200)
+    recipient_phone: str | None = Field(default=None, max_length=32)
+    recipient_email: str | None = Field(default=None, max_length=255)
+    recipient_address: str | None = Field(default=None, max_length=500)
     receipt_date: date | None = None
     payment_status: Literal["paid", "unpaid"] = "paid"
     note: str | None = Field(default=None, max_length=500)
@@ -97,6 +107,9 @@ def admin_create_receipt(
         admin.id,
         kind=payload.kind,
         supplier_name=payload.supplier_name,
+        recipient_phone=payload.recipient_phone,
+        recipient_email=payload.recipient_email,
+        recipient_address=payload.recipient_address,
         receipt_date=payload.receipt_date,
         payment_status=payload.payment_status,
         note=payload.note,
@@ -149,6 +162,8 @@ def admin_update_receipt(
             receipt_id,
             admin.id,
             supplier_name=payload.supplier_name,
+            recipient_phone=payload.recipient_phone,
+            recipient_address=payload.recipient_address,
             receipt_date=payload.receipt_date,
             payment_status=payload.payment_status,
             note=payload.note,
@@ -189,22 +204,47 @@ def admin_warehouse_ledger(
 @router.get("/cashflow")
 def admin_warehouse_cashflow(
     request: Request,
-    period: Literal["day", "week", "month", "year"] = Query(default="month"),
+    period: Literal["day", "week", "month", "quarter", "year"] = Query(default="week"),
+    ref_date: date | None = Query(default=None),
+    year: int | None = Query(default=None, ge=2000, le=2100),
+    quarter: int | None = Query(default=None, ge=1, le=4),
+    month: int | None = Query(default=None, ge=1, le=12),
+    sub: str | None = Query(default=None, max_length=16),
+    fastest_page: int = Query(default=1, ge=1),
+    slowest_page: int = Query(default=1, ge=1),
+    profit_page: int = Query(default=1, ge=1),
+    table_page_size: int = Query(default=7, ge=1, le=50),
     _: UserRecord = Depends(require_permission("inventory.read")),
 ):
-    return SuccessResponse(data=get_warehouse_cashflow(request.app.state.sessions, period=period))
+    return SuccessResponse(
+        data=get_warehouse_cashflow(
+            request.app.state.sessions,
+            period=period,
+            ref_date=ref_date,
+            year=year,
+            quarter=quarter,
+            month=month,
+            sub=sub,
+            fastest_page=fastest_page,
+            slowest_page=slowest_page,
+            profit_page=profit_page,
+            table_page_size=table_page_size,
+        )
+    )
 
 
 @router.get("/import-template")
 def admin_download_import_template(
     request: Request,
+    kind: Literal["import", "export"] = Query(default="import"),
     _: UserRecord = Depends(require_permission("inventory.read")),
 ):
-    content = generate_import_excel_template(request.app.state.sessions)
+    content = generate_import_excel_template(request.app.state.sessions, kind=kind)
+    fname = "mau-xuat-kho-vfit.xlsx" if kind == "export" else "mau-nhap-kho-vfit.xlsx"
     return Response(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": 'attachment; filename="mau-nhap-kho-vfit.xlsx"'},
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
     )
 
 
@@ -216,6 +256,7 @@ def admin_download_custom_import_template(
 ):
     content = generate_import_excel_template(
         request.app.state.sessions,
+        kind=payload.kind,
         selections=[s.model_dump() for s in payload.selections] if payload.selections else None,
         include_existing=payload.include_existing,
         include_new=payload.include_new,
@@ -225,12 +266,16 @@ def admin_download_custom_import_template(
         colors=payload.colors or None,
         receipt_date=payload.receipt_date,
         supplier_name=payload.supplier_name,
+        recipient_phone=payload.recipient_phone,
+        recipient_email=payload.recipient_email,
+        recipient_address=payload.recipient_address,
         note=payload.note,
     )
+    fname = "mau-xuat-kho-vfit.xlsx" if payload.kind == "export" else "mau-nhap-kho-vfit.xlsx"
     return Response(
         content=content,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": 'attachment; filename="mau-nhap-kho-vfit.xlsx"'},
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
     )
 
 
@@ -238,7 +283,8 @@ def admin_download_custom_import_template(
 async def admin_preview_import_excel(
     request: Request,
     file: UploadFile = File(...),
+    kind: Literal["import", "export"] = Query(default="import"),
     _: UserRecord = Depends(require_permission("inventory.write")),
 ):
     content = await file.read(MAX_EXCEL_BYTES + 1)
-    return SuccessResponse(data=preview_import_excel(request.app.state.sessions, content))
+    return SuccessResponse(data=preview_import_excel(request.app.state.sessions, content, kind=kind))

@@ -47,6 +47,7 @@ import {
 import { AdminReviews } from './AdminReviews';
 import { AdminVouchers } from './AdminVouchers';
 import { AdminReturns } from './AdminReturns';
+import { AdminTimeFilterBar, defaultTimeFilter, TimeFilterState, toTimeQueryParams } from './AdminTimeFilterBar';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { OrderStatus } from '../../api/ordersApi';
 import { API_BASE_URL } from '../../api/config';
@@ -543,7 +544,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
   const [overview, setOverview] = useState<AdminOverviewStats | null>(null);
   const [analytics, setAnalytics] = useState<AdminAnalyticsResponse | null>(null);
-  const [analyticsPeriod, setAnalyticsPeriod] = useState<AnalyticsPeriod>('day');
+  const [timeFilter, setTimeFilter] = useState<TimeFilterState>(() => defaultTimeFilter('week'));
   const [chartMetric, setChartMetric] = useState<'revenue' | 'orders'>('revenue');
   const [userSummary, setUserSummary] = useState<AdminUserSummary | null>(null);
   const [roleToggleTarget, setRoleToggleTarget] = useState<AdminUser | null>(null);
@@ -598,12 +599,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   }, [isAdmin, user?.id, token]);
   const canAccess = (item: AdminSection) => canAccessAdminSection(item, permissions);
 
-  // Normalize bare /admin to /admin/overview on mount & handle browser Back/Forward
+  // Normalize bare /admin to /admin/overview on mount (preserve child query params like ?search=, ?tab=)
   useEffect(() => {
-    const normalized = buildAdminUrl(initialRoute.section, initialRoute);
-    const current = `${window.location.pathname}${window.location.search}`;
-    if (current !== normalized) {
-      window.history.replaceState(null, '', normalized);
+    const isBareAdmin = window.location.pathname === '/admin' || window.location.pathname === '/admin/';
+    const isManagedSection = initialRoute.section === 'users' || initialRoute.section === 'logs' || initialRoute.section === 'security';
+    if (isBareAdmin || isManagedSection) {
+      const normalized = buildAdminUrl(initialRoute.section, initialRoute);
+      const current = `${window.location.pathname}${window.location.search}`;
+      if (current !== normalized) {
+        window.history.replaceState(null, '', normalized);
+      }
     }
 
     const onPopState = () => {
@@ -708,9 +713,18 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const loadOverview = useCallback(async () => {
     if (!isAdmin) return;
     try {
+      const q = toTimeQueryParams(timeFilter);
       const [stats, biz] = await Promise.all([
         authService.adminGetOverview(token),
-        adminApi.getAnalytics(14, analyticsPeriod).catch(() => null),
+        adminApi
+          .getAnalytics(14, q.period, {
+            ref_date: q.ref_date,
+            year: q.year,
+            quarter: q.quarter,
+            month: q.month,
+            sub: q.sub,
+          })
+          .catch(() => null),
       ]);
       setOverview(stats);
       if (biz) setAnalytics(biz);
@@ -718,7 +732,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       const msg = err instanceof Error ? err.message : 'Không thể tải thống kê tổng quan.';
       showToast(msg, 'error', 4000);
     }
-  }, [analyticsPeriod, isAdmin, showToast, token]);
+  }, [isAdmin, showToast, timeFilter, token]);
 
   const loadUsersPage = useCallback(async () => {
     if (!isAdmin) return;
@@ -1356,32 +1370,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           {/* SECTION 1: OVERVIEW */}
           {section === 'overview' && (
             <>
-              {/* Period Switcher Bar */}
-              <div className="adm-period-bar" role="region" aria-label="Chọn kỳ thống kê">
-                <div>
-                  <span style={{ fontSize: '0.88rem', fontWeight: 600, color: '#0f172a' }}>
-                    Chế độ xem:{' '}
-                  </span>
-                  <span style={{ fontSize: '0.84rem', color: '#64748b' }}>
-                    {PERIOD_OPTIONS.find((p) => p.key === analyticsPeriod)?.title}
-                  </span>
-                </div>
-                <div className="adm-period-tabs" role="tablist" aria-label="Kỳ thống kê">
-                  {PERIOD_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      role="tab"
-                      aria-selected={analyticsPeriod === opt.key}
-                      className={`adm-period-tab${analyticsPeriod === opt.key ? ' active' : ''}`}
-                      onClick={() => setAnalyticsPeriod(opt.key)}
-                      data-testid={`admin-period-${opt.key}`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              {/* Unified Period Switcher Bar (Ngày / Tuần / Tháng / Quý / Năm + sub-filters) */}
+              <AdminTimeFilterBar
+                state={timeFilter}
+                onChange={setTimeFilter}
+                periodLabel={analytics?.period_label}
+                onRefresh={() => void loadOverview()}
+              />
 
               {analytics ? (
                 <>
@@ -1390,7 +1385,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     <div className="adm-kpi-card">
                       <div>
                         <div className="adm-kpi-label">
-                          Doanh thu ({PERIOD_OPTIONS.find((p) => p.key === analyticsPeriod)?.label})
+                          Doanh thu ({analytics.period_label || timeFilter.period})
                         </div>
                         <div className="adm-kpi-value tabular-nums" style={{ fontSize: '1.3rem' }}>
                           {formatMoney(analytics.commerce.period_revenue ?? analytics.commerce.paid_revenue)}
@@ -1404,7 +1399,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     <div className="adm-kpi-card">
                       <div>
                         <div className="adm-kpi-label">
-                          Lượt mua hàng ({PERIOD_OPTIONS.find((p) => p.key === analyticsPeriod)?.label})
+                          Lượt mua hàng ({analytics.period_label || timeFilter.period})
                         </div>
                         <div className="adm-kpi-value tabular-nums">
                           {analytics.commerce.period_orders ?? analytics.commerce.total_orders}
@@ -1485,7 +1480,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                             {chartMetric === 'revenue' ? 'Biểu đồ Doanh thu' : 'Biểu đồ Lượt mua hàng'}
                           </h2>
                           <p className="adm-panel-sub">
-                            {PERIOD_OPTIONS.find((p) => p.key === analyticsPeriod)?.title} · Tổng GMV:{' '}
+                            {analytics.period_label || timeFilter.period} · Tổng GMV:{' '}
                             {formatMoney(analytics.commerce.gmv_non_cancelled)}
                           </p>
                         </div>

@@ -3,7 +3,8 @@ from datetime import datetime
 from typing import Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import func, select
+from sqlalchemy import String, cast, func, or_, select
+from backend.services.time_filter import parse_search_date_range
 from backend.api.dependencies import get_current_user, require_admin, require_permission
 from backend.core.errors import AppException
 from backend.core.security import ensure_utc, utc_now
@@ -21,7 +22,7 @@ from backend.services.refunds import (
 )
 
 router = APIRouter(tags=["orders"])
-Status = Literal["pending", "confirmed", "packing", "shipping", "delivered", "cancelled"]
+Status = Literal["pending", "confirmed", "packing", "shipping", "delivered", "cancelled", "returned"]
 RefundStatus = Literal["pending_external", "approved", "rejected", "processing", "requires_reconciliation", "failed"]
 
 
@@ -117,7 +118,25 @@ def list_orders(request, user_id=None, status=None, payment_status=None, order_n
         if user_id: stmt = stmt.where(OrderRecord.user_id == user_id)
         if status: stmt = stmt.where(OrderRecord.order_status == status)
         if payment_status: stmt = stmt.where(OrderRecord.payment_status == payment_status)
-        if order_number: stmt = stmt.where(OrderRecord.order_number == order_number)
+        if order_number:
+            q = order_number.strip()
+            dr = parse_search_date_range(q)
+            if dr is not None:
+                _, _, s_utc, e_utc = dr
+                stmt = stmt.where(
+                    or_(
+                        (OrderRecord.created_at >= s_utc) & (OrderRecord.created_at < e_utc),
+                        OrderRecord.order_number.ilike(f"%{q}%"),
+                    )
+                )
+            else:
+                term = f"%{q}%"
+                stmt = stmt.where(
+                    or_(
+                        OrderRecord.order_number.ilike(term),
+                        cast(OrderRecord.shipping_address_snapshot, String).ilike(term),
+                    )
+                )
         if start: stmt = stmt.where(OrderRecord.created_at >= start)
         if end: stmt = stmt.where(OrderRecord.created_at <= end)
         total = db.scalar(select(func.count()).select_from(stmt.subquery()))

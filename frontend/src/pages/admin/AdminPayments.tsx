@@ -44,6 +44,7 @@ const ORDER_STATUS_LABELS: Record<string, string> = {
   shipping: 'Đang giao',
   delivered: 'Đã giao',
   cancelled: 'Đã hủy',
+  returned: 'Hoàn hàng',
 };
 
 const PAYMENT_STATUS_LABELS: Record<string, string> = {
@@ -83,7 +84,7 @@ const NEXT_ORDER_STATUS: Partial<Record<OrderStatus, { next: OrderStatus; label:
 
 function orderStatusClass(status: string): string {
   if (status === 'delivered') return 'ok';
-  if (status === 'cancelled') return 'danger';
+  if (status === 'cancelled' || status === 'returned') return 'danger';
   if (status === 'shipping' || status === 'packing' || status === 'confirmed') return 'admin';
   return 'warn';
 }
@@ -154,7 +155,7 @@ export function AdminPayments({
   const [selectedRefundDetail, setSelectedRefundDetail] = useState<AdminRefundEventsResponse | null>(null);
   const [refundDetailLoading, setRefundDetailLoading] = useState(false);
 
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get('search') || '');
   const [statusFilter, setStatusFilter] = useState<OrderStatus | ''>(initialStatus);
   const [paymentStatusFilter, setPaymentStatusFilter] = useState<'unpaid' | 'pending' | 'paid' | ''>('');
   const [page, setPage] = useState(1);
@@ -295,6 +296,14 @@ export function AdminPayments({
       active = false;
     };
   }, [page, search, statusFilter, paymentStatusFilter, subTab, loadReconciliation, loadAllRefunds]);
+
+  useEffect(() => {
+    const orderParam = new URLSearchParams(window.location.search).get('order');
+    if (orderParam && orderParam.trim()) {
+      void detail(orderParam.trim());
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const detail = async (id: string) => {
     setBusy(true);
@@ -649,7 +658,7 @@ export function AdminPayments({
                   id="adm-order-search"
                   type="text"
                   className="adm-input"
-                  placeholder="Tìm theo mã đơn hàng..."
+                  placeholder="Tìm mã đơn, tên, SĐT, hoặc ngày (23/12, 23.12)..."
                   value={search}
                   onChange={(e) => {
                     setSearch(e.target.value);
@@ -706,19 +715,69 @@ export function AdminPayments({
                 <table className="adm-table">
                   <thead>
                     <tr>
-                      <th>Mã đơn hàng</th>
+                      <th style={{ width: 135, maxWidth: 135 }}>Mã đơn hàng</th>
+                      <th>Người đặt</th>
+                      <th>Mặt hàng</th>
+                      <th>Ngày đặt</th>
                       <th>Trạng thái đơn</th>
-                      <th>Phương thức</th>
                       <th>Thanh toán</th>
                       <th>Tổng tiền</th>
                       <th>Thao tác</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {orders.map((o) => (
+                    {orders.map((o) => {
+                      const snap = (o.shipping_address_snapshot || {}) as unknown as Record<string, string | undefined>;
+                      const recName = snap.recipient_name || snap.full_name || 'Khách hàng';
+                      const recPhone = snap.phone || '';
+                      const orderItems = o.items || [];
+                      const visibleItems = orderItems.slice(0, 2);
+                      const extraCount = Math.max(0, orderItems.length - 2);
+                      return (
                       <tr key={o.id}>
-                        <td>
-                          <strong className="tabular-nums">{o.order_number}</strong>
+                        <td style={{ maxWidth: 135 }}>
+                          <strong
+                            className="tabular-nums"
+                            title={o.order_number}
+                            style={{
+                              display: 'block',
+                              maxWidth: 125,
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {o.order_number}
+                          </strong>
+                        </td>
+                        <td style={{ textAlign: 'left', fontSize: '0.8rem' }}>
+                          <div style={{ fontWeight: 600, color: '#0f172a' }}>{recName}</div>
+                          {recPhone ? <div style={{ fontSize: '0.73rem', color: '#64748b' }}>{recPhone}</div> : null}
+                        </td>
+                        <td style={{ textAlign: 'left', fontSize: '0.78rem', maxWidth: 260 }}>
+                          {visibleItems.length > 0 ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.18rem' }}>
+                              {visibleItems.map((it, idx) => (
+                                <div key={it.id || idx} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: '#1e293b' }} title={`${it.product_name_snapshot} (${it.size_snapshot}/${it.color_snapshot}) ×${it.quantity}`}>
+                                  <span style={{ fontWeight: 600 }}>{it.product_name_snapshot}</span>{' '}
+                                  <span style={{ color: '#64748b' }}>({it.size_snapshot}/{it.color_snapshot} ×{it.quantity})</span>
+                                </div>
+                              ))}
+                              {extraCount > 0 ? (
+                                <div style={{ fontSize: '0.73rem', fontWeight: 600, color: '#2563eb' }}>
+                                  ... (+{extraCount} sản phẩm khác)
+                                </div>
+                              ) : null}
+                            </div>
+                          ) : (
+                            <span style={{ color: '#94a3b8' }}>—</span>
+                          )}
+                        </td>
+                        <td style={{ fontSize: '0.78rem', color: '#475569', whiteSpace: 'nowrap' }}>
+                          {new Date(o.created_at).toLocaleDateString('vi-VN')}
+                          <div style={{ fontSize: '0.71rem', color: '#94a3b8' }}>
+                            {new Date(o.created_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                          </div>
                         </td>
                         <td>
                           <span className={`adm-tag ${orderStatusClass(o.order_status)}`}>
@@ -726,20 +785,20 @@ export function AdminPayments({
                           </span>
                         </td>
                         <td>
-                          <span className={`adm-tag ${o.payment_method === 'online' ? 'admin' : 'neutral'}`}>
-                            {o.payment_method === 'cod'
-                              ? 'COD'
-                              : o.payment_method === 'online'
-                                ? 'PayOS'
-                                : o.payment_method || 'Khác'}
-                          </span>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.22rem', alignItems: 'center' }}>
+                            <span className={`adm-tag ${o.payment_method === 'online' ? 'admin' : 'neutral'}`} style={{ fontSize: '0.7rem' }}>
+                              {o.payment_method === 'cod'
+                                ? 'COD'
+                                : o.payment_method === 'online'
+                                  ? 'PayOS'
+                                  : o.payment_method || 'Khác'}
+                            </span>
+                            <span className={`adm-tag ${paymentStatusClass(o.payment_status)}`}>
+                              {PAYMENT_STATUS_LABELS[o.payment_status] || o.payment_status}
+                            </span>
+                          </div>
                         </td>
-                        <td>
-                          <span className={`adm-tag ${paymentStatusClass(o.payment_status)}`}>
-                            {PAYMENT_STATUS_LABELS[o.payment_status] || o.payment_status}
-                          </span>
-                        </td>
-                        <td className="tabular-nums" style={{ fontWeight: 700 }}>
+                        <td className="tabular-nums" style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
                           {formatMoney(o.total_amount)}
                         </td>
                         <td>
@@ -788,7 +847,8 @@ export function AdminPayments({
                           </div>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -1556,44 +1616,7 @@ export function AdminPayments({
             );
           })() : null}
 
-          {canWritePayments && selected.payment_status === 'paid' && selected.payment_id ? (
-            <div style={{ padding: '0.85rem', borderRadius: 'var(--radius-md)', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', marginBottom: '1rem', display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'end' }}>
-              <div className="ds-field" style={{ width: '160px' }}>
-                <label htmlFor="adm-refund-amount" className="ds-label">Số tiền hoàn (VND)</label>
-                <input
-                  id="adm-refund-amount"
-                  disabled={pendingRefund}
-                  className="ds-input"
-                  placeholder={String(selected.total_amount)}
-                  value={refundAmount}
-                  onChange={(e) => setRefundAmount(e.target.value.replace(/[^0-9]/g, ''))}
-                />
-              </div>
-              <div className="ds-field" style={{ flex: '1 1 220px' }}>
-                <label htmlFor="adm-refund-reason" className="ds-label">Lý do hoàn tiền</label>
-                <input
-                  id="adm-refund-reason"
-                  disabled={pendingRefund}
-                  className="ds-input"
-                  maxLength={180}
-                  placeholder="Ví dụ: Hoàn tiền sản phẩm lỗi size…"
-                  value={refundReason}
-                  onChange={(e) => setRefundReason(e.target.value)}
-                />
-              </div>
-              <button
-                type="button"
-                className="ds-btn ds-btn--secondary ds-btn--sm"
-                disabled={busy || !refundAmount.trim() || !refundReason.trim()}
-                onClick={() => void handleCreateRefund()}
-              >
-                <RotateCcw size={14} aria-hidden="true" />
-                <span>{pendingRefund ? 'Kiểm tra / thử lại yêu cầu hoàn tiền' : 'Tạo hoàn tiền'}</span>
-              </button>
-            </div>
-          ) : null}
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '0.85rem' }}>
             <div>
               <h3 style={{ margin: '0 0 0.5rem', fontSize: '0.875rem' }}>Lịch sử thanh toán</h3>
               {events.length ? (
@@ -1611,131 +1634,11 @@ export function AdminPayments({
                 <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>Chưa có sự kiện.</p>
               )}
             </div>
-
-            <div>
-              <h3 style={{ margin: '0 0 0.35rem', fontSize: '0.875rem' }}>Yêu cầu hoàn tiền</h3>
-              <p style={{ margin: '0 0 0.625rem', fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>
-                Các yêu cầu của đơn đang chọn. Số tiền chờ xử lý chưa được xác nhận hoàn.
-              </p>
-
-              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
-                <div className="ds-field" style={{ minWidth: '140px', flex: '1 1 140px' }}>
-                  <label htmlFor="adm-order-refund-status" className="ds-label">Trạng thái hoàn tiền</label>
-                  <select
-                    id="adm-order-refund-status"
-                    className="ds-select"
-                    value={refundStatusFilter}
-                    onChange={(e) => setRefundStatusFilter(e.target.value)}
-                  >
-                    <option value="all">Tất cả</option>
-                    <option value="pending_external">Chờ xử lý</option>
-                    <option value="approved">Đã duyệt</option>
-                    <option value="rejected">Từ chối</option>
-                    <option value="processing">Đang xử lý</option>
-                    <option value="failed">Thất bại</option>
-                    <option value="requires_reconciliation">Cần đối soát</option>
-                  </select>
-                </div>
-                <div className="ds-field" style={{ minWidth: '130px' }}>
-                  <label htmlFor="adm-order-refund-from" className="ds-label">Từ ngày</label>
-                  <input id="adm-order-refund-from" className="ds-input" type="date" value={refundFrom} onChange={(e) => setRefundFrom(e.target.value)} />
-                </div>
-                <div className="ds-field" style={{ minWidth: '130px' }}>
-                  <label htmlFor="adm-order-refund-to" className="ds-label">Đến ngày</label>
-                  <input id="adm-order-refund-to" className="ds-input" type="date" value={refundTo} onChange={(e) => setRefundTo(e.target.value)} />
-                </div>
-              </div>
-
-              {refunds.length ? (
-                <ul className="cm-timeline">
-                  {refunds
-                    .filter(
-                      (r) =>
-                        (refundStatusFilter === 'all' || r.status === refundStatusFilter) &&
-                        (!refundFrom || new Date(r.created_at).getTime() >= new Date(`${refundFrom}T00:00:00`).getTime()) &&
-                        (!refundTo || new Date(r.created_at).getTime() <= new Date(`${refundTo}T23:59:59.999`).getTime()),
-                    )
-                    .map((r) => {
-                      const detailData = inlineRefundEvents[r.id];
-                      return (
-                        <li key={r.id} style={{ paddingBottom: '0.625rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.4rem' }}>
-                            <div>
-                              <strong className="tabular-nums">{formatMoney(r.amount)}</strong> ·{' '}
-                              <span className={`adm-tag ${refundStatusClass(r.status)}`}>
-                                {REFUND_STATUS_LABELS[r.status] || r.status}
-                              </span>{' '}
-                              · {r.reason}
-                            </div>
-                            {typeof paymentsApi.refundEvents === 'function' && (
-                              <button
-                                type="button"
-                                className="ds-btn ds-btn--ghost ds-btn--sm"
-                                disabled={inlineEventsLoadingId === r.id}
-                                onClick={() => void loadInlineRefundHistory(r.id)}
-                              >
-                                <History size={13} aria-hidden="true" />
-                                <span>{detailData ? 'Cập nhật lịch sử' : 'Xem lịch sử'}</span>
-                              </button>
-                            )}
-                          </div>
-
-                          <AdminRefundActions
-                            key={`${r.id}:${r.status}:${detailData?.refund.evidence_recorded ? 'ev' : 'noev'}`}
-                            refund={{
-                              ...r,
-                              payment_method: selected.payment_method ?? undefined,
-                              evidence_recorded: detailData?.refund.evidence_recorded,
-                              approved_by: detailData?.refund.approved_by,
-                            }}
-                            actorId={actorId}
-                            permissions={refundPermissions}
-                            onUpdate={async () => {
-                              if (selected.payment_id) {
-                                setRefunds(await paymentsApi.refunds(selected.payment_id));
-                              }
-                              if (detailData && typeof paymentsApi.refundEvents === 'function') {
-                                const updatedDetail = await paymentsApi.refundEvents(r.id);
-                                setInlineRefundEvents((prev) => ({ ...prev, [r.id]: updatedDetail }));
-                              }
-                            }}
-                          />
-
-                          {detailData && (
-                            <div style={{ marginTop: '0.5rem', padding: '0.625rem', borderRadius: 'var(--radius-md)', backgroundColor: 'var(--color-bg)', border: '1px solid var(--color-border)', fontSize: '0.75rem' }}>
-                              {detailData.return_request && (
-                                <p style={{ margin: '0 0 0.35rem' }}>
-                                  <strong>Liên kết trả hàng:</strong> <code>{detailData.return_request.id.slice(0, 12)}…</code> ({detailData.return_request.status})
-                                </p>
-                              )}
-                              {detailData.evidence && (
-                                <p style={{ margin: '0 0 0.35rem', color: '#92400e' }}>
-                                  <strong>Chứng từ thủ công (chưa xác minh):</strong> {detailData.evidence.recorded_by_email || detailData.evidence.recorded_by} · {new Date(detailData.evidence.transfer_recorded_at).toLocaleString('vi-VN')}
-                                </p>
-                              )}
-                              {detailData.events.length > 0 ? (
-                                <ul style={{ margin: 0, paddingLeft: '1rem' }}>
-                                  {detailData.events.map((ev) => (
-                                    <li key={ev.id}>
-                                      {ev.old_status} → {ev.new_status} · {ev.actor_email || ev.actor_id} · {new Date(ev.created_at).toLocaleString('vi-VN')}
-                                      {ev.note ? ` · ${ev.note}` : ''}
-                                    </li>
-                                  ))}
-                                </ul>
-                              ) : (
-                                <p style={{ margin: 0, color: 'var(--color-text-muted)' }}>Chưa có sự kiện chuyển trạng thái.</p>
-                              )}
-                            </div>
-                          )}
-                        </li>
-                      );
-                    })}
-                </ul>
-              ) : (
-                <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>
-                  Chưa có yêu cầu hoàn tiền.
-                </p>
-              )}
+            <div style={{ fontSize: '0.8rem', color: '#475569', padding: '0.6rem 0.8rem', borderRadius: 8, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+              Yêu cầu hoàn tiền chỉ được khởi tạo từ phía khách hàng tại quy trình đổi trả. Quản trị viên xem tài khoản/QR và xác nhận chuyển hoàn tại mục{' '}
+              <a href="/admin/returns" style={{ color: '#2563eb', fontWeight: 600, textDecoration: 'underline' }}>
+                Đổi trả hàng
+              </a>.
             </div>
           </div>
             </div>

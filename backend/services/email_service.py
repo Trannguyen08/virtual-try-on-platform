@@ -502,3 +502,83 @@ class EmailService:
             )
         except Exception as exc:
             logger.error("Background payment_success email failed for %s: %s", to_email, type(exc).__name__)
+
+    def send_refund_transferred_email(
+        self,
+        *,
+        to_email: str,
+        full_name: str,
+        order_number: str,
+        refund_amount: int,
+        bank_info: str,
+        confirm_url: str,
+    ) -> None:
+        clean_name = (full_name or "Khách hàng").strip()
+        amt_str = _fmt_vnd(refund_amount)
+        safe_bank = _esc(bank_info or "Tài khoản ngân hàng đã đăng ký")
+        safe_url = _esc(confirm_url)
+        from_label = getattr(self.settings, "smtp_from_name", "AI TRY-ON") or "AI TRY-ON"
+        subject = f"[{from_label}] Đã chuyển hoàn tiền {amt_str} cho đơn hàng #{order_number}"
+        body_text = (
+            f"Xin chào {clean_name},\n\n"
+            f"Shop đã chuyển khoản hoàn tiền {amt_str} cho đơn hàng #{order_number} ({bank_info}).\n"
+            f"Vui lòng xác nhận đã nhận được tiền bằng cách bấm vào đường dẫn sau:\n{confirm_url}\n\n"
+            f"Hoặc đăng nhập vào mục Đơn hàng trên hệ thống để bấm xác nhận.\n"
+        )
+        content_html = f"""
+          <p style="margin:0 0 14px;font-size:14px;line-height:1.6;">Xin chào <strong>{_esc(clean_name)}</strong>,</p>
+          <div style="padding:20px;border-radius:14px;background-color:#ecfdf5;border:1px solid #a7f3d0;text-align:center;margin-bottom:18px;">
+            <div style="font-size:12px;font-weight:700;text-transform:uppercase;color:#047857;">Đã chuyển khoản hoàn tiền</div>
+            <div style="font-size:26px;font-weight:800;color:#065f46;margin:6px 0;">{amt_str}</div>
+            <div style="font-size:13px;color:#047857;">Đơn hàng <strong>#{_esc(order_number)}</strong></div>
+          </div>
+          <div style="padding:12px 16px;border-radius:10px;background-color:#f8fafc;border:1px solid #e2e8f0;font-size:13px;line-height:1.65;color:#334155;margin-bottom:16px;">
+            <strong>Tài khoản nhận:</strong> {safe_bank}
+          </div>
+          <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#475569;">
+            Vui lòng kiểm tra tài khoản ngân hàng của bạn và bấm nút bên dưới để xác nhận đã nhận đủ tiền hoàn (hoặc xác nhận trực tiếp trong mục Đơn hàng trên website):
+          </p>
+          <div style="text-align:center;margin:18px 0;">
+            <a href="{safe_url}" style="display:inline-block;background:#059669;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:13px 26px;border-radius:10px;">
+              Xác nhận đã nhận tiền hoàn
+            </a>
+          </div>
+        """
+        body_html = _render_email_shell(
+            title=f"Đã chuyển hoàn {amt_str} (#{order_number})",
+            badge_text="Hoàn tiền thành công",
+            badge_color="#047857",
+            badge_bg="#d1fae5",
+            content_html=content_html,
+            orders_url=confirm_url,
+        )
+        self._deliver(
+            to_email=to_email,
+            subject=subject,
+            purpose="refund_transferred",
+            body_text=body_text,
+            body_html=body_html,
+            raise_on_smtp_error=False,
+        )
+
+    def send_refund_transferred_email_background(
+        self,
+        *,
+        to_email: str,
+        full_name: str,
+        order_number: str,
+        refund_amount: int,
+        bank_info: str,
+        confirm_url: str,
+    ) -> None:
+        try:
+            self.send_refund_transferred_email(
+                to_email=to_email,
+                full_name=full_name,
+                order_number=order_number,
+                refund_amount=refund_amount,
+                bank_info=bank_info,
+                confirm_url=confirm_url,
+            )
+        except Exception as exc:
+            logger.error("Background refund_transferred email failed for %s: %s", to_email, type(exc).__name__)

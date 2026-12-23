@@ -584,6 +584,12 @@
   border-color: #bfdbfe;
 }
 
+.adm-tag.info {
+  background-color: #f0f9ff;
+  color: #0369a1;
+  border-color: #bae6fd;
+}
+
 .adm-tag.ok {
   background-color: #ecfdf5;
   color: #047857;

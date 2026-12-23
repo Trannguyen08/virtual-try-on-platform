@@ -31,6 +31,7 @@ import {
 } from '../../api/warehouseApi';
 import { useToast } from '../../context/ToastContext';
 import { AdminPagination } from './AdminPagination';
+import { AdminTimeFilterBar, defaultTimeFilter, TimeFilterState, toTimeQueryParams } from './AdminTimeFilterBar';
 
 const PAGE_SIZE = 10;
 
@@ -264,20 +265,22 @@ export const WarehouseReceiptsTab: React.FC<{
   const [editNote, setEditNote] = useState('');
   const [editItemCosts, setEditItemCosts] = useState<Record<string, string>>({});
 
-  // Manual receipt modal
+  // Manual receipt modal (shared multi-product builder for both import & export)
   const [createKind, setCreateKind] = useState<WarehouseReceiptKind | null>(null);
   const [allVariants, setAllVariants] = useState<AdminInventoryItem[]>([]);
-  const [variantsLoading, setVariantsLoading] = useState(false);
   const [supplierName, setSupplierName] = useState('');
+  const [recipientPhone, setRecipientPhone] = useState('');
+  const [recipientEmail, setRecipientEmail] = useState('');
+  const [recipientAddress, setRecipientAddress] = useState('');
   const [receiptDate, setReceiptDate] = useState(() => todayLocalStr());
   const [paymentStatus, setPaymentStatus] = useState<WarehousePaymentStatus>('paid');
   const [note, setNote] = useState('');
-  const [draftLines, setDraftLines] = useState<{ variant_id: string; quantity: string; unit_cost: string }[]>([]);
   const [importProducts, setImportProducts] = useState<ImportProductBlock[]>([]);
   const [saving, setSaving] = useState(false);
 
-  // Excel import modal (per-product independent size/color + includeExisting / includeNew)
+  // Excel import/export modal
   const [excelOpen, setExcelOpen] = useState(false);
+  const [excelMode, setExcelMode] = useState<WarehouseReceiptKind>('import');
   const [excelCatalog, setExcelCatalog] = useState<AdminProduct[]>([]);
   const [includeExisting, setIncludeExisting] = useState(true);
   const [includeNew, setIncludeNew] = useState(false);
@@ -293,6 +296,9 @@ export const WarehouseReceiptsTab: React.FC<{
   const [customColorInput, setCustomColorInput] = useState('');
   const [tplSelections, setTplSelections] = useState<ProductTemplateEntry[]>([]);
   const [excelSupplier, setExcelSupplier] = useState('');
+  const [excelRecipientPhone, setExcelRecipientPhone] = useState('');
+  const [excelRecipientEmail, setExcelRecipientEmail] = useState('');
+  const [excelRecipientAddress, setExcelRecipientAddress] = useState('');
   const [excelReceiptDate, setExcelReceiptDate] = useState(() => todayLocalStr());
   const [excelPayStatus, setExcelPayStatus] = useState<WarehousePaymentStatus>('paid');
   const [excelNote, setExcelNote] = useState('');
@@ -325,7 +331,6 @@ export const WarehouseReceiptsTab: React.FC<{
 
   const ensureVariants = useCallback(async () => {
     if (allVariants.length > 0) return allVariants;
-    setVariantsLoading(true);
     try {
       const first = await adminApi.listInventory({ page: 1, page_size: 100 });
       let combined = [...first.items];
@@ -339,8 +344,6 @@ export const WarehouseReceiptsTab: React.FC<{
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Không thể tải danh sách SKU.', 'error');
       return [];
-    } finally {
-      setVariantsLoading(false);
     }
   }, [allVariants, showToast]);
 
@@ -366,21 +369,16 @@ export const WarehouseReceiptsTab: React.FC<{
 
   const openCreateModal = async (kind: WarehouseReceiptKind) => {
     setCreateKind(kind);
-    setSupplierName(kind === 'import' ? '' : 'Xuất kho nội bộ');
+    setSupplierName('');
+    setRecipientPhone('');
+    setRecipientEmail('');
+    setRecipientAddress('');
     setReceiptDate(todayLocalStr());
     setPaymentStatus('paid');
     setNote('');
-    setDraftLines([]);
-    if (kind === 'import') {
-      setImportProducts([makeEmptyImportProduct()]);
-      void ensureCatalog();
-      void ensureVariants();
-    } else {
-      const list = await ensureVariants();
-      if (list.length > 0) {
-        setDraftLines([{ variant_id: list[0].id, quantity: '10', unit_cost: '' }]);
-      }
-    }
+    setImportProducts([makeEmptyImportProduct()]);
+    void ensureCatalog();
+    void ensureVariants();
   };
 
   const handleCreateManual = async (e: React.FormEvent) => {
@@ -390,8 +388,16 @@ export const WarehouseReceiptsTab: React.FC<{
       showToast('Ngày nhập/xuất không được lớn hơn ngày hiện tại.', 'warning');
       return;
     }
+    if (createKind === 'export' && !recipientAddress.trim()) {
+      showToast('Vui lòng nhập địa chỉ người nhận hàng.', 'warning');
+      return;
+    }
+    if (importProducts.length === 0) {
+      showToast(`Vui lòng thêm ít nhất 1 sản phẩm để ${createKind === 'import' ? 'nhập' : 'xuất'} kho.`, 'warning');
+      return;
+    }
 
-    let payloadItems: {
+    const payloadItems: {
       variant_id?: string;
       product_id?: string;
       product_name?: string;
@@ -401,75 +407,59 @@ export const WarehouseReceiptsTab: React.FC<{
       unit_cost?: number | null;
     }[] = [];
 
-    if (createKind === 'import') {
-      if (importProducts.length === 0) {
-        showToast('Vui lòng thêm ít nhất 1 sản phẩm để nhập kho.', 'warning');
+    const seenCombos = new Set<string>();
+    for (let pIdx = 0; pIdx < importProducts.length; pIdx += 1) {
+      const pb = importProducts[pIdx];
+      const pname = pb.product_name.trim();
+      if (!pname) {
+        showToast(`Sản phẩm #${pIdx + 1}: Vui lòng chọn hoặc nhập tên sản phẩm.`, 'warning');
         return;
       }
-      const seenCombos = new Set<string>();
-      for (let pIdx = 0; pIdx < importProducts.length; pIdx += 1) {
-        const pb = importProducts[pIdx];
-        const pname = pb.product_name.trim();
-        if (!pname) {
-          showToast(`Sản phẩm #${pIdx + 1}: Vui lòng chọn hoặc nhập tên sản phẩm.`, 'warning');
-          return;
-        }
-        if (pb.variants.length === 0) {
-          showToast(`"${pname}": Vui lòng thêm ít nhất 1 dòng Size / Màu.`, 'warning');
-          return;
-        }
-        for (let vIdx = 0; vIdx < pb.variants.length; vIdx += 1) {
-          const v = pb.variants[vIdx];
-          const sz = v.size.trim();
-          const clr = v.color.trim();
-          const qty = parseFormattedInt(v.quantity);
-          const cost = parseFormattedInt(v.unit_cost);
-          if (!sz) {
-            showToast(`"${pname}" dòng ${vIdx + 1}: Vui lòng chọn hoặc nhập Size.`, 'warning');
-            return;
-          }
-          if (!clr) {
-            showToast(`"${pname}" dòng ${vIdx + 1}: Vui lòng chọn hoặc nhập Màu.`, 'warning');
-            return;
-          }
-          if (qty <= 0) {
-            showToast(`"${pname}" (${sz}/${clr}): Số lượng phải là số nguyên dương (> 0).`, 'warning');
-            return;
-          }
-          if (cost <= 0) {
-            showToast(`"${pname}" (${sz}/${clr}): Đơn giá vốn phải lớn hơn 0 đ.`, 'warning');
-            return;
-          }
-          const comboKey = `${(pb.product_id || pname).toLowerCase()}::${sz.toLowerCase()}::${clr.toLowerCase()}`;
-          if (seenCombos.has(comboKey)) {
-            showToast(`Trùng biến thể "${pname}" (${sz} / ${clr}) trong cùng phiếu nhập.`, 'warning');
-            return;
-          }
-          seenCombos.add(comboKey);
-          payloadItems.push({
-            product_id: pb.product_id || undefined,
-            product_name: pb.product_id ? undefined : pname,
-            size: sz,
-            color: clr,
-            quantity: qty,
-            unit_cost: cost,
-          });
-        }
+      if (createKind === 'export' && !pb.product_id) {
+        showToast(`"${pname}": Phiếu xuất kho chỉ được chọn sản phẩm có sẵn trong hệ thống.`, 'warning');
+        return;
       }
-    } else {
-      if (draftLines.length === 0) return;
-      for (let i = 0; i < draftLines.length; i += 1) {
-        const qty = parseFormattedInt(draftLines[i].quantity);
+      if (pb.variants.length === 0) {
+        showToast(`"${pname}": Vui lòng thêm ít nhất 1 dòng Size / Màu.`, 'warning');
+        return;
+      }
+      for (let vIdx = 0; vIdx < pb.variants.length; vIdx += 1) {
+        const v = pb.variants[vIdx];
+        const sz = v.size.trim();
+        const clr = v.color.trim();
+        const qty = parseFormattedInt(v.quantity);
+        const cost = parseFormattedInt(v.unit_cost);
+        if (!sz) {
+          showToast(`"${pname}" dòng ${vIdx + 1}: Vui lòng chọn hoặc nhập Size.`, 'warning');
+          return;
+        }
+        if (!clr) {
+          showToast(`"${pname}" dòng ${vIdx + 1}: Vui lòng chọn hoặc nhập Màu.`, 'warning');
+          return;
+        }
         if (qty <= 0) {
-          showToast(`Dòng ${i + 1}: Số lượng phải là số nguyên dương (> 0).`, 'warning');
+          showToast(`"${pname}" (${sz}/${clr}): Số lượng phải là số nguyên dương (> 0).`, 'warning');
           return;
         }
+        if (cost <= 0) {
+          showToast(`"${pname}" (${sz}/${clr}): ${createKind === 'import' ? 'Đơn giá vốn' : 'Đơn giá xuất'} phải lớn hơn 0 đ.`, 'warning');
+          return;
+        }
+        const comboKey = `${(pb.product_id || pname).toLowerCase()}::${sz.toLowerCase()}::${clr.toLowerCase()}`;
+        if (seenCombos.has(comboKey)) {
+          showToast(`Trùng biến thể "${pname}" (${sz} / ${clr}) trong cùng phiếu.`, 'warning');
+          return;
+        }
+        seenCombos.add(comboKey);
+        payloadItems.push({
+          product_id: pb.product_id || undefined,
+          product_name: pb.product_id ? undefined : pname,
+          size: sz,
+          color: clr,
+          quantity: qty,
+          unit_cost: cost,
+        });
       }
-      payloadItems = draftLines.map((l) => ({
-        variant_id: l.variant_id,
-        quantity: parseFormattedInt(l.quantity),
-        unit_cost: l.unit_cost.trim() !== '' ? parseFormattedInt(l.unit_cost) : null,
-      }));
     }
 
     setSaving(true);
@@ -477,12 +467,16 @@ export const WarehouseReceiptsTab: React.FC<{
       const res = await warehouseApi.createReceipt({
         kind: createKind,
         supplier_name: supplierName.trim(),
+        recipient_phone: createKind === 'export' ? recipientPhone.trim() || null : null,
+        recipient_email: createKind === 'export' ? recipientEmail.trim() || null : null,
+        recipient_address: createKind === 'export' ? recipientAddress.trim() || null : null,
         receipt_date: receiptDate || todayLocalStr(),
         payment_status: createKind === 'import' ? paymentStatus : 'paid',
         note: note.trim() || null,
         items: payloadItems,
       });
-      showToast(`Đã tạo phiếu ${res.receipt_code} (Lô ${res.batch_code}) thành công (${res.total_quantity} sản phẩm · ${formatMoney(res.total_cost)}).`, 'success');
+      const extraMsg = createKind === 'export' ? ' (đã tự động ghi nhận Đơn hàng & Doanh thu)' : '';
+      showToast(`Đã tạo phiếu ${res.receipt_code} (Lô ${res.batch_code}) thành công${extraMsg}.`, 'success', 4500);
       setCreateKind(null);
       setExcelCatalog([]);
       setAllVariants([]);
@@ -495,17 +489,17 @@ export const WarehouseReceiptsTab: React.FC<{
     }
   };
 
-  const openExcelModal = async () => {
+  const openExcelModal = async (mode: WarehouseReceiptKind = 'import') => {
+    setExcelMode(mode);
     setExcelPreview(null);
     setExcelReceiptDate(todayLocalStr());
     setAskSkuCountOpen(false);
-    setExcelOpen(true);
-    if (excelCatalog.length === 0) {
-      adminApi
-        .listProducts({ page: 1, page_size: 100 })
-        .then((res) => setExcelCatalog(res.items || []))
-        .catch(() => {});
+    if (mode === 'export') {
+      setIncludeExisting(true);
+      setIncludeNew(false);
     }
+    setExcelOpen(true);
+    void ensureCatalog();
   };
 
   const handleAddProductSelection = () => {
@@ -552,11 +546,12 @@ export const WarehouseReceiptsTab: React.FC<{
     newCount: number;
   }) => {
     if (excelReceiptDate > todayLocalStr()) {
-      showToast('Ngày nhập trong file mẫu không được lớn hơn ngày hiện tại.', 'warning');
+      showToast('Ngày nhập/xuất trong file mẫu không được lớn hơn ngày hiện tại.', 'warning');
       return;
     }
     try {
       await warehouseApi.downloadImportTemplate({
+        kind: excelMode,
         selections:
           opts.incExisting && opts.selections && opts.selections.length > 0
             ? opts.selections.map((s) => ({
@@ -565,21 +560,38 @@ export const WarehouseReceiptsTab: React.FC<{
                 colors: s.colors,
               }))
             : undefined,
-        include_existing: opts.incExisting && Boolean(opts.selections && opts.selections.length > 0),
-        include_new: opts.incNew,
-        new_sku_count: opts.incNew ? opts.newCount : 0,
+        include_existing: excelMode === 'export' ? true : opts.incExisting && Boolean(opts.selections && opts.selections.length > 0),
+        include_new: excelMode === 'import' && opts.incNew,
+        new_sku_count: excelMode === 'import' && opts.incNew ? opts.newCount : 0,
         receipt_date: excelReceiptDate || todayLocalStr(),
         supplier_name: excelSupplier.trim() || undefined,
+        recipient_phone: excelMode === 'export' ? excelRecipientPhone.trim() || undefined : undefined,
+        recipient_email: excelMode === 'export' ? excelRecipientEmail.trim() || undefined : undefined,
+        recipient_address: excelMode === 'export' ? excelRecipientAddress.trim() || undefined : undefined,
         note: excelNote.trim() || undefined,
       });
       setAskSkuCountOpen(false);
-      showToast('Đã sinh & tải file Excel mẫu (kèm cột Ngày nhập & SKU duy nhất).', 'success');
+      showToast(
+        excelMode === 'export'
+          ? 'Đã sinh & tải file Excel mẫu Xuất kho (mau-xuat-kho-vfit.xlsx).'
+          : 'Đã sinh & tải file Excel mẫu Nhập kho (kèm cột Ngày nhập & SKU duy nhất).',
+        'success',
+      );
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Không thể tải file mẫu Excel.', 'error');
     }
   };
 
   const handleDownloadTemplate = async () => {
+    if (excelMode === 'export') {
+      await triggerDownloadTemplate({
+        selections: tplSelections,
+        incExisting: true,
+        incNew: false,
+        newCount: 0,
+      });
+      return;
+    }
     if (!includeExisting && !includeNew) {
       showToast('Vui lòng tick chọn "Nhập thêm" hoặc "Nhập mới" (hoặc cả hai).', 'warning');
       return;
@@ -590,7 +602,6 @@ export const WarehouseReceiptsTab: React.FC<{
       return;
     }
     if (includeExisting && tplSelections.length === 0 && !includeNew) {
-      // Do NOT default to all products; ask how many blank SKU rows to generate!
       setAskSkuCountVal('5');
       setAskSkuCountOpen(true);
       return;
@@ -607,13 +618,16 @@ export const WarehouseReceiptsTab: React.FC<{
     setExcelLoading(true);
     setExcelPreview(null);
     try {
-      const data = await warehouseApi.previewImportExcel(file);
+      const data = await warehouseApi.previewImportExcel(file, excelMode);
       setExcelPreview(data);
       if (data.suggested_supplier && !excelSupplier.trim()) setExcelSupplier(data.suggested_supplier);
+      if (data.suggested_recipient_phone && !excelRecipientPhone.trim()) setExcelRecipientPhone(data.suggested_recipient_phone);
+      if (data.suggested_recipient_email && !excelRecipientEmail.trim()) setExcelRecipientEmail(data.suggested_recipient_email);
+      if (data.suggested_recipient_address && !excelRecipientAddress.trim()) setExcelRecipientAddress(data.suggested_recipient_address);
       if (data.suggested_receipt_date) setExcelReceiptDate(data.suggested_receipt_date);
       if (data.suggested_note && !excelNote.trim()) setExcelNote(data.suggested_note);
       if (data.error_count > 0) {
-        showToast(`Phát hiện ${data.error_count} dòng lỗi trong file Excel. Vui lòng kiểm tra trước khi nhập.`, 'warning');
+        showToast(`Phát hiện ${data.error_count} dòng lỗi trong file Excel. Vui lòng kiểm tra trước khi xác nhận.`, 'warning');
       } else {
         showToast(`File hợp lệ: ${data.valid_count} SKU (${data.total_quantity} sản phẩm).`, 'success');
       }
@@ -628,17 +642,24 @@ export const WarehouseReceiptsTab: React.FC<{
     e.preventDefault();
     if (!excelPreview || !excelPreview.can_import) return;
     if (excelReceiptDate > todayLocalStr()) {
-      showToast('Ngày nhập không được lớn hơn ngày hiện tại.', 'warning');
+      showToast('Ngày nhập/xuất không được lớn hơn ngày hiện tại.', 'warning');
+      return;
+    }
+    if (excelMode === 'export' && !excelRecipientAddress.trim()) {
+      showToast('Vui lòng nhập địa chỉ người nhận hàng.', 'warning');
       return;
     }
     setSaving(true);
     try {
       const res = await warehouseApi.createReceipt({
-        kind: 'import',
+        kind: excelMode,
         supplier_name: excelSupplier.trim(),
+        recipient_phone: excelMode === 'export' ? excelRecipientPhone.trim() || null : null,
+        recipient_email: excelMode === 'export' ? excelRecipientEmail.trim() || null : null,
+        recipient_address: excelMode === 'export' ? excelRecipientAddress.trim() || null : null,
         receipt_date: excelReceiptDate || todayLocalStr(),
-        payment_status: excelPayStatus,
-        note: excelNote.trim() || 'Nhập lô hàng từ file Excel',
+        payment_status: excelMode === 'import' ? excelPayStatus : 'paid',
+        note: excelNote.trim() || (excelMode === 'export' ? 'Xuất kho nhanh từ file Excel' : 'Nhập lô hàng từ file Excel'),
         items: excelPreview.valid_items.map((it) => ({
           variant_id: it.variant_id || undefined,
           product_id: it.is_new_variant ? it.product_id : undefined,
@@ -649,16 +670,24 @@ export const WarehouseReceiptsTab: React.FC<{
           unit_cost: Number(it.unit_cost),
         })),
       });
-      showToast(`Nhập kho từ Excel thành công! Mã phiếu: ${res.receipt_code} · Lô: ${res.batch_code}`, 'success', 4500);
+      showToast(
+        excelMode === 'export'
+          ? `Xuất kho từ Excel thành công! Mã phiếu: ${res.receipt_code} (đã ghi nhận Đơn hàng & Doanh thu)`
+          : `Nhập kho từ Excel thành công! Mã phiếu: ${res.receipt_code} · Lô: ${res.batch_code}`,
+        'success',
+        4500,
+      );
       setExcelOpen(false);
       setExcelPreview(null);
       setExcelSupplier('');
+      setExcelRecipientPhone('');
+      setExcelRecipientAddress('');
       setExcelReceiptDate(todayLocalStr());
       setExcelNote('');
       await load();
       onStockMutated?.();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Không thể tạo phiếu nhập từ Excel.', 'error');
+      showToast(err instanceof Error ? err.message : 'Không thể tạo phiếu kho từ Excel.', 'error');
     } finally {
       setSaving(false);
     }
@@ -741,7 +770,7 @@ export const WarehouseReceiptsTab: React.FC<{
             <input
               type="text"
               className="adm-input"
-              placeholder="Tìm mã phiếu, NCC, mã lô..."
+              placeholder="Tìm mã phiếu, NCC, mã lô, hoặc ngày (23/12, 23.12)..."
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -784,10 +813,10 @@ export const WarehouseReceiptsTab: React.FC<{
               <button
                 type="button"
                 className="ds-btn ds-btn--secondary ds-btn--sm"
-                onClick={() => void openExcelModal()}
+                onClick={() => void openExcelModal('import')}
               >
                 <FileSpreadsheet className="vfit-svg-visible" size={14} />
-                <span>Nhập nhanh Excel</span>
+                <span>Nhập / Xuất Excel</span>
               </button>
               <button type="button" className="ds-btn ds-btn--primary ds-btn--sm" onClick={() => void openCreateModal('import')}>
                 <ArrowDownLeft className="vfit-svg-visible" size={14} />
@@ -988,7 +1017,7 @@ export const WarehouseReceiptsTab: React.FC<{
             if (e.target === e.currentTarget) setCreateKind(null);
           }}
         >
-          <div className="adm-modal" style={{ maxWidth: createKind === 'import' ? 780 : 680 }}>
+          <div className="adm-modal" style={{ maxWidth: 780 }}>
             <div className="adm-modal-head">
               <h3>{createKind === 'import' ? 'Tạo Phiếu Nhập Lô Hàng (PN)' : 'Tạo Phiếu Xuất Kho (PX)'}</h3>
               <button type="button" className="adm-icon-btn" onClick={() => setCreateKind(null)} aria-label="Đóng">
@@ -998,8 +1027,8 @@ export const WarehouseReceiptsTab: React.FC<{
             <form onSubmit={(e) => void handleCreateManual(e)} className="adm-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                 <div className="ds-field">
-                  <label className="ds-label">{createKind === 'import' ? 'Nhà cung cấp / Xưởng may' : 'Đơn vị nhận / Lý do xuất'}</label>
-                  <input className="ds-input" required placeholder={createKind === 'import' ? 'VD: Xưởng May Coolmate' : 'VD: Xuất hủy hàng lỗi'} value={supplierName} onChange={(e) => setSupplierName(e.target.value)} />
+                  <label className="ds-label">{createKind === 'import' ? 'Nhà cung cấp / Xưởng may *' : 'Tên người nhận / Khách sỉ *'}</label>
+                  <input className="ds-input" required placeholder={createKind === 'import' ? 'VD: Xưởng May Coolmate' : 'VD: Nguyễn Văn A / Shop đối tác'} value={supplierName} onChange={(e) => setSupplierName(e.target.value)} />
                 </div>
                 <div className="ds-field">
                   <label className="ds-label">{createKind === 'import' ? 'Ngày nhập kho (dd/mm/yyyy) *' : 'Ngày xuất kho (dd/mm/yyyy) *'}</label>
@@ -1022,27 +1051,42 @@ export const WarehouseReceiptsTab: React.FC<{
                   </div>
                 </div>
               ) : (
-                <div className="ds-field">
-                  <label className="ds-label">Ghi chú xuất kho</label>
-                  <input className="ds-input" placeholder="VD: Hàng rách, xuất mẫu livestream..." value={note} onChange={(e) => setNote(e.target.value)} />
-                </div>
+                <>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                    <div className="ds-field">
+                      <label className="ds-label">Số điện thoại người nhận</label>
+                      <input className="ds-input" placeholder="VD: 0901234567" value={recipientPhone} onChange={(e) => setRecipientPhone(e.target.value)} />
+                    </div>
+                    <div className="ds-field">
+                      <label className="ds-label">Email người nhận</label>
+                      <input type="email" className="ds-input" placeholder="VD: khachsi@gmail.com" value={recipientEmail} onChange={(e) => setRecipientEmail(e.target.value)} />
+                    </div>
+                  </div>
+                  <div className="ds-field">
+                    <label className="ds-label">Địa chỉ giao / nhận hàng *</label>
+                    <input className="ds-input" required placeholder="VD: 123 Lê Lợi, Q.1, TP.HCM" value={recipientAddress} onChange={(e) => setRecipientAddress(e.target.value)} />
+                  </div>
+                  <div className="ds-field">
+                    <label className="ds-label">Ghi chú xuất kho</label>
+                    <input className="ds-input" placeholder="VD: Xuất đơn sỉ, xuất đại lý... (tự động tạo Đơn hàng & tính vào Doanh thu)" value={note} onChange={(e) => setNote(e.target.value)} />
+                  </div>
+                </>
               )}
 
-              {createKind === 'import' ? (
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                    <strong style={{ fontSize: '0.84rem', color: '#0f172a' }}>
-                      Sản phẩm nhập kho ({importProducts.length} sản phẩm · {importProducts.reduce((s, p) => s + p.variants.length, 0)} dòng SKU)
-                    </strong>
-                    <button
-                      type="button"
-                      className="ds-btn ds-btn--secondary ds-btn--sm"
-                      onClick={() => setImportProducts((prev) => [...prev, makeEmptyImportProduct()])}
-                    >
-                      <Plus size={13} className="vfit-svg-visible" />
-                      <span>Thêm sản phẩm</span>
-                    </button>
-                  </div>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                  <strong style={{ fontSize: '0.84rem', color: '#0f172a' }}>
+                    {createKind === 'import' ? 'Sản phẩm nhập kho' : 'Sản phẩm xuất kho'} ({importProducts.length} sản phẩm · {importProducts.reduce((s, p) => s + p.variants.length, 0)} dòng SKU)
+                  </strong>
+                  <button
+                    type="button"
+                    className="ds-btn ds-btn--secondary ds-btn--sm"
+                    onClick={() => setImportProducts((prev) => [...prev, makeEmptyImportProduct()])}
+                  >
+                    <Plus size={13} className="vfit-svg-visible" />
+                    <span>Thêm sản phẩm</span>
+                  </button>
+                </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', maxHeight: 330, overflowY: 'auto', paddingRight: '0.15rem' }}>
                     {importProducts.map((pb, pIdx) => {
@@ -1189,7 +1233,7 @@ export const WarehouseReceiptsTab: React.FC<{
                               <span>Size *</span>
                               <span>Màu sắc *</span>
                               <span>Số lượng *</span>
-                              <span>Giá vốn (₫) *</span>
+                              <span>{createKind === 'import' ? 'Giá vốn (₫) *' : 'Đơn giá xuất (₫) *'}</span>
                               <span style={{ width: 28 }} />
                             </div>
                             {pb.variants.map((v, vIdx) => (
@@ -1377,7 +1421,7 @@ export const WarehouseReceiptsTab: React.FC<{
                                   inputMode="numeric"
                                   className="ds-input"
                                   required
-                                  placeholder="Giá vốn (₫) *"
+                                  placeholder={createKind === 'import' ? 'Giá vốn (₫) *' : 'Đơn giá xuất (₫) *'}
                                   value={formatThousands(v.unit_cost)}
                                   onChange={(e) => {
                                     const clean = digitsOnly(e.target.value);
@@ -1478,91 +1522,6 @@ export const WarehouseReceiptsTab: React.FC<{
                     </span>
                   </div>
                 </div>
-              ) : (
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem' }}>
-                    <strong style={{ fontSize: '0.84rem', color: '#0f172a' }}>Danh sách SKU ({draftLines.length})</strong>
-                    <button
-                      type="button"
-                      className="ds-btn ds-btn--secondary ds-btn--sm"
-                      disabled={variantsLoading}
-                      onClick={async () => {
-                        const list = await ensureVariants();
-                        if (list.length === 0) {
-                          showToast('Chưa có biến thể SKU nào trong hệ thống.', 'warning');
-                          return;
-                        }
-                        const used = new Set(draftLines.map((l) => l.variant_id));
-                        const next = list.find((v) => !used.has(v.id)) || list[0];
-                        setDraftLines((prev) => [...prev, { variant_id: next.id, quantity: '10', unit_cost: '' }]);
-                      }}
-                    >
-                      <Plus size={13} className="vfit-svg-visible" />
-                      <span>{variantsLoading ? 'Đang tải SKU…' : 'Thêm dòng SKU'}</span>
-                    </button>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', maxHeight: 220, overflowY: 'auto' }}>
-                    {draftLines.map((line, idx) => (
-                      <div key={idx} style={{ display: 'grid', gridTemplateColumns: '2fr 0.65fr 1fr auto', gap: '0.45rem', alignItems: 'center' }}>
-                        <select
-                          className="ds-select"
-                          value={line.variant_id}
-                          onChange={(e) =>
-                            setDraftLines((prev) => prev.map((it, i) => (i === idx ? { ...it, variant_id: e.target.value } : it)))
-                          }
-                        >
-                          {allVariants.map((v) => (
-                            <option key={v.id} value={v.id}>
-                              {v.product_name || v.product_id} ({v.size} / {v.color}) · Tồn: {v.stock_quantity}
-                            </option>
-                          ))}
-                        </select>
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          className="ds-input"
-                          required
-                          placeholder="SL (>0)"
-                          value={formatThousands(line.quantity)}
-                          onChange={(e) => {
-                            const clean = digitsOnly(e.target.value);
-                            setDraftLines((prev) => prev.map((it, i) => (i === idx ? { ...it, quantity: clean } : it)));
-                          }}
-                        />
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          className="ds-input"
-                          placeholder="Giá vốn (₫)"
-                          value={formatThousands(line.unit_cost)}
-                          onChange={(e) => {
-                            const clean = digitsOnly(e.target.value);
-                            setDraftLines((prev) => prev.map((it, i) => (i === idx ? { ...it, unit_cost: clean } : it)));
-                          }}
-                        />
-                        <button
-                          type="button"
-                          className="adm-icon-btn danger"
-                          disabled={draftLines.length <= 1}
-                          onClick={() => setDraftLines((prev) => prev.filter((_, i) => i !== idx))}
-                        >
-                          <Trash2 size={14} className="vfit-svg-visible" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                  {draftLines.length > 0 ? (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: '#334155', marginTop: '0.55rem', padding: '0.45rem 0.65rem', borderRadius: 8, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                      <span>
-                        Tổng SL: <strong>{draftLines.reduce((s, l) => s + parseFormattedInt(l.quantity), 0).toLocaleString('vi-VN')}</strong> sp
-                      </span>
-                      <span>
-                        Tổng tiền: <strong style={{ color: '#0f172a' }}>{formatMoney(String(draftLines.reduce((s, l) => s + parseFormattedInt(l.quantity) * parseFormattedInt(l.unit_cost), 0)))}</strong>
-                      </span>
-                    </div>
-                  ) : null}
-                </div>
-              )}
 
               <div className="adm-modal-foot">
                 <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={() => setCreateKind(null)}>
@@ -1571,9 +1530,9 @@ export const WarehouseReceiptsTab: React.FC<{
                 <button
                   type="submit"
                   className="ds-btn ds-btn--primary ds-btn--sm"
-                  disabled={saving || (createKind === 'import' ? importProducts.length === 0 : draftLines.length === 0)}
+                  disabled={saving || importProducts.length === 0}
                 >
-                  {saving ? 'Đang lưu…' : createKind === 'import' ? 'Xác nhận nhập kho' : 'Xác nhận xuất kho'}
+                  {saving ? 'Đang lưu…' : createKind === 'import' ? 'Xác nhận nhập kho' : 'Xác nhận xuất kho & tạo đơn'}
                 </button>
               </div>
             </form>
@@ -1581,7 +1540,7 @@ export const WarehouseReceiptsTab: React.FC<{
         </div>
       ) : null}
 
-      {/* Excel Batch Import Modal with Preview */}
+      {/* Excel Batch Import / Export Modal with Preview */}
       {excelOpen ? (
         <div
           className="adm-modal-backdrop"
@@ -1591,49 +1550,93 @@ export const WarehouseReceiptsTab: React.FC<{
             if (e.target === e.currentTarget) setExcelOpen(false);
           }}
         >
-          <div className="adm-modal" style={{ maxWidth: 720 }}>
+          <div className="adm-modal" style={{ maxWidth: 740 }}>
             <div className="adm-modal-head">
-              <h3>Nhập lô hàng nhanh bằng Excel (.xlsx)</h3>
+              <h3>{excelMode === 'export' ? 'Xuất kho nhanh bằng Excel (.xlsx)' : 'Nhập lô hàng nhanh bằng Excel (.xlsx)'}</h3>
               <button type="button" className="adm-icon-btn" onClick={() => setExcelOpen(false)} aria-label="Đóng">
                 <X className="vfit-svg-visible" size={16} />
               </button>
             </div>
             <form onSubmit={(e) => void handleConfirmExcelImport(e)} className="adm-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+              <div style={{ display: 'flex', gap: '0.45rem' }}>
+                <button
+                  type="button"
+                  className={`ds-btn ds-btn--sm ${excelMode === 'import' ? 'ds-btn--primary' : 'ds-btn--secondary'}`}
+                  onClick={() => {
+                    setExcelMode('import');
+                    setExcelPreview(null);
+                  }}
+                >
+                  Nhập kho Excel (PN)
+                </button>
+                <button
+                  type="button"
+                  className={`ds-btn ds-btn--sm ${excelMode === 'export' ? 'ds-btn--primary' : 'ds-btn--secondary'}`}
+                  onClick={() => {
+                    setExcelMode('export');
+                    setIncludeExisting(true);
+                    setIncludeNew(false);
+                    setExcelPreview(null);
+                  }}
+                >
+                  Xuất kho Excel (PX · Tính doanh thu)
+                </button>
+              </div>
+
               <div style={{ padding: '0.9rem 1rem', borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
                   <div style={{ fontSize: '0.82rem', color: '#0f172a' }}>
-                    <strong>Bước 1:</strong> Cấu hình file mẫu Excel (mỗi sản phẩm chọn riêng Size & Màu; hệ thống tự tra hoặc tự sinh SKU duy nhất).
+                    <strong>Bước 1:</strong>{' '}
+                    {excelMode === 'export'
+                      ? 'Sinh file mẫu Xuất kho (có sẵn tồn kho, cột Ngày xuất, Người nhận, SĐT, Địa chỉ).'
+                      : 'Cấu hình file mẫu Nhập kho (mỗi sản phẩm chọn riêng Size & Màu; tự tra hoặc tự sinh SKU duy nhất).'}
                   </div>
                   <button type="button" className="ds-btn ds-btn--primary ds-btn--sm" onClick={() => void handleDownloadTemplate()}>
                     <Download size={14} className="vfit-svg-visible" />
-                    <span>Sinh & Tải file mẫu Excel</span>
+                    <span>{excelMode === 'export' ? 'Sinh & Tải file Xuất kho' : 'Sinh & Tải file Nhập kho'}</span>
                   </button>
                 </div>
 
-                {/* Checkboxes right below Generate button */}
-                <div style={{ display: 'flex', gap: '1.1rem', flexWrap: 'wrap', alignItems: 'center', padding: '0.45rem 0.65rem', borderRadius: 8, background: '#ffffff', border: '1px solid #e2e8f0', fontSize: '0.8rem' }}>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontWeight: 600 }}>
-                    <input type="checkbox" checked={includeExisting} onChange={(e) => setIncludeExisting(e.target.checked)} />
-                    <span>Nhập thêm (sản phẩm có sẵn)</span>
-                  </label>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontWeight: 600 }}>
-                    <input type="checkbox" checked={includeNew} onChange={(e) => setIncludeNew(e.target.checked)} />
-                    <span>Nhập mới (sinh dòng SKU mới)</span>
-                  </label>
-                  {includeNew ? (
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <span style={{ fontSize: '0.75rem', color: '#475569' }}>Số dòng SKU mới:</span>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        className="ds-input"
-                        style={{ width: 70, padding: '0.2rem 0.45rem', fontSize: '0.78rem' }}
-                        value={formatThousands(newSkuCount)}
-                        onChange={(e) => setNewSkuCount(digitsOnly(e.target.value))}
-                      />
+                {excelMode === 'import' ? (
+                  <div style={{ display: 'flex', gap: '1.1rem', flexWrap: 'wrap', alignItems: 'center', padding: '0.45rem 0.65rem', borderRadius: 8, background: '#ffffff', border: '1px solid #e2e8f0', fontSize: '0.8rem' }}>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontWeight: 600 }}>
+                      <input type="checkbox" checked={includeExisting} onChange={(e) => setIncludeExisting(e.target.checked)} />
+                      <span>Nhập thêm (sản phẩm có sẵn)</span>
+                    </label>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontWeight: 600 }}>
+                      <input type="checkbox" checked={includeNew} onChange={(e) => setIncludeNew(e.target.checked)} />
+                      <span>Nhập mới (sinh dòng SKU mới)</span>
+                    </label>
+                    {includeNew ? (
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                        <span style={{ fontSize: '0.75rem', color: '#475569' }}>Số dòng SKU mới:</span>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          className="ds-input"
+                          style={{ width: 70, padding: '0.2rem 0.45rem', fontSize: '0.78rem' }}
+                          value={formatThousands(newSkuCount)}
+                          onChange={(e) => setNewSkuCount(digitsOnly(e.target.value))}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+                    <div className="ds-field">
+                      <label className="ds-label">SĐT người nhận</label>
+                      <input className="ds-input" placeholder="VD: 0901234567" value={excelRecipientPhone} onChange={(e) => setExcelRecipientPhone(e.target.value)} />
                     </div>
-                  ) : null}
-                </div>
+                    <div className="ds-field">
+                      <label className="ds-label">Email người nhận</label>
+                      <input type="email" className="ds-input" placeholder="VD: khachsi@gmail.com" value={excelRecipientEmail} onChange={(e) => setExcelRecipientEmail(e.target.value)} />
+                    </div>
+                    <div className="ds-field" style={{ gridColumn: '1 / -1' }}>
+                      <label className="ds-label">Địa chỉ nhận hàng *</label>
+                      <input className="ds-input" placeholder="VD: 123 Lê Lợi, Q.1, TP.HCM" value={excelRecipientAddress} onChange={(e) => setExcelRecipientAddress(e.target.value)} />
+                    </div>
+                  </div>
+                )}
 
                 {askSkuCountOpen ? (
                   <div style={{ padding: '0.65rem 0.85rem', borderRadius: 8, background: '#fffbeb', border: '1px solid #fde68a', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.8rem' }}>
@@ -2085,7 +2088,7 @@ export const WarehouseLedgerTab: React.FC<{ onPageSync?: (page: number) => void 
             <input
               type="text"
               className="adm-input"
-              placeholder="Tìm SKU, sản phẩm, mã phiếu..."
+              placeholder="Tìm SKU, sản phẩm, mã phiếu, hoặc ngày (23/12, 23.12)..."
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -2158,7 +2161,26 @@ export const WarehouseLedgerTab: React.FC<{ onPageSync?: (page: number) => void 
                       </strong>
                     </td>
                     <td className="tabular-nums"><strong>{it.balance_after}</strong></td>
-                    <td style={{ fontSize: '0.78rem', color: '#475569' }}>{it.reason}</td>
+                    <td style={{ fontSize: '0.78rem', color: '#475569' }}>
+                      {(() => {
+                        const ordMatch = it.reason.match(/^order:([0-9a-f-]{8,}):/i);
+                        if (ordMatch) {
+                          const oid = ordMatch[1];
+                          const labelCode = it.order_number || `#${oid.slice(0, 8).toUpperCase()}`;
+                          const queryTarget = it.order_number ? `search=${encodeURIComponent(it.order_number)}` : `order=${encodeURIComponent(oid)}`;
+                          return (
+                            <a
+                              href={`/admin/payments?${queryTarget}`}
+                              style={{ color: '#2563eb', fontWeight: 600, textDecoration: 'underline' }}
+                              title={`Lọc đúng đơn hàng ${labelCode}`}
+                            >
+                              Đơn {labelCode}
+                            </a>
+                          );
+                        }
+                        return it.reason;
+                      })()}
+                    </td>
                     <td style={{ fontSize: '0.78rem', color: '#334155' }}>{it.actor_name}</td>
                     <td style={{ fontSize: '0.78rem', color: '#64748b', whiteSpace: 'nowrap' }}>
                       {new Date(it.created_at).toLocaleString('vi-VN')}
@@ -2177,80 +2199,86 @@ export const WarehouseLedgerTab: React.FC<{ onPageSync?: (page: number) => void 
 };
 
 /* ============================================================================
- * 3. DÒNG TIỀN & GIÁ TRỊ KHO (CASHFLOW)
+ * 3. DÒNG TIỀN & GIÁ TRỊ KHO (CASHFLOW + 3 BẢNG HIỆU SUẤT SẢN PHẨM)
  * ========================================================================== */
+const ANALYTICS_PAGE_SIZE = 7;
+
 export const WarehouseCashflowTab: React.FC = () => {
   const { showToast } = useToast();
-  const [period, setPeriod] = useState<CashflowPeriod>('month');
+  const [timeFilter, setTimeFilter] = useState<TimeFilterState>(() => defaultTimeFilter('week'));
+  const [fastestPage, setFastestPage] = useState(1);
+  const [slowestPage, setSlowestPage] = useState(1);
+  const [profitPage, setProfitPage] = useState(1);
   const [data, setData] = useState<WarehouseCashflowResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setData(await warehouseApi.getCashflow(period));
+      setData(
+        await warehouseApi.getCashflow({
+          ...toTimeQueryParams(timeFilter),
+          fastest_page: fastestPage,
+          slowest_page: slowestPage,
+          profit_page: profitPage,
+          table_page_size: ANALYTICS_PAGE_SIZE,
+        }),
+      );
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Không thể tải báo cáo dòng tiền kho.', 'error');
     } finally {
       setLoading(false);
     }
-  }, [period, showToast]);
+  }, [fastestPage, profitPage, showToast, slowestPage, timeFilter]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  const handleTimeChange = (next: TimeFilterState) => {
+    setTimeFilter(next);
+    setFastestPage(1);
+    setSlowestPage(1);
+    setProfitPage(1);
+  };
 
   const series = data?.series || [];
   const maxVal = Math.max(
     1,
     ...series.map((s) => Math.max(Number(s.inflow || 0), Number(s.outflow || 0))),
   );
-  const svgW = 680;
-  const svgH = 210;
-  const padX = 28;
-  const padY = 20;
+  const svgW = 960;
+  const svgH = 248;
+  const padX = 48;
+  const padTop = 20;
+  const padBottom = 34;
   const plotW = svgW - padX * 2;
-  const plotH = svgH - padY * 2;
+  const plotH = svgH - padTop - padBottom;
 
-  const toPoints = (getter: (s: (typeof series)[number]) => number) =>
-    series
-      .map((s, idx) => {
-        const x = padX + (series.length > 1 ? (idx / (series.length - 1)) * plotW : plotW / 2);
-        const y = padY + plotH - (getter(s) / maxVal) * plotH;
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(' ');
+  const toCoords = (getter: (s: (typeof series)[number]) => number) =>
+    series.map((s, idx) => {
+      const x = padX + (series.length > 1 ? (idx / (series.length - 1)) * plotW : plotW / 2);
+      const y = padTop + plotH - (getter(s) / maxVal) * plotH;
+      return { x, y, s, val: getter(s) };
+    });
+
+  const inflowPts = toCoords((s) => Number(s.inflow || 0));
+  const outflowPts = toCoords((s) => Number(s.outflow || 0));
 
   return (
     <div data-testid="warehouse-cashflow-tab" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-        <div style={{ display: 'flex', gap: '0.35rem' }}>
-          {(
-            [
-              ['day', 'Ngày (14d)'],
-              ['week', 'Tuần (8w)'],
-              ['month', 'Tháng (12m)'],
-              ['year', 'Năm (5y)'],
-            ] as const
-          ).map(([k, label]) => (
-            <button
-              key={k}
-              type="button"
-              className={`ds-btn ds-btn--sm ${period === k ? 'ds-btn--primary' : 'ds-btn--secondary'}`}
-              onClick={() => setPeriod(k)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <button type="button" className="ds-btn ds-btn--secondary ds-btn--sm" onClick={() => void load()} disabled={loading}>
-          <RefreshCw size={14} className="vfit-svg-visible" />
-          <span>Làm mới</span>
-        </button>
-      </div>
+      <AdminTimeFilterBar
+        state={timeFilter}
+        onChange={handleTimeChange}
+        periodLabel={data?.period_label}
+        onRefresh={() => void load()}
+        loading={loading}
+      />
 
-      {loading || !data ? (
+      {loading && !data ? (
         <div className="adm-empty-box">Đang tổng hợp dòng tiền kho…</div>
+      ) : !data ? (
+        <div className="adm-empty-box">Không có dữ liệu dòng tiền.</div>
       ) : (
         <>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.85rem' }}>
@@ -2311,7 +2339,9 @@ export const WarehouseCashflowTab: React.FC = () => {
 
           <div style={{ padding: '1rem 1.15rem', borderRadius: 12, background: '#ffffff', border: '1px solid #e2e8f0' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <strong style={{ fontSize: '0.9rem', color: '#0f172a' }}>Biểu đồ Dòng tiền (Tiền thu vs Tiền chi nhập kho)</strong>
+              <strong style={{ fontSize: '0.9rem', color: '#0f172a' }}>
+                Biểu đồ Dòng tiền ({data.period_label || data.period})
+              </strong>
               <div style={{ display: 'flex', gap: '1rem', fontSize: '0.76rem' }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#15803d', fontWeight: 600 }}>
                   <span style={{ width: 10, height: 3, background: '#16a34a', display: 'inline-block' }} /> Tiền thu bán hàng
@@ -2321,21 +2351,236 @@ export const WarehouseCashflowTab: React.FC = () => {
                 </span>
               </div>
             </div>
-            <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', height: 210, display: 'block' }}>
-              <line x1={padX} y1={padY + plotH} x2={svgW - padX} y2={padY + plotH} stroke="#e2e8f0" strokeWidth="1" />
-              <line x1={padX} y1={padY + plotH / 2} x2={svgW - padX} y2={padY + plotH / 2} stroke="#f1f5f9" strokeDasharray="4 4" />
+            <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', height: 'auto', maxHeight: 260, display: 'block' }}>
+              <line x1={padX} y1={padTop + plotH} x2={svgW - padX} y2={padTop + plotH} stroke="#cbd5e1" strokeWidth="1" />
+              <line x1={padX} y1={padTop + plotH / 2} x2={svgW - padX} y2={padTop + plotH / 2} stroke="#f1f5f9" strokeDasharray="4 4" />
+              <line x1={padX} y1={padTop} x2={svgW - padX} y2={padTop} stroke="#f1f5f9" strokeDasharray="4 4" />
+              {inflowPts.map((p) => (
+                <line
+                  key={`grid-${p.s.date}`}
+                  x1={p.x}
+                  y1={padTop}
+                  x2={p.x}
+                  y2={padTop + plotH}
+                  stroke="#f8fafc"
+                  strokeWidth="1"
+                />
+              ))}
               {series.length > 0 ? (
                 <>
-                  <polyline fill="none" stroke="#16a34a" strokeWidth="2.5" points={toPoints((s) => Number(s.inflow || 0))} />
-                  <polyline fill="none" stroke="#2563eb" strokeWidth="2.5" points={toPoints((s) => Number(s.outflow || 0))} />
+                  <polyline
+                    fill="none"
+                    stroke="#16a34a"
+                    strokeWidth="2.5"
+                    points={inflowPts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+                  />
+                  <polyline
+                    fill="none"
+                    stroke="#2563eb"
+                    strokeWidth="2.5"
+                    points={outflowPts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+                  />
+                  {inflowPts.map((p) => (
+                    <circle key={`in-${p.s.date}`} cx={p.x} cy={p.y} r="4.2" fill="#16a34a" stroke="#ffffff" strokeWidth="1.5">
+                      <title>{`${p.s.label}: Thu ${formatMoney(p.s.inflow)}`}</title>
+                    </circle>
+                  ))}
+                  {outflowPts.map((p) => (
+                    <circle key={`out-${p.s.date}`} cx={p.x} cy={p.y} r="4.2" fill="#2563eb" stroke="#ffffff" strokeWidth="1.5">
+                      <title>{`${p.s.label}: Chi nhập ${formatMoney(p.s.outflow)}`}</title>
+                    </circle>
+                  ))}
+                  {inflowPts.map((p) => (
+                    <text
+                      key={`lbl-${p.s.date}`}
+                      x={p.x}
+                      y={svgH - 10}
+                      textAnchor="middle"
+                      fontSize="12"
+                      fill="#64748b"
+                    >
+                      {p.s.label}
+                    </text>
+                  ))}
                 </>
               ) : null}
             </svg>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: '#64748b', marginTop: '0.25rem' }}>
-              {series.map((s, idx) =>
-                idx === 0 || idx === series.length - 1 || idx % Math.ceil(series.length / 6) === 0 ? (
-                  <span key={s.date}>{s.label}</span>
-                ) : null,
+          </div>
+
+          {/* 3 Paginated Product Performance Tables (7 items/page) */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            {/* Table 1: Fastest Sellout */}
+            <div style={{ padding: '1rem 1.15rem', borderRadius: 12, background: '#ffffff', border: '1px solid #e2e8f0' }}>
+              <div style={{ marginBottom: '0.65rem' }}>
+                <strong style={{ fontSize: '0.9rem', color: '#0f172a' }}>
+                  Mặt hàng bán chạy nhất (Thời gian nhập kho → Sold out ngắn nhất)
+                </strong>
+                <div style={{ fontSize: '0.76rem', color: '#64748b' }}>
+                  Ưu tiên các mặt hàng sold out nhanh nhất kể từ ngày nhập kho đầu tiên, tiếp theo theo số lượng bán trong kỳ.
+                </div>
+              </div>
+              {!data.fastest_sellout || data.fastest_sellout.items.length === 0 ? (
+                <div className="adm-empty-box">Chưa có dữ liệu bán hàng trong kỳ đã chọn.</div>
+              ) : (
+                <>
+                  <div className="adm-table-wrap">
+                    <table className="adm-table">
+                      <thead>
+                        <tr>
+                          <th>Sản phẩm</th>
+                          <th>Ngày nhập đầu</th>
+                          <th>Ngày Sold out</th>
+                          <th>Thời gian bán hết</th>
+                          <th>Đã bán (kỳ)</th>
+                          <th>Doanh thu</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {data.fastest_sellout.items.map((it) => (
+                          <tr key={it.product_id}>
+                            <td style={{ textAlign: 'left', fontWeight: 600, color: '#0f172a' }}>{it.product_name}</td>
+                            <td style={{ fontSize: '0.78rem', color: '#475569' }}>{formatDateOnly(it.first_import_date)}</td>
+                            <td style={{ fontSize: '0.78rem', color: '#475569' }}>{formatDateOnly(it.sold_out_date)}</td>
+                            <td>
+                              {it.days_to_sell_out !== null ? (
+                                <span className="adm-tag ok">
+                                  Sold out sau {it.days_to_sell_out} ngày
+                                </span>
+                              ) : (
+                                <span className="adm-tag neutral">Đang bán (còn {it.stock_quantity})</span>
+                              )}
+                            </td>
+                            <td className="tabular-nums"><strong>{it.units_sold}</strong></td>
+                            <td className="tabular-nums"><strong>{formatMoney(it.revenue)}</strong></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <AdminPagination
+                    page={data.fastest_sellout.page}
+                    pageSize={ANALYTICS_PAGE_SIZE}
+                    total={data.fastest_sellout.total}
+                    onPageChange={setFastestPage}
+                    testId="cashflow-fastest-pagination"
+                  />
+                </>
+              )}
+            </div>
+
+            {/* Table 2: Slowest Moving */}
+            <div style={{ padding: '1rem 1.15rem', borderRadius: 12, background: '#ffffff', border: '1px solid #e2e8f0' }}>
+              <div style={{ marginBottom: '0.65rem' }}>
+                <strong style={{ fontSize: '0.9rem', color: '#0f172a' }}>Mặt hàng bán chậm nhất</strong>
+                <div style={{ fontSize: '0.76rem', color: '#64748b' }}>
+                  Xếp hạng các mặt hàng bán ít nhất và lưu kho lâu nhất để kịp thời xả kho / tạo voucher kích cầu.
+                </div>
+              </div>
+              {!data.slowest_moving || data.slowest_moving.items.length === 0 ? (
+                <div className="adm-empty-box">Không có mặt hàng tồn kho chậm luân chuyển.</div>
+              ) : (
+                <>
+                  <div className="adm-table-wrap">
+                    <table className="adm-table">
+                      <thead>
+                        <tr>
+                          <th>Sản phẩm</th>
+                          <th>Ngày nhập đầu</th>
+                          <th>Lưu kho</th>
+                          <th>Đã bán (kỳ)</th>
+                          <th>Tồn kho</th>
+                          <th>Giá trị tồn</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {data.slowest_moving.items.map((it) => (
+                          <tr key={it.product_id}>
+                            <td style={{ textAlign: 'left', fontWeight: 600, color: '#0f172a' }}>{it.product_name}</td>
+                            <td style={{ fontSize: '0.78rem', color: '#475569' }}>{formatDateOnly(it.first_import_date)}</td>
+                            <td>
+                              {it.days_in_stock !== null ? (
+                                <span className={`adm-tag ${it.days_in_stock >= 30 ? 'warn' : 'neutral'}`}>
+                                  {it.days_in_stock} ngày
+                                </span>
+                              ) : (
+                                '—'
+                              )}
+                            </td>
+                            <td className="tabular-nums">{it.units_sold}</td>
+                            <td className="tabular-nums"><strong>{it.stock_quantity}</strong></td>
+                            <td className="tabular-nums">{formatMoney(it.stock_value)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <AdminPagination
+                    page={data.slowest_moving.page}
+                    pageSize={ANALYTICS_PAGE_SIZE}
+                    total={data.slowest_moving.total}
+                    onPageChange={setSlowestPage}
+                    testId="cashflow-slowest-pagination"
+                  />
+                </>
+              )}
+            </div>
+
+            {/* Table 3: Highest Profit (Revenue - COGS) */}
+            <div style={{ padding: '1rem 1.15rem', borderRadius: 12, background: '#ffffff', border: '1px solid #e2e8f0' }}>
+              <div style={{ marginBottom: '0.65rem' }}>
+                <strong style={{ fontSize: '0.9rem', color: '#0f172a' }}>
+                  Mặt hàng lợi nhuận cao nhất (Doanh thu − Tiền vốn nhập)
+                </strong>
+                <div style={{ fontSize: '0.76rem', color: '#64748b' }}>
+                  Lợi nhuận gộp thực tế sau khi trừ giá vốn nhập kho bình quân trong kỳ đang xem.
+                </div>
+              </div>
+              {!data.highest_profit || data.highest_profit.items.length === 0 ? (
+                <div className="adm-empty-box">Chưa có dữ liệu lợi nhuận trong kỳ đã chọn.</div>
+              ) : (
+                <>
+                  <div className="adm-table-wrap">
+                    <table className="adm-table">
+                      <thead>
+                        <tr>
+                          <th>Sản phẩm</th>
+                          <th>Đã bán</th>
+                          <th>Doanh thu</th>
+                          <th>Tiền vốn nhập</th>
+                          <th>Lợi nhuận gộp</th>
+                          <th>Biên LN</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {data.highest_profit.items.map((it) => (
+                          <tr key={it.product_id}>
+                            <td style={{ textAlign: 'left', fontWeight: 600, color: '#0f172a' }}>{it.product_name}</td>
+                            <td className="tabular-nums">{it.units_sold}</td>
+                            <td className="tabular-nums">{formatMoney(it.revenue)}</td>
+                            <td className="tabular-nums" style={{ color: '#64748b' }}>{formatMoney(it.cogs)}</td>
+                            <td className="tabular-nums">
+                              <strong style={{ color: it.gross_profit.startsWith('-') ? '#dc2626' : '#15803d' }}>
+                                {formatSignedVnd(it.gross_profit)}
+                              </strong>
+                            </td>
+                            <td>
+                              <span className={`adm-tag ${it.margin_pct >= 30 ? 'ok' : it.margin_pct >= 15 ? 'info' : 'warn'}`}>
+                                {it.margin_pct}%
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <AdminPagination
+                    page={data.highest_profit.page}
+                    pageSize={ANALYTICS_PAGE_SIZE}
+                    total={data.highest_profit.total}
+                    onPageChange={setProfitPage}
+                    testId="cashflow-profit-pagination"
+                  />
+                </>
               )}
             </div>
           </div>

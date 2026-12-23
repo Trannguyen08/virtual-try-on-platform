@@ -7,11 +7,13 @@ interface ApiEnvelope<T> {
   error: { code: string; message: string } | null;
 }
 
-export type AnalyticsPeriod = 'day' | 'week' | 'month' | 'year';
+export type AnalyticsPeriod = 'day' | 'week' | 'month' | 'quarter' | 'year';
 
 export interface AdminAnalyticsResponse {
   days: number;
   period?: AnalyticsPeriod;
+  sub?: string;
+  period_label?: string;
   commerce: {
     total_orders: number;
     paid_revenue: Money;
@@ -323,8 +325,14 @@ export function resolveAdminImageUrl(url: string): string {
 }
 
 export const adminApi = {
-  getAnalytics: async (days = 14, period: AnalyticsPeriod = 'day'): Promise<AdminAnalyticsResponse> => {
-    const data = await adminRequest<AdminAnalyticsResponse>(`/admin/analytics${buildQuery({ days, period })}`);
+  getAnalytics: async (
+    days = 14,
+    period: AnalyticsPeriod = 'week',
+    extra?: { ref_date?: string; year?: number; quarter?: number; month?: number; sub?: string },
+  ): Promise<AdminAnalyticsResponse> => {
+    const data = await adminRequest<AdminAnalyticsResponse>(
+      `/admin/analytics${buildQuery({ days, period, ...extra })}`,
+    );
     parseMoney(data.commerce.paid_revenue);
     parseMoney(data.commerce.gmv_non_cancelled);
     if (data.commerce.pending_refund_request_amount !== undefined) {

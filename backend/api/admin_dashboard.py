@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any, Literal
 
 from io import BytesIO
@@ -28,6 +28,7 @@ from backend.db.models import (
     JobRecord,
     OrderItemRecord,
     OrderRecord,
+    PaymentRecord,
     PaymentRefundRecord,
     ProductRecord,
     ProductReviewRecord,
@@ -39,6 +40,7 @@ from backend.db.models import (
 )
 from backend.schemas.common import SuccessResponse
 from backend.services.admin_guard import lock_and_recheck_admin
+from backend.services.time_filter import resolve_period_window
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -181,11 +183,24 @@ def _product_view(
 def admin_analytics(
     request: Request,
     days: int = Query(default=14, ge=7, le=90),
-    period: Literal["day", "week", "month", "year"] = Query(default="day"),
+    period: Literal["day", "week", "month", "quarter", "year"] = Query(default="week"),
+    ref_date: date | None = Query(default=None),
+    year: int | None = Query(default=None, ge=2000, le=2100),
+    quarter: int | None = Query(default=None, ge=1, le=4),
+    month: int | None = Query(default=None, ge=1, le=12),
+    sub: str | None = Query(default=None, max_length=16),
     _: UserRecord = Depends(require_permission("dashboard.read")),
 ):
     now = utc_now()
     start_day = (now - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    win = resolve_period_window(
+        period=period,
+        ref_date=ref_date,
+        year=year,
+        quarter=quarter,
+        month=month,
+        sub=sub,
+    )
 
     with request.app.state.sessions() as db:
         orders_by_status: dict[str, int] = {
@@ -195,6 +210,7 @@ def admin_analytics(
             "shipping": 0,
             "delivered": 0,
             "cancelled": 0,
+            "returned": 0,
         }
         for order_status, count in db.execute(
             select(OrderRecord.order_status, func.count()).group_by(OrderRecord.order_status)
@@ -202,10 +218,11 @@ def admin_analytics(
             orders_by_status[order_status] = int(count)
         total_orders = sum(orders_by_status.values())
         totals = db.execute(select(
-            func.coalesce(func.sum(case((OrderRecord.payment_status == "paid", OrderRecord.total_amount), else_=0)), 0),
-            func.coalesce(func.sum(case((OrderRecord.order_status != "cancelled", OrderRecord.total_amount), else_=0)), 0),
+            func.coalesce(func.sum(case(((OrderRecord.payment_status == "paid") & (OrderRecord.order_status.notin_(("cancelled", "returned"))), OrderRecord.total_amount), else_=0)), 0),
+            func.coalesce(func.sum(case((OrderRecord.order_status.notin_(("cancelled", "returned")), OrderRecord.total_amount), else_=0)), 0),
             func.coalesce(func.sum(case(((OrderRecord.payment_method == "cod") &
-                                        (OrderRecord.payment_status == "paid"), OrderRecord.total_amount), else_=0)), 0),
+                                        (OrderRecord.payment_status == "paid") &
+                                        (OrderRecord.order_status.notin_(("cancelled", "returned"))), OrderRecord.total_amount), else_=0)), 0),
             func.coalesce(func.sum(case(((OrderRecord.payment_method == "cod") &
                                         (OrderRecord.order_status == "delivered") &
                                         (OrderRecord.payment_status == "unpaid"), OrderRecord.total_amount), else_=0)), 0),
@@ -233,6 +250,9 @@ def admin_analytics(
                 "count": int(ref_count or 0),
                 "amount": int(ref_amount or 0),
             }
+        approved_refunds_total = refund_by_status_raw["approved"]["amount"]
+        paid_revenue = max(0, paid_revenue - approved_refunds_total)
+        gmv_non_cancelled = max(0, gmv_non_cancelled - approved_refunds_total)
         pending_refunds = refund_by_status_raw["pending_external"]["amount"]
         refund_reserved_amount = sum(
             bucket["amount"]
@@ -270,65 +290,47 @@ def admin_analytics(
             for day_key, bucket in daily_buckets.items()
         ]
 
-        # Period-based series (day / week / month / year)
-        period_buckets: dict[str, dict[str, Any]] = {}
-        if period == "day":
-            period_start = start_day
-            for offset in range(days):
-                dt = start_day + timedelta(days=offset)
-                k = dt.strftime("%Y-%m-%d")
-                period_buckets[k] = {"label": dt.strftime("%d/%m"), "date": k, "revenue": 0, "orders": 0}
-        elif period == "week":
-            # 8 rolling ISO weeks ending this week (Monday-based)
-            monday = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
-            period_start = monday - timedelta(weeks=7)
-            for w in range(8):
-                ws_dt = period_start + timedelta(weeks=w)
-                k = ws_dt.strftime("%Y-%m-%d")
-                period_buckets[k] = {"label": f"T{w + 1} ({ws_dt.strftime('%d/%m')})", "date": k, "revenue": 0, "orders": 0}
-        elif period == "month":
-            # 12 rolling months ending current month
-            cur_y, cur_m = now.year, now.month
-            months_list: list[tuple[int, int]] = []
-            for m_off in range(11, -1, -1):
-                total_m = cur_y * 12 + (cur_m - 1) - m_off
-                months_list.append((total_m // 12, (total_m % 12) + 1))
-            first_y, first_m = months_list[0]
-            period_start = now.replace(year=first_y, month=first_m, day=1, hour=0, minute=0, second=0, microsecond=0)
-            for yr, mo in months_list:
-                k = f"{yr:04d}-{mo:02d}"
-                period_buckets[k] = {"label": f"{mo:02d}/{yr}", "date": k, "revenue": 0, "orders": 0}
-        else:  # year (5 years)
-            start_year = now.year - 4
-            period_start = now.replace(year=start_year, month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
-            for yr in range(start_year, now.year + 1):
-                k = f"{yr:04d}"
-                period_buckets[k] = {"label": k, "date": k, "revenue": 0, "orders": 0}
+        # Period-based series using unified Vietnam-TZ time_filter engine
+        period_start = win.start_utc
+        period_buckets: dict[str, dict[str, Any]] = {
+            b.key: {"label": b.label, "date": b.date_str, "revenue": 0, "orders": 0}
+            for b in win.buckets
+        }
 
         period_orders_rows = db.execute(
             select(OrderRecord.created_at, OrderRecord.order_status, OrderRecord.total_amount)
-            .where(OrderRecord.created_at >= period_start)
+            .where(OrderRecord.created_at >= win.start_utc, OrderRecord.created_at < win.end_utc)
         ).all()
         period_revenue_total = 0
         period_orders_total = 0
         for created_at, o_status, o_amount in period_orders_rows:
-            dt_utc = ensure_utc(created_at)
-            if period == "day":
-                bkey = dt_utc.strftime("%Y-%m-%d")
-            elif period == "week":
-                wk_monday = (dt_utc - timedelta(days=dt_utc.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
-                bkey = wk_monday.strftime("%Y-%m-%d")
-            elif period == "month":
-                bkey = dt_utc.strftime("%Y-%m")
-            else:
-                bkey = dt_utc.strftime("%Y")
+            bkey = win.bucket_for_dt(created_at)
             if bkey in period_buckets:
                 period_buckets[bkey]["orders"] += 1
                 period_orders_total += 1
-                if o_status != "cancelled":
+                if o_status not in ("cancelled", "returned"):
                     amt = int(o_amount or 0)
                     period_buckets[bkey]["revenue"] += amt
                     period_revenue_total += amt
+
+        # Subtract approved refunds only for orders NOT already excluded as 'returned' (prevents double-subtraction)
+        period_refund_rows = db.execute(
+            select(PaymentRefundRecord.amount, PaymentRefundRecord.updated_at, PaymentRefundRecord.created_at)
+            .join(PaymentRecord, PaymentRecord.id == PaymentRefundRecord.payment_id)
+            .join(OrderRecord, OrderRecord.id == PaymentRecord.order_id)
+            .where(
+                PaymentRefundRecord.status == "approved",
+                OrderRecord.order_status.notin_(("cancelled", "returned")),
+                PaymentRefundRecord.updated_at >= win.start_utc,
+                PaymentRefundRecord.updated_at < win.end_utc,
+            )
+        ).all()
+        for ref_amt, ref_upd, ref_crt in period_refund_rows:
+            r_val = int(ref_amt or 0)
+            period_revenue_total = max(0, period_revenue_total - r_val)
+            bkey = win.bucket_for_dt(ref_upd or ref_crt)
+            if bkey in period_buckets:
+                period_buckets[bkey]["revenue"] = max(0, period_buckets[bkey]["revenue"] - r_val)
 
         period_series = [
             {
@@ -360,7 +362,11 @@ def admin_analytics(
             .join(OrderRecord, OrderItemRecord.order_id == OrderRecord.id)
             .join(ProductVariantRecord, OrderItemRecord.variant_id == ProductVariantRecord.id)
             .join(ProductRecord, ProductVariantRecord.product_id == ProductRecord.id)
-            .where(OrderRecord.order_status != "cancelled", OrderRecord.created_at >= period_start)
+            .where(
+                OrderRecord.order_status != "cancelled",
+                OrderRecord.created_at >= win.start_utc,
+                OrderRecord.created_at < win.end_utc,
+            )
             .group_by(ProductRecord.category)
         ):
             cat_sales[str(cat_name)] = {
@@ -417,7 +423,11 @@ def admin_analytics(
                 func.coalesce(func.sum(OrderRecord.total_amount), 0).label("total_spent"),
             )
             .join(OrderRecord, OrderRecord.user_id == UserRecord.id)
-            .where(OrderRecord.order_status != "cancelled", OrderRecord.created_at >= period_start)
+            .where(
+                OrderRecord.order_status != "cancelled",
+                OrderRecord.created_at >= win.start_utc,
+                OrderRecord.created_at < win.end_utc,
+            )
             .group_by(UserRecord.id, UserRecord.full_name, UserRecord.email)
             .order_by(func.sum(OrderRecord.total_amount).desc(), func.count(OrderRecord.id).desc())
             .limit(6)
@@ -586,7 +596,9 @@ def admin_analytics(
         return SuccessResponse(
             data={
                 "days": days,
-                "period": period,
+                "period": win.period,
+                "sub": win.sub,
+                "period_label": win.label,
                 "commerce": {
                     "total_orders": total_orders,
                     "paid_revenue": money_string(paid_revenue),
