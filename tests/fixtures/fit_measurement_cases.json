@@ -1,0 +1,90 @@
+{
+  "description": "Ca tổng hợp kiểm tra quy tắc, không phải dữ liệu người mặc thật.",
+  "unit": "cm",
+  "cases": [
+    {
+      "id": "TOP-TIGHT",
+      "category": "tshirt",
+      "body": {
+        "chest_cm": 90,
+        "waist_cm": 76,
+        "shoulder_width_cm": 42
+      },
+      "garment": {
+        "bust": 85,
+        "waist": 86,
+        "shoulder": 44
+      },
+      "expected": "Too Tight"
+    },
+    {
+      "id": "TOP-GOOD",
+      "category": "tshirt",
+      "body": {
+        "chest_cm": 90,
+        "waist_cm": 76,
+        "shoulder_width_cm": 42
+      },
+      "garment": {
+        "bust": 96,
+        "waist": 86,
+        "shoulder": 44
+      },
+      "expected": "Good"
+    },
+    {
+      "id": "TOP-LOOSE",
+      "category": "tshirt",
+      "body": {
+        "chest_cm": 90,
+        "waist_cm": 76,
+        "shoulder_width_cm": 42
+      },
+      "garment": {
+        "bust": 120,
+        "waist": 110,
+        "shoulder": 50
+      },
+      "expected": "Too Loose"
+    },
+    {
+      "id": "PANTS-TIGHT",
+      "category": "pants",
+      "body": {
+        "waist_cm": 80,
+        "hip_cm": 96
+      },
+      "garment": {
+        "waist": 76,
+        "hip": 98
+      },
+      "expected": "Too Tight"
+    },
+    {
+      "id": "PANTS-GOOD",
+      "category": "pants",
+      "body": {
+        "waist_cm": 80,
+        "hip_cm": 96
+      },
+      "garment": {
+        "waist": 84,
+        "hip": 100
+      },
+      "expected": "Good"
+    },
+    {
+      "id": "PANTS-LOOSE",
+      "category": "pants",
+      "body": {
+        "waist_cm": 80,
+        "hip_cm": 96
+      },
+      "garment": {
+        "waist": 104,
+        "hip": 112
+      },
+      "expected": "Too Loose"
+    }
+  ]
+}

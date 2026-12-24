@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 320" width="100%" height="100%" fill="none">
+  <defs>
+    <!-- Cyan neon glow gradient -->
+    <linearGradient id="cyanGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00f0ff" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#7000ff" stop-opacity="0.9" />
+    </linearGradient>
+    <!-- Upper leather gradient -->
+    <linearGradient id="upperGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2d3748" />
+      <stop offset="40%" stop-color="#1a202c" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <!-- Midsole foam gradient -->
+    <linearGradient id="midsoleGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f8fafc" />
+      <stop offset="85%" stop-color="#e2e8f0" />
+      <stop offset="100%" stop-color="#cbd5e1" />
+    </linearGradient>
+    <!-- Outsole rubber gradient -->
+    <linearGradient id="outsoleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+    <!-- Subtle soft shadow -->
+    <filter id="sneakerShadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="16" stdDeviation="14" flood-color="#000000" flood-opacity="0.35" />
+    </filter>
+  </defs>
+
+  <g filter="url(#sneakerShadow)">
+    <!-- Heel Collar & Ankle Padding -->
+    <path d="M125 150 C110 135, 120 100, 155 95 C175 92, 195 110, 205 130 Z" fill="#334155" />
+    <path d="M135 140 C125 125, 135 105, 155 102 C170 100, 185 115, 192 130 Z" fill="#00f0ff" opacity="0.3" />
+
+    <!-- Tongue -->
+    <path d="M190 120 C205 95, 230 85, 250 82 C265 80, 275 90, 270 110 L250 150 Z" fill="#1e293b" stroke="#334155" stroke-width="2" />
+    <!-- Tongue Cyber Badge -->
+    <rect x="230" y="88" width="28" height="14" rx="3" fill="#00f0ff" />
+    <path d="M236 95 L242 95 M246 95 L252 95" stroke="#0f172a" stroke-width="2" stroke-linecap="round" />
+
+    <!-- Main Sneaker Upper Body -->
+    <path d="M95 210 C90 190, 95 160, 120 145 C150 125, 190 130, 230 145 C270 160, 340 170, 395 190 C430 202, 455 220, 460 238 C462 245, 455 252, 440 252 L115 252 C98 252, 92 230, 95 210 Z" fill="url(#upperGrad)" stroke="#475569" stroke-width="1.5" />
+
+    <!-- Cyber Pulse Wave Accents on Side Panel -->
+    <path d="M160 195 Q230 150, 330 190 T430 215" fill="none" stroke="url(#cyanGlow)" stroke-width="5" stroke-linecap="round" />
+    <path d="M175 208 Q240 170, 320 202 T410 225" fill="none" stroke="#00f0ff" stroke-width="2" opacity="0.8" />
+
+    <!-- Toe Box Overlay (Cap) -->
+    <path d="M360 195 C385 195, 430 210, 450 225 C458 232, 458 245, 445 248 C415 250, 365 246, 350 240 C345 220, 350 205, 360 195 Z" fill="#334155" opacity="0.6" stroke="#64748b" stroke-width="1.5" />
+    <!-- Toe Vent Dots -->
+    <circle cx="390" cy="225" r="2" fill="#64748b" />
+    <circle cx="405" cy="228" r="2" fill="#64748b" />
+    <circle cx="420" cy="232" r="2" fill="#64748b" />
+    <circle cx="395" cy="235" r="2" fill="#64748b" />
+    <circle cx="410" cy="238" r="2" fill="#64748b" />
+
+    <!-- Lacing System & Eyelets -->
+    <!-- Eyestay panel -->
+    <path d="M210 140 L310 180 L295 195 L200 155 Z" fill="#1e293b" stroke="#00f0ff" stroke-width="1" />
+    <!-- Laces criss-cross -->
+    <path d="M220 145 L250 162 M240 140 L275 168 M260 148 L298 178 M280 158 L318 188" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round" />
+    <!-- Lace aglets / loose tie -->
+    <path d="M230 135 C215 120, 205 130, 215 145" fill="none" stroke="#f8fafc" stroke-width="2.5" />
+    <path d="M245 132 C260 115, 270 125, 255 142" fill="none" stroke="#f8fafc" stroke-width="2.5" />
+
+    <!-- Heel Counter Reinforcement -->
+    <path d="M96 205 C100 170, 120 155, 140 160 C135 195, 135 230, 140 252 L110 252 C98 252, 94 230, 96 205 Z" fill="#0f172a" stroke="#00f0ff" stroke-width="1" />
+
+    <!-- Chunky Foam Midsole -->
+    <path d="M75 250 C75 242, 85 240, 105 240 L445 240 C465 240, 475 246, 470 258 C465 272, 445 278, 410 278 L125 278 C90 278, 75 268, 75 250 Z" fill="url(#midsoleGrad)" stroke="#cbd5e1" stroke-width="1.5" />
+
+    <!-- Air Cushion / Neon Midsole Insert -->
+    <rect x="135" y="252" width="75" height="15" rx="7.5" fill="#0f172a" stroke="#00f0ff" stroke-width="1.5" />
+    <rect x="142" y="255" width="25" height="9" rx="4" fill="#00f0ff" opacity="0.8" />
+    <rect x="175" y="255" width="25" height="9" rx="4" fill="#7000ff" opacity="0.8" />
+
+    <!-- Midsole Hexagon Geometric Grip Ridges -->
+    <path d="M260 252 L268 266 M285 252 L293 266 M310 252 L318 266 M335 252 L343 266" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" />
+
+    <!-- Deep Tread Outsole Base (Y = Bottom floor) -->
+    <path d="M78 276 L462 276 C466 284, 458 290, 440 290 L100 290 C80 290, 74 284, 78 276 Z" fill="url(#outsoleGrad)" />
+    <!-- Tread Teeth -->
+    <path d="M110 290 L120 294 L130 290 M160 290 L170 294 L180 290 M220 290 L230 294 L240 290 M280 290 L290 294 L300 290 M340 290 L350 294 L360 290 M400 290 L410 294 L420 290" stroke="#00f0ff" stroke-width="2" fill="none" />
+  </g>
+</svg>
+

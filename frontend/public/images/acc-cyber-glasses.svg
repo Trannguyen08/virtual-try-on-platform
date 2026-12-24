@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 240" width="100%" height="100%" fill="none">
+  <defs>
+    <!-- Titanium Gold Frame Gradient -->
+    <linearGradient id="frameGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="30%" stop-color="#eab308" />
+      <stop offset="70%" stop-color="#ca8a04" />
+      <stop offset="100%" stop-color="#a16207" />
+    </linearGradient>
+
+    <!-- Polarized Cyan Lens Gradient with Reflection -->
+    <linearGradient id="cyanLensLeft" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.92" />
+      <stop offset="35%" stop-color="#0284c7" stop-opacity="0.95" />
+      <stop offset="75%" stop-color="#0f172a" stop-opacity="0.98" />
+      <stop offset="100%" stop-color="#020617" stop-opacity="0.99" />
+    </linearGradient>
+
+    <linearGradient id="cyanLensRight" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.92" />
+      <stop offset="35%" stop-color="#0284c7" stop-opacity="0.95" />
+      <stop offset="75%" stop-color="#0f172a" stop-opacity="0.98" />
+      <stop offset="100%" stop-color="#020617" stop-opacity="0.99" />
+    </linearGradient>
+
+    <!-- Specular Highlight Glare -->
+    <linearGradient id="glareGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.75" />
+      <stop offset="40%" stop-color="#ffffff" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.0" />
+    </linearGradient>
+
+    <filter id="glassesShadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="12" stdDeviation="10" flood-color="#000000" flood-opacity="0.3" />
+    </filter>
+  </defs>
+
+  <g filter="url(#glassesShadow)">
+    <!-- Back Temples (Càng kính vươn ra sau) -->
+    <!-- Left temple -->
+    <path d="M72 85 C45 78, 25 72, 12 88 C4 98, 8 115, 18 120" fill="none" stroke="url(#frameGold)" stroke-width="4.5" stroke-linecap="round" />
+    <!-- Right temple -->
+    <path d="M428 85 C455 78, 475 72, 488 88 C496 98, 492 115, 482 120" fill="none" stroke="url(#frameGold)" stroke-width="4.5" stroke-linecap="round" />
+
+    <!-- Top Brow Bar (Thanh giằng ngang chuẩn phi công Aviator) -->
+    <path d="M125 58 Q250 48, 375 58" fill="none" stroke="url(#frameGold)" stroke-width="5" stroke-linecap="round" />
+
+    <!-- Nose Bridge (Cầu nối trung tâm sống mũi) -->
+    <path d="M224 82 Q250 76, 276 82" fill="none" stroke="url(#frameGold)" stroke-width="5.5" stroke-linecap="round" />
+    <path d="M226 94 Q250 88, 274 94" fill="none" stroke="url(#frameGold)" stroke-width="3" stroke-linecap="round" />
+
+    <!-- LEFT TEARDROP LENS & RIM -->
+    <!-- Lens -->
+    <path d="M90 76 C135 68, 215 70, 222 84 C230 102, 225 155, 195 185 C165 210, 115 208, 92 180 C68 152, 65 95, 90 76 Z" fill="url(#cyanLensLeft)" />
+    <!-- Rim (Khung viền vàng titan) -->
+    <path d="M90 76 C135 68, 215 70, 222 84 C230 102, 225 155, 195 185 C165 210, 115 208, 92 180 C68 152, 65 95, 90 76 Z" fill="none" stroke="url(#frameGold)" stroke-width="6" stroke-linejoin="round" />
+    <!-- Left Lens Diagonal Glare -->
+    <path d="M100 85 C135 78, 185 80, 195 90 C180 120, 130 160, 105 168 C95 150, 90 110, 100 85 Z" fill="url(#glareGrad)" opacity="0.45" />
+
+    <!-- RIGHT TEARDROP LENS & RIM -->
+    <!-- Lens -->
+    <path d="M410 76 C365 68, 285 70, 278 84 C270 102, 275 155, 305 185 C335 210, 385 208, 408 180 C432 152, 435 95, 410 76 Z" fill="url(#cyanLensRight)" />
+    <!-- Rim (Khung viền vàng titan) -->
+    <path d="M410 76 C365 68, 285 70, 278 84 C270 102, 275 155, 305 185 C335 210, 385 208, 408 180 C432 152, 435 95, 410 76 Z" fill="none" stroke="url(#frameGold)" stroke-width="6" stroke-linejoin="round" />
+    <!-- Right Lens Diagonal Glare -->
+    <path d="M400 85 C365 78, 315 80, 305 90 C320 120, 370 160, 395 168 C405 150, 410 110, 400 85 Z" fill="url(#glareGrad)" opacity="0.45" />
+
+    <!-- Silicone Nose Pads (Đệm mũi silicon trong suốt) -->
+    <ellipse cx="230" cy="115" rx="5" ry="11" fill="#e2e8f0" opacity="0.75" stroke="#94a3b8" stroke-width="1.5" />
+    <ellipse cx="270" cy="115" rx="5" ry="11" fill="#e2e8f0" opacity="0.75" stroke="#94a3b8" stroke-width="1.5" />
+    <!-- Nose pad wire arms -->
+    <path d="M226 95 L229 108 M274 95 L271 108" stroke="url(#frameGold)" stroke-width="2.5" />
+
+    <!-- Endpiece Screws / Hinges -->
+    <circle cx="70" cy="85" r="4" fill="#a16207" stroke="#fef08a" stroke-width="1" />
+    <circle cx="430" cy="85" r="4" fill="#a16207" stroke="#fef08a" stroke-width="1" />
+  </g>
+</svg>
+

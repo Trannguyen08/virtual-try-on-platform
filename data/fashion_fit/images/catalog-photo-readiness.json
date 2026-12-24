@@ -1,0 +1,146 @@
+[
+  {
+    "product_id": "studio-tshirt-slim-fit",
+    "status": "real_photo_representative",
+    "source": "https://commons.wikimedia.org/wiki/File:Ambigram_Ideal,_polysymmetrical_logo_printed_on_a_green_T-shirt.jpg",
+    "missing_reason": null
+  },
+  {
+    "product_id": "studio-tshirt-regular-crew",
+    "status": "real_photo_representative",
+    "source": "https://commons.wikimedia.org/wiki/File:T-shirt2.jpg",
+    "missing_reason": null
+  },
+  {
+    "product_id": "studio-tshirt-oversized-drop-shoulder",
+    "status": "real_photo_representative",
+    "source": "https://commons.wikimedia.org/wiki/File:Tshirt_oversized_._Zakaria_dahmani_-_Dahmavel_2020.jpg",
+    "missing_reason": null
+  },
+  {
+    "product_id": "studio-tshirt-v-neck",
+    "status": "real_photo_representative",
+    "source": "https://commons.wikimedia.org/wiki/File:T-shirt_mocup_gray.jpg",
+    "missing_reason": null
+  },
+  {
+    "product_id": "studio-tshirt-raglan",
+    "status": "reference_style_photo",
+    "source": "https://www.pexels.com/photo/close-up-photo-of-smiling-woman-in-white-and-black-raglan-3-4-sleeved-t-shirt-standing-by-white-wall-2218210/",
+    "missing_reason": "Exact product photo unavailable; grid uses a licensed raglan style reference with longer sleeves."
+  },
+  {
+    "product_id": "studio-tshirt-longline",
+    "status": "real_photo_representative",
+    "source": "https://commons.wikimedia.org/wiki/File:Oversized_t-shirt_with_slightly_baggy_pants.jpg",
+    "missing_reason": null
+  },
+  {
+    "product_id": "studio-shirt-oxford-long-sleeve",
+    "status": "real_photo_representative",
+    "source": "https://commons.wikimedia.org/wiki/File:Man%27s_Off-White_Cotton_Dress_Shirt_Belonging_to_Charles_Lindbergh_-_DPLA_-_73ccccda3e1162ece8676944970eeea4_(page_3).jpg",
+    "missing_reason": null
+  },
+  {
+    "product_id": "studio-shirt-slim-fit",
+    "status": "reference_style_photo",
+    "source": "https://www.pexels.com/photo/a-man-in-white-long-sleeve-button-up-shirt-8973545/",
+    "missing_reason": "Exact product photo unavailable; grid uses a licensed slim shirt style reference."
+  },
+  {
+    "product_id": "studio-shirt-short-sleeve",
+    "status": "real_photo_representative",
+    "source": "https://commons.wikimedia.org/wiki/File:Polo_Ralph_Lauren_Stadium_shirt,_short_sleeves.jpg",
+    "missing_reason": null
+  },
+  {
+    "product_id": "studio-shirt-cuban-collar",
+    "status": "reference_style_photo",
+    "source": "https://www.pexels.com/photo/close-up-of-man-in-white-shirt-17251204/",
+    "missing_reason": "Exact product photo unavailable; grid uses a licensed camp-collar style reference in a different color."
+  },
+  {
+    "product_id": "studio-shirt-mandarin-collar",
+    "status": "reference_style_photo",
+    "source": "https://www.pexels.com/photo/serene-man-in-blue-shirt-against-brick-wall-25741313/",
+    "missing_reason": "Exact product photo unavailable; grid uses a licensed band-collar style reference with a longer hem."
+  },
+  {
+    "product_id": "studio-shirt-oversized",
+    "status": "real_photo_representative",
+    "source": "https://commons.wikimedia.org/wiki/File:Polo_Ralph_Lauren_Madras_plaid_shirt.jpg",
+    "missing_reason": null
+  },
+  {
+    "product_id": "studio-jacket-bomber",
+    "status": "real_photo_representative",
+    "source": "https://commons.wikimedia.org/wiki/File:MA-1_Jacket_in_petrol.jpg",
+    "missing_reason": null
+  },
+  {
+    "product_id": "studio-jacket-denim",
+    "status": "real_photo_representative",
+    "source": "https://commons.wikimedia.org/wiki/File:Denim_Jacket_(51079649933).jpg",
+    "missing_reason": null
+  },
+  {
+    "product_id": "studio-jacket-hoodie",
+    "status": "real_photo_representative",
+    "source": "https://commons.wikimedia.org/wiki/File:Hoodie_m7agar.jpg",
+    "missing_reason": null
+  },
+  {
+    "product_id": "studio-jacket-blazer",
+    "status": "real_photo_representative",
+    "source": "https://commons.wikimedia.org/wiki/File:Navy_Blazer_(51011161195).jpg",
+    "missing_reason": null
+  },
+  {
+    "product_id": "studio-jacket-cardigan",
+    "status": "real_photo_representative",
+    "source": "https://commons.wikimedia.org/wiki/File:Cardigan,_sweater.JPG",
+    "missing_reason": null
+  },
+  {
+    "product_id": "studio-jacket-windbreaker",
+    "status": "real_photo_representative",
+    "source": "https://commons.wikimedia.org/wiki/File:Polo_Ralph_Lauren_color_block_Windbreaker_jacket.jpg",
+    "missing_reason": null
+  },
+  {
+    "product_id": "studio-pants-skinny",
+    "status": "real_photo_representative",
+    "source": "https://commons.wikimedia.org/wiki/File:Blauwe_jeans,_skinny_jeans_model,_merk_Revers_Jeans,_maat_S36,_objectnr_86974-3(1).JPG",
+    "missing_reason": null
+  },
+  {
+    "product_id": "studio-pants-straight",
+    "status": "real_photo_representative",
+    "source": "https://commons.wikimedia.org/wiki/File:Trousers-colourisolated.jpg",
+    "missing_reason": null
+  },
+  {
+    "product_id": "studio-pants-wide-leg",
+    "status": "real_photo_representative",
+    "source": "https://commons.wikimedia.org/wiki/File:Trousers_MET_1983.7.2_B.jpg",
+    "missing_reason": null
+  },
+  {
+    "product_id": "studio-pants-tapered",
+    "status": "real_photo_representative",
+    "source": "https://commons.wikimedia.org/wiki/File:Trousers_MET_1988.261.2_F.jpg",
+    "missing_reason": null
+  },
+  {
+    "product_id": "studio-pants-cargo",
+    "status": "real_photo_representative",
+    "source": "https://commons.wikimedia.org/wiki/File:Cargo_pants_001.jpg",
+    "missing_reason": null
+  },
+  {
+    "product_id": "studio-pants-jogger",
+    "status": "real_photo_representative",
+    "source": "https://commons.wikimedia.org/wiki/File:Grijze_joggingbroek_met_aan_rechterzijde_over_gehele_lengte_een_zwarte_streep,_merk_%E2%80%9CNautica%E2%80%9D,_met_origineel_kartonnen_merklabel,_objectnr_76171-1-2(1).JPG",
+    "missing_reason": null
+  }
+]

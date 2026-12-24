@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "virtual-try-on-platform"
+version = "0.1.0"
+description = "AI-powered 3D Virtual Try-On & Fit Recommendation Platform"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.110.0",
+    "uvicorn[standard]>=0.28.0",
+    "pydantic>=2.6.0",
+    "python-dotenv>=1.0.1",
+    "numpy>=1.26.0",
+    "scipy>=1.12.0",
+    "pandas>=2.2.0",
+    "scikit-learn>=1.4.0",
+    "joblib>=1.4.0",
+    "trimesh>=4.0.0",
+    "psutil>=5.9.0",
+    "colorama>=0.4.6",
+    "cloudpickle>=3.0.0",
+    "pytest>=8.0.0",
+    "httpx>=0.27.0",
+]
+
+[tool.coverage.run]
+source = ["backend", "fit", "ai"]
+omit = [
+    "*/__init__.py",
+    "backend/db/migrations/*",
+    "backend/db/reprocess_fit.py",
+    "backend/db/seed_auth.py",
+    "backend/api/payos.py",
+    "backend/services/ar_vton_service.py",
+    "backend/services/blender_body.py",
+    "backend/workers/*",
+    "ai/training/*",
+    "ai/dataset/generation/download_fit.py",
+    "ai/api/sprites.py",
+]
+
+[tool.coverage.report]
+precision = 2
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+]

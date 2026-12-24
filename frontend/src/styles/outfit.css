@@ -1,0 +1,3487 @@
+.outfit-page { --outfit-ink: #202339; --outfit-muted: #70758b; --outfit-accent: #6554c7; max-width: 1440px; margin: auto; color: var(--outfit-ink); }
+.outfit-page *, .outfit-page *::before, .outfit-page *::after { box-sizing: border-box; }
+.outfit-page button, .outfit-file-button { font: inherit; font-size: .82rem; font-weight: 650; border: 1px solid #e0e0eb; border-radius: 12px; background: white; color: var(--outfit-ink); padding: .65rem .9rem; cursor: pointer; transition: background .15s, border-color .15s; }
+.outfit-page.neo-fit-mode button { background: transparent; border: none; border-radius: 0; padding: 0; color: inherit; cursor: pointer; box-shadow: none; font: inherit; }
+.outfit-page button:hover:not(:disabled), .outfit-file-button:hover { border-color: #8e80d5; background: #f5f2ff; }
+.outfit-page.neo-fit-mode button:hover:not(:disabled) { border-color: inherit; background: transparent; }
+.fit-size-advisor__ranked-sizes > li { margin: .55rem 0; }
+.fit-size-advisor__apply,
+.outfit-page.neo-fit-mode .fit-size-advisor .fit-size-advisor__apply {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: .25rem .4rem;
+  padding: .55rem .85rem;
+  border: 1px solid #5142bd;
+  border-radius: 9px;
+  background: #5142bd;
+  color: #fff;
+  font: inherit;
+  font-size: .82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fit-size-advisor__apply:hover:not(:disabled),
+.outfit-page.neo-fit-mode .fit-size-advisor .fit-size-advisor__apply:hover:not(:disabled) {
+  border-color: #3f32a2;
+  background: #3f32a2;
+  color: #fff;
+}
+.fit-size-advisor__apply:disabled { opacity: .55; cursor: not-allowed; }
+.fit-size-advisor__close,
+.outfit-page.neo-fit-mode .fit-size-advisor .fit-size-advisor__close {
+  padding: .4rem .65rem;
+  border: 1px solid #d6d9e2;
+  border-radius: 8px;
+  background: #fff;
+  color: #202339;
+  cursor: pointer;
+}
+.outfit-page button:disabled { opacity: .5; cursor: not-allowed; }
+.outfit-page button:focus-visible, .outfit-file-button:focus-within, .outfit-page input:focus-visible, .outfit-page select:focus-visible { outline: 3px solid #9c8ae9; outline-offset: 3px; }
+.outfit-page h1, .outfit-page h2, .outfit-page h3 { letter-spacing: -.035em; line-height: 1.2; }
+.outfit-page h2 { font-size: 1.4rem; margin: .4rem 0 .6rem; }
+.outfit-eyebrow { font-size: .66rem; font-weight: 800; letter-spacing: .15em; color: #7c6acb; }
+.outfit-hero { display: flex; justify-content: space-between; align-items: center; gap: 2rem; padding: 2rem 0; }
+.outfit-hero h1 { font-size: clamp(1.8rem, 3.3vw, 3rem); margin: .6rem 0; font-weight: 800; }
+.outfit-hero p { color: var(--outfit-muted); line-height: 1.7; font-size: .95rem; max-width: 620px; margin: 0; }
+.outfit-hero > button { white-space: nowrap; }
+.outfit-steps { list-style: none; display: flex; gap: 2.5rem; padding: 1rem 0 1.5rem; margin: 0 0 1.5rem; border-bottom: 1px solid #e9e8f0; }
+.outfit-steps li { display: flex; align-items: center; gap: .6rem; font-size: .8rem; color: var(--outfit-muted); }
+.outfit-steps b { display: grid; place-items: center; border-radius: 50%; width: 27px; height: 27px; background: #f0edf7; color: #817a9a; }
+.outfit-steps .active { color: var(--outfit-accent); font-weight: 750; }
+.outfit-steps .active b { background: var(--outfit-accent); color: white; }
+.outfit-panel, .outfit-photo { background: #fff; border: 1px solid #e9e7f0; border-radius: 22px; padding: 1.5rem; min-width: 0; }
+.outfit-body-setup { display: grid; grid-template-columns: minmax(240px, .7fr) minmax(0, 1.3fr); gap: 1.5rem; max-width: 1100px; margin: auto; align-items: start; }
+.outfit-body-setup[hidden] { display: none; }
+.outfit-photo { position: sticky; top: 100px; }
+.outfit-photo img, .outfit-photo video { width: 100%; height: 300px; object-fit: contain; border-radius: 14px; background: #f3f0f7; }
+.outfit-photo-placeholder { min-height: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(145deg, #f5f1fd, #eeedf5); border-radius: 14px; color: #867c9f; text-align: center; line-height: 1.7; }
+.outfit-photo-placeholder > span { font-size: 5rem; font-weight: 200; color: #b4a9d4; }
+.outfit-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: 1rem; }
+.outfit-file-button { display: inline-block; }
+.outfit-file-button input, .outfit-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.outfit-note { color: var(--outfit-muted); font-size: .77rem; line-height: 1.65; }
+.outfit-error { background: #fff1eb; border: 1px solid #f3c1ac; color: #8c361b; border-radius: 12px; padding: 1rem; font-size: .85rem; line-height: 1.6; overflow-wrap: anywhere; }
+.outfit-progress { color: #5947aa; background: #f3effe; border-radius: 12px; padding: .85rem; font-size: .82rem; line-height: 1.5; }
+.outfit-workspace { display: grid; grid-template-columns: minmax(360px, 1.05fr) minmax(420px, 1.25fr); align-items: start; gap: 1.5rem; }
+.outfit-stage { position: sticky; top: 85px; }
+.outfit-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.outfit-section-heading button { font-size: .75rem; }
+.outfit-viewer { position: relative; margin-top: 1rem; }
+.outfit-viewer-canvas { height: clamp(360px, 54vh, 600px); border-radius: 18px; background: radial-gradient(ellipse at 50% 55%, #fff 0%, #f2eff8 70%, #e9e4f2 100%); overflow: hidden; touch-action: none; }
+.outfit-viewer-canvas canvas { display: block; }
+.outfit-viewer-status { position: absolute; left: 1rem; top: 1rem; font-size: .8rem; padding: .5rem; border-radius: 8px; background: #ffffffde; }
+.outfit-viewer-controls { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-top: .8rem; }
+.outfit-viewer-controls button { font-size: .72rem; padding: .5rem .7rem; }
+.outfit-viewer-controls span { color: var(--outfit-muted); font-size: .66rem; margin-left: auto; }
+.outfit-wearing { margin-top: 1.2rem; border-top: 1px solid #eeecf4; padding-top: .5rem; }
+.outfit-wearing > div { display: grid; grid-template-columns: 100px 1fr; gap: .35rem .7rem; padding: .7rem 0; }
+.outfit-wearing strong { color: #8a829b; font-size: .72rem; }
+.outfit-wearing span { font-size: .8rem; font-weight: 650; }
+.outfit-wearing small { grid-column: 2; font-size: .69rem; color: var(--outfit-muted); line-height: 1.5; }
+.outfit-wearing > p { font-size: .85rem; color: var(--outfit-muted); line-height: 1.7; }
+.outfit-tabs { display: flex; gap: .4rem; margin: 1.2rem 0; padding: .3rem; border-radius: 14px; background: #f3f1f7; }
+.outfit-tabs button { flex: 1; border-color: transparent; background: transparent; padding: .7rem .35rem; font-size: .8rem; }
+.outfit-tabs button.active { background: #fff; color: var(--outfit-accent); box-shadow: 0 2px 8px #34275c0c; }
+.outfit-source { display: flex; gap: 1rem; border-bottom: 1px solid #ebe8f1; margin-bottom: 1rem; }
+.outfit-source button { border: 0; border-radius: 0; padding: .75rem 0; color: #8c8598; background: transparent; font-size: .77rem; }
+.outfit-source button.active { color: var(--outfit-accent); box-shadow: 0 2px 0 var(--outfit-accent); }
+.outfit-search input, .outfit-fields input, .outfit-fields select, .outfit-size select { width: 100%; border-radius: 10px; border: 1px solid #e4e0ed; padding: .7rem; color: var(--outfit-ink); background: #fbfafd; font: inherit; font-size: .82rem; }
+.outfit-product-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; max-height: 500px; overflow-y: auto; padding: 3px; }
+.outfit-page .outfit-product { min-width: 0; text-align: left; border-radius: 14px; padding: .4rem; display: flex; flex-direction: column; gap: .5rem; }
+.outfit-page .outfit-product.selected { border: 2px solid var(--outfit-accent); padding: calc(.4rem - 1px); background: #faf7ff; }
+.outfit-product > div { aspect-ratio: .85; position: relative; width: 100%; background: #f5f2f7; border-radius: 10px; overflow: hidden; }
+.outfit-product img { width: 100%; height: 100%; object-fit: cover; }
+.outfit-product > div > span { position: absolute; bottom: 5px; left: 5px; background: #ffffffeb; color: #655b7e; padding: 3px 5px; border-radius: 5px; font-size: .55rem; }
+.outfit-product strong { font-size: .73rem; font-weight: 650; line-height: 1.45; padding: 0 .2rem; }
+.outfit-product small { font-size: .67rem; color: var(--outfit-muted); padding: 0 .2rem .3rem; margin-top: auto; }
+.outfit-empty { padding: 2rem 1rem; color: var(--outfit-muted); font-size: .85rem; text-align: center; line-height: 1.7; }
+.outfit-external > p { font-size: .82rem; line-height: 1.7; color: var(--outfit-muted); }
+.outfit-external .g3d-panel { padding: .8rem; border-radius: 12px; }
+.outfit-external .g3d-upload-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.outfit-external .g3d-section-heading h2 { font-size: 1rem; }
+.outfit-external .g3d-upload-card__dropzone { min-height: 130px; }
+.outfit-fields { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; margin-top: 1rem; }
+.outfit-fields label, .outfit-size { font-size: .75rem; color: var(--outfit-muted); display: flex; flex-direction: column; gap: .5rem; }
+.outfit-size { margin-top: 1rem; }
+.outfit-selection { margin-top: 1.5rem; border-top: 1px solid #ece9f2; padding-top: 1rem; }
+.outfit-selection h3 { display: flex; align-items: center; justify-content: space-between; font-size: .9rem; margin: 0 0 .8rem; }
+.outfit-selection h3 > span { color: var(--outfit-muted); font-size: .75rem; font-weight: 500; letter-spacing: 0; }
+.outfit-selection > p { font-size: .8rem; color: var(--outfit-muted); }
+.outfit-selected-row { display: flex; gap: .6rem; align-items: center; justify-content: space-between; background: #f7f5fb; padding: .7rem; margin-bottom: .5rem; border-radius: 10px; }
+.outfit-selected-row strong { display: block; font-size: .75rem; line-height: 1.5; }
+.outfit-selected-row small { color: #8c81a2; font-size: .68rem; }
+.outfit-selected-row button { padding: .4rem .55rem; font-size: .7rem; }
+.outfit-page .outfit-primary { color: white; background: #6554c7; border-color: #6554c7; }
+.outfit-page .outfit-primary:hover:not(:disabled) { background: #5541b9; color: white; }
+.outfit-apply { width: 100%; padding: .9rem !important; margin-top: .6rem; }
+@media (min-width: 1400px) { .outfit-product-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 900px) {
+  .outfit-workspace { grid-template-columns: minmax(0, 1fr); }
+  .outfit-stage { position: static; }
+  .outfit-viewer-canvas { height: 430px; }
+  .outfit-product-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .outfit-body-setup { grid-template-columns: minmax(0, 1fr); }
+  .outfit-photo { position: static; }
+}
+@media (max-width: 540px) {
+  .outfit-hero { align-items: flex-start; flex-direction: column; gap: 1rem; padding-top: .5rem; }
+  .outfit-hero h1 { font-size: 1.8rem; }
+  .outfit-steps { gap: .5rem; justify-content: space-between; }
+  .outfit-steps li { font-size: .62rem; gap: .3rem; }
+  .outfit-steps b { width: 22px; height: 22px; flex-shrink: 0; }
+  .outfit-panel, .outfit-photo { padding: 1rem; border-radius: 16px; }
+  .outfit-product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .outfit-viewer-canvas { height: 360px; }
+  .outfit-fields { grid-template-columns: minmax(0, 1fr); }
+  .outfit-viewer-controls span { width: 100%; margin-left: 0; }
+}
+
+/* ==========================================================================
+   3D FIT HEATMAP & HOVER TOOLTIP STYLES
+   ========================================================================== */
+.outfit-heatmap-tooltip {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  background: rgba(15, 23, 42, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 14px;
+  padding: 0.7rem 0.95rem;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 15px rgba(99, 102, 241, 0.2);
+  font-size: 0.78rem;
+  z-index: 50;
+  min-width: 210px;
+  max-width: 280px;
+  animation: vfitTooltipFade 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.outfit-heatmap-tooltip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 6px;
+  border-style: solid;
+  border-color: rgba(15, 23, 42, 0.94) transparent transparent transparent;
+}
+
+@keyframes vfitTooltipFade {
+  from { opacity: 0; transform: translate(-50%, -90%) scale(0.95); }
+  to { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+}
+
+.outfit-heatmap-tooltip .tooltip-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.2rem 0.5rem;
+  border-radius: 6px;
+  margin-bottom: 0.35rem;
+}
+
+.outfit-heatmap-tooltip .tooltip-badge.tight {
+  background: rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+
+.outfit-heatmap-tooltip .tooltip-badge.good {
+  background: rgba(16, 185, 129, 0.25);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+
+.outfit-heatmap-tooltip .tooltip-badge.loose {
+  background: rgba(59, 130, 246, 0.25);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.4);
+}
+
+.outfit-heatmap-tooltip .tooltip-status-line {
+  font-size: 0.88rem;
+  font-weight: 700;
+  margin-bottom: 0.35rem;
+  color: #ffffff;
+}
+
+.outfit-heatmap-tooltip .tooltip-specs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.74rem;
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 0.4rem 0.55rem;
+  border-radius: 8px;
+  margin-bottom: 0.35rem;
+}
+
+.outfit-heatmap-tooltip .tooltip-specs strong {
+  color: #ffffff;
+}
+
+.outfit-heatmap-tooltip .tooltip-specs strong.tight {
+  color: #f87171;
+}
+
+.outfit-heatmap-tooltip .tooltip-specs strong.good {
+  color: #4ade80;
+}
+
+.outfit-heatmap-tooltip .tooltip-specs strong.loose {
+  color: #60a5fa;
+}
+
+.outfit-heatmap-tooltip .tooltip-rec {
+  font-size: 0.7rem;
+  line-height: 1.4;
+  color: #e2e8f0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: 0.35rem;
+}
+
+/* Legend: HUD Style ở góc trên bên PHẢI (hoàn toàn không che người mẫu ở trung tâm) */
+.outfit-heatmap-legend {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-radius: 9999px !important;
+  outline: none !important;
+  padding: 0.35rem 0.8rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: #1e293b;
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+  z-index: 20;
+  pointer-events: none;
+}
+
+.outfit-heatmap-legend .legend-title {
+  color: #64748b;
+  font-weight: 600;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.outfit-heatmap-legend .legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.outfit-heatmap-legend .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.outfit-heatmap-legend .dot.red { background-color: #ef4444; box-shadow: 0 0 8px rgba(239, 68, 68, 0.6); }
+.outfit-heatmap-legend .dot.green { background-color: #10b981; box-shadow: 0 0 8px rgba(16, 185, 129, 0.6); }
+.outfit-heatmap-legend .dot.blue { background-color: #3b82f6; box-shadow: 0 0 8px rgba(59, 130, 246, 0.6); }
+
+/* ==========================================================================
+   AI Smart Outfit Pairing & Stylist Recommendations
+   ========================================================================== */
+
+@keyframes aiGlowPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.8), 0 4px 16px rgba(139, 92, 246, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 0 2.5px rgba(236, 72, 153, 0.9), 0 6px 20px rgba(236, 72, 153, 0.4);
+  }
+}
+
+.ai-pairing-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(135deg, rgba(245, 243, 255, 0.9) 0%, rgba(253, 242, 248, 0.9) 100%);
+  border: 1px solid rgba(196, 181, 253, 0.6);
+  border-radius: 12px;
+  padding: 0.6rem 0.9rem;
+  margin-bottom: 0.85rem;
+  font-size: 0.82rem;
+}
+
+.ai-pairing-toolbar-slim {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(135deg, rgba(245, 243, 255, 0.95) 0%, rgba(253, 242, 248, 0.95) 100%);
+  border: 1px solid rgba(196, 181, 253, 0.7);
+  border-radius: 10px;
+  padding: 0.35rem 0.65rem;
+  margin-bottom: 0.65rem;
+  font-size: 0.78rem;
+  gap: 0.5rem;
+}
+
+.ai-pairing-toggle-btn-slim {
+  display: inline-flex;
+  align-items: center;
+  background: #ffffff;
+  color: #6d28d9;
+  border: 1px solid #ddd6fe;
+  padding: 0.2rem 0.55rem;
+  border-radius: 9999px !important;
+  outline: none !important;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.ai-pairing-toggle-btn-slim.active {
+  background: linear-gradient(135deg, #7c3aed 0%, #db2777 100%);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 2px 6px rgba(124, 58, 237, 0.3);
+}
+
+.outfit-subtabs {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+  background: #f1f5f9;
+  padding: 0.25rem;
+  border-radius: 10px;
+}
+
+.outfit-subtabs button {
+  flex: 1;
+  padding: 0.45rem 0.5rem;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.outfit-subtabs button.active {
+  background: #ffffff;
+  color: #1e1b4b;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+
+/* Card được AI gợi ý phối đồ */
+.outfit-product.ai-recommended,
+.vfit-product-card.ai-recommended {
+  position: relative;
+  border-color: transparent !important;
+  animation: aiGlowPulse 2.8s infinite ease-in-out;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.outfit-product.ai-recommended:hover,
+.vfit-product-card.ai-recommended:hover {
+  transform: translateY(-2px);
+}
+
+/* Huy hiệu AI Gợi ý hợp cạ */
+.ai-pair-badge {
+  position: absolute;
+  top: 0.45rem;
+  left: 0.45rem;
+  background: linear-gradient(135deg, #7c3aed 0%, #ec4899 100%);
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 750;
+  padding: 0.2rem 0.5rem;
+  border-radius: 9999px !important;
+  outline: none !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  letter-spacing: 0.02em;
+}
+
+/* Huy hiệu Món chủ đạo để phối đồ */
+.ai-anchor-badge {
+  position: absolute;
+  top: 0.45rem;
+  left: 0.45rem;
+  background: linear-gradient(135deg, #059669 0%, #0d9488 100%);
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 750;
+  padding: 0.2rem 0.5rem;
+  border-radius: 9999px !important;
+  outline: none !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* Tag thông tin lý do gợi ý */
+.ai-pair-reason-tag {
+  display: block;
+  font-size: 0.68rem;
+  color: #7c3aed;
+  font-weight: 600;
+  margin-top: 0.25rem;
+  line-height: 1.25;
+}
+
+@keyframes modalSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ==========================================================================
+   3D SMART MAGIC MIRROR & STUDIO HUD STYLING
+   ========================================================================== */
+
+.outfit-workspace.studio-layout {
+  display: grid;
+  grid-template-columns: 380px minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+  transition: grid-template-columns 0.32s cubic-bezier(0.16, 1, 0.3, 1), gap 0.32s ease;
+}
+
+.outfit-workspace.studio-layout.collapsed {
+  grid-template-columns: 0px minmax(0, 1fr);
+  gap: 0;
+}
+
+.outfit-workspace.studio-layout.collapsed .outfit-panel.wardrobe-panel {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-20px);
+  padding: 0;
+  border: none;
+  overflow: hidden;
+}
+
+.outfit-panel.wardrobe-panel {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+/* Canvas Chiều cao Studio Gương soi thông minh */
+.outfit-viewer-canvas {
+  height: clamp(520px, 72vh, 850px);
+  border-radius: 20px;
+  overflow: hidden;
+  position: relative;
+  touch-action: none;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06), inset 0 0 40px rgba(0, 0, 0, 0.03);
+  transition: background 0.4s ease;
+}
+
+/* Floating Camera HUD (Top-Left) */
+.vfit-viewer-hud-camera {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 9999px !important;
+  outline: none !important;
+  padding: 4px 6px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+}
+
+.vfit-viewer-hud-camera button {
+  background: transparent;
+  border: none;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #334155;
+  padding: 5px 9px;
+  border-radius: 9999px !important;
+  outline: none !important;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.vfit-viewer-hud-camera button:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.vfit-viewer-hud-camera button.active {
+  background: #7c3aed;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(124, 58, 237, 0.35);
+}
+
+/* Floating Tools HUD (Top-Right) */
+.vfit-viewer-hud-tools {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 9999px !important;
+  outline: none !important;
+  padding: 4px 6px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+}
+
+.vfit-viewer-hud-tools button {
+  background: transparent;
+  border: none;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #334155;
+  padding: 5px 10px;
+  border-radius: 9999px !important;
+  outline: none !important;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.vfit-viewer-hud-tools button:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.vfit-viewer-hud-tools button.active {
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.35);
+}
+
+.vfit-hud-btn-snapshot {
+  background: linear-gradient(135deg, #059669 0%, #0d9488 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.3) !important;
+}
+
+.vfit-hud-btn-snapshot:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.4) !important;
+}
+
+/* Floating Studio Lighting Presets (Bottom-Left) */
+.vfit-viewer-hud-theme {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 9999px !important;
+  outline: none !important;
+  padding: 3px 5px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+.vfit-viewer-hud-theme button {
+  background: transparent;
+  border: none;
+  font-size: 0.7rem;
+  font-weight: 650;
+  color: #475569;
+  padding: 4px 8px;
+  border-radius: 9999px !important;
+  outline: none !important;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.vfit-viewer-hud-theme button:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.vfit-viewer-hud-theme button.active {
+  background: #1e1b4b;
+  color: #ffffff;
+  font-weight: 800;
+}
+
+/* Floating Smart Fit Card */
+.vfit-floating-fit-card {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1.5px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 0.9rem 1.1rem;
+  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.08);
+}
+/* Studio 70:30 Layout & Full Stage Expansion */
+.outfit-workspace.studio-layout {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.9fr) minmax(520px, 2.1fr);
+  align-items: start;
+  gap: 1.5rem;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.outfit-workspace.studio-layout.collapsed {
+  grid-template-columns: 0 minmax(0, 1fr);
+  gap: 0;
+}
+
+.outfit-workspace.studio-layout.collapsed .wardrobe-panel {
+  display: none !important;
+}
+
+.outfit-workspace.studio-layout .outfit-viewer-canvas {
+  height: clamp(520px, 72vh, 850px);
+}
+
+.vfit-toggle-wardrobe-btn:hover {
+  filter: brightness(0.96);
+  transform: translateY(-1px);
+}
+
+@media (max-width: 900px) {
+  .outfit-workspace.studio-layout,
+  .outfit-workspace.studio-layout.collapsed {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+  .outfit-workspace.studio-layout.collapsed .wardrobe-panel {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   NEO-FIT CYBER PENTHOUSE / SCI-FI STUDIO STYLES (Ref 1 & Ref 2)
+   ========================================================================== */
+.outfit-page.neo-fit-mode {
+  --cyber-bg: #030712;
+  --cyber-card-bg: rgba(11, 18, 33, 0.85);
+  --cyber-cyan: #00f0ff;
+  --cyber-sky: #38bdf8;
+  --cyber-purple: #a855f7;
+  --cyber-border: rgba(0, 240, 255, 0.22);
+  --cyber-border-glow: rgba(0, 240, 255, 0.5);
+  max-width: 100vw;
+  width: 100%;
+  margin: 0;
+  padding: 0.35rem 0.65rem 0.45rem !important;
+  height: calc(100vh - 5rem);
+  max-height: calc(100vh - 5rem);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  color: #f1f5f9;
+}
+
+/* Cyber Topbar */
+.vfit-cyber-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.35rem;
+  padding: 0.35rem 0.85rem;
+  flex-shrink: 0;
+  background: rgba(11, 18, 33, 0.8);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(0, 240, 255, 0.2);
+  border-radius: 14px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), inset 0 0 15px rgba(0, 240, 255, 0.05);
+}
+
+.vfit-brand-group {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.vfit-brand-title {
+  font-size: 1.15rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  background: linear-gradient(135deg, #ffffff 0%, #cbd5e1 50%, #38bdf8 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.vfit-neo-fit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.2) 0%, rgba(168, 85, 247, 0.2) 100%);
+  border: 1px solid rgba(0, 240, 255, 0.6);
+  color: #00f0ff;
+  border-radius: 9999px !important;
+  outline: none !important;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.68rem;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.35);
+}
+
+.vfit-outfit-chips {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.vfit-outfit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px !important;
+  outline: none !important;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.75rem;
+  color: #e2e8f0;
+}
+
+.vfit-outfit-chip.active {
+  border-color: rgba(0, 240, 255, 0.5);
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.2);
+}
+
+/* Fullscreen Studio Workspace with 3D Background */
+.vfit-cyber-fullscreen-container {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #02050e;
+  border: 1px solid rgba(0, 240, 255, 0.22);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), inset 0 0 30px rgba(0, 240, 255, 0.05);
+}
+
+/* Fullscreen 3D Stage (Trải nền toàn bộ không gian) */
+.vfit-cyber-stage-fullscreen {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.vfit-cyber-stage-fullscreen .outfit-viewer {
+  margin: 0;
+  height: 100%;
+  width: 100%;
+}
+
+.vfit-cyber-stage-fullscreen .outfit-viewer-canvas {
+  width: 100%;
+  height: 100% !important;
+  border-radius: 18px;
+}
+
+/* Left Floating Holo-Card: Body & Fit Matrix */
+.vfit-holo-body-card {
+  background: rgba(10, 16, 30, 0.82);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(0, 240, 255, 0.25);
+  border-radius: 18px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), inset 0 0 20px rgba(0, 240, 255, 0.04);
+  padding: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.vfit-floating-assessment-panel {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  bottom: 14px;
+  width: 330px;
+  max-width: calc(100vw - 40px);
+  z-index: 20;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  animation: panelSlideInLeft 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes panelSlideInLeft {
+  from { opacity: 0; transform: translateX(-20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.vfit-floating-left-collapsed-btn {
+  position: absolute;
+  top: 66px;
+  left: 14px;
+  z-index: 25;
+  background: rgba(10, 16, 30, 0.92) !important;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1.5px solid #00f0ff !important;
+  color: #f1f5f9 !important;
+  border-radius: 9999px !important;
+  outline: none !important;
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 16px rgba(0, 240, 255, 0.25);
+  transition: all 0.2s ease;
+}
+
+.vfit-floating-left-collapsed-btn:hover {
+  background: rgba(0, 240, 255, 0.18) !important;
+  border-color: #00f0ff !important;
+  color: #00f0ff !important;
+
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.7), 0 0 22px rgba(0, 240, 255, 0.45);
+}
+
+.vfit-panel-toggle-btn {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  color: #cbd5e1 !important;
+  border-radius: 8px !important;
+  padding: 3px 8px !important;
+  font-size: 0.72rem !important;
+  font-weight: 750 !important;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vfit-panel-toggle-btn:hover {
+  background: rgba(0, 240, 255, 0.18) !important;
+  border-color: #00f0ff !important;
+  color: #00f0ff !important;
+}
+
+.vfit-holo-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: 0.75rem;
+}
+
+.vfit-holo-title {
+  font-size: 0.82rem;
+  font-weight: 850;
+  letter-spacing: 0.06em;
+  color: #38bdf8;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.vfit-body-quick-specs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 0.65rem 0.5rem;
+  text-align: center;
+}
+
+.vfit-spec-item strong {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 850;
+  color: #ffffff;
+}
+
+.vfit-spec-item span {
+  font-size: 0.65rem;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Fit Score Dial */
+.vfit-fit-score-box {
+  background: linear-gradient(145deg, rgba(16, 24, 46, 0.9) 0%, rgba(7, 13, 26, 0.9) 100%);
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  border-radius: 14px;
+  padding: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  box-shadow: 0 0 20px rgba(0, 240, 255, 0.12);
+}
+
+.vfit-fit-dial-circle {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(0, 240, 255, 0.15) 0%, rgba(15, 23, 42, 0.95) 70%);
+  border: 2px solid #00f0ff;
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.4);
+  flex-shrink: 0;
+}
+
+.vfit-fit-dial-circle .score-num {
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1;
+}
+
+.vfit-fit-dial-circle .score-max {
+  font-size: 0.55rem;
+  color: #38bdf8;
+  font-weight: 700;
+}
+
+.vfit-fit-status-text strong {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 850;
+  color: #34d399;
+}
+
+.vfit-fit-status-text p {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  margin: 0.2rem 0 0;
+  line-height: 1.4;
+}
+
+.vfit-fit-summary {
+  margin: 0.65rem 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgba(0, 240, 255, 0.18);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.58);
+  color: #cbd5e1;
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+.vfit-fit-summary-size {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+}
+
+.vfit-fit-summary-size strong {
+  color: #fff;
+}
+
+.vfit-fit-summary p {
+  margin: 0.35rem 0 0;
+}
+
+.vfit-fit-summary button {
+  margin-top: 0.5rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  border-radius: 8px;
+  background: rgba(0, 240, 255, 0.08);
+  color: #a5f3fc;
+  cursor: pointer;
+}
+
+.vfit-fit-summary button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.vfit-fit-details {
+  margin: 0.45rem 0 0.65rem;
+  color: #cbd5e1;
+  font-size: 0.74rem;
+}
+
+.vfit-fit-details > summary {
+  padding: 0.45rem 0;
+  color: #94a3b8;
+  cursor: pointer;
+}
+
+/* Zone Matrix Table */
+.vfit-zone-matrix {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.vfit-zone-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  padding: 0.45rem 0.75rem;
+  font-size: 0.75rem;
+  transition: all 0.15s ease;
+}
+
+.vfit-zone-row:hover {
+  background: rgba(0, 240, 255, 0.08);
+  border-color: rgba(0, 240, 255, 0.3);
+}
+
+.vfit-zone-label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #e2e8f0;
+  font-weight: 650;
+}
+
+.vfit-zone-status-led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.vfit-zone-status-led.good {
+  background-color: #34d399;
+  box-shadow: 0 0 6px #34d399;
+}
+
+.vfit-zone-status-led.tight {
+  background-color: #f87171;
+  box-shadow: 0 0 8px #f87171;
+}
+
+.vfit-zone-status-led.loose {
+  background-color: #60a5fa;
+  box-shadow: 0 0 6px #60a5fa;
+}
+
+.vfit-zone-values {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.72rem;
+}
+
+.vfit-zone-ease {
+  font-weight: 800;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+}
+
+.vfit-zone-ease.good {
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.12);
+}
+
+.vfit-zone-ease.tight {
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.15);
+}
+
+.vfit-zone-ease.loose {
+  color: #60a5fa;
+  background: rgba(96, 165, 250, 0.12);
+}
+
+/* Quick Size Switcher inside Left Card */
+.vfit-quick-size-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.vfit-quick-size-section span {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.vfit-quick-size-pills {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.vfit-size-pill {
+  min-width: 36px;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 750;
+  background: rgba(15, 23, 42, 0.8);
+  color: #cbd5e1;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.vfit-size-pill:hover {
+  border-color: #00f0ff;
+  color: #ffffff;
+  background: rgba(0, 240, 255, 0.1);
+}
+
+.vfit-size-pill.active {
+  background: linear-gradient(135deg, #00f0ff 0%, #38bdf8 100%);
+  color: #050814;
+  border-color: #00f0ff;
+  font-weight: 900;
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.4);
+}
+
+/* Left Card Action CTAs */
+.vfit-holo-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: auto;
+}
+
+.vfit-btn-cyber-primary, .vfit-btn-cyber-primary span {
+  background: linear-gradient(135deg, #00f0ff 0%, #0284c7 60%, #6366f1 100%) !important;
+  color: #ffffff !important;
+  font-weight: 900 !important;
+  border: 1px solid rgba(255, 255, 255, 0.4) !important;
+  border-radius: 12px !important;
+  padding: 0.7rem 1.1rem !important;
+  font-size: 0.8rem !important;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  box-shadow: 0 0 20px rgba(0, 240, 255, 0.45), inset 0 0 8px rgba(255, 255, 255, 0.3) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  transition: all 0.2s ease;
+}
+
+.vfit-btn-cyber-primary:hover {
+  filter: brightness(1.15);
+  transform: translateY(-1px);
+  box-shadow: 0 0 26px rgba(0, 240, 255, 0.65), inset 0 0 10px rgba(255, 255, 255, 0.4) !important;
+}
+
+/* Nút Chuyển Sang Gương AR Live (Thử Trực Tiếp Qua Webcam) */
+.vfit-btn-cyber-ar-live {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  padding: 0.62rem 0.85rem !important;
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.28) 0%, rgba(59, 130, 246, 0.35) 100%) !important;
+  border: 1.5px solid rgba(0, 240, 255, 0.65) !important;
+  border-radius: 12px !important;
+  color: #ffffff !important;
+  cursor: pointer;
+  box-shadow: 0 0 18px rgba(0, 240, 255, 0.35), inset 0 0 8px rgba(0, 240, 255, 0.15) !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.vfit-btn-cyber-ar-live:hover {
+  filter: brightness(1.2);
+  transform: translateY(-1.5px);
+  border-color: #00f0ff !important;
+  box-shadow: 0 0 26px rgba(0, 240, 255, 0.6), inset 0 0 12px rgba(0, 240, 255, 0.3) !important;
+}
+
+/* Segment Tabs chuyển đổi Áo / Quần / Đầm trong bảng đánh giá Fit M4 */
+.vfit-panel-garment-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(0, 240, 255, 0.2);
+  border-radius: 12px;
+  padding: 4px;
+  margin: 0.35rem 0 0.15rem;
+}
+
+.vfit-panel-garment-tab {
+  flex: 1;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: 8px !important;
+  padding: 6px 8px !important;
+  color: #94a3b8 !important;
+  font-size: 0.74rem !important;
+  font-weight: 750 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.vfit-panel-garment-tab:hover {
+  background: rgba(0, 240, 255, 0.1) !important;
+  color: #00f0ff !important;
+}
+
+.vfit-panel-garment-tab.active {
+  background: rgba(0, 240, 255, 0.22) !important;
+  border-color: #00f0ff !important;
+  color: #00f0ff !important;
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.35) !important;
+  font-weight: 850 !important;
+}
+
+.vfit-panel-tab-size {
+  background: rgba(0, 240, 255, 0.25);
+  border: 1px solid #00f0ff;
+  color: #ffffff;
+  font-size: 0.6rem;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 9999px !important;
+  outline: none !important;
+  line-height: 1.2;
+}
+
+.vfit-panel-garment-tab.active .vfit-panel-tab-size {
+  background: #00f0ff;
+  color: #050814;
+}
+
+.vfit-btn-cyber-secondary {
+  background: rgba(15, 23, 42, 0.8) !important;
+  color: #cbd5e1 !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  border-radius: 10px !important;
+  padding: 0.55rem 0.85rem !important;
+  font-size: 0.74rem !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  transition: all 0.15s ease;
+}
+
+.vfit-btn-cyber-secondary:hover {
+  border-color: rgba(0, 240, 255, 0.4) !important;
+  color: #00f0ff !important;
+  background: rgba(0, 240, 255, 0.08) !important;
+}
+
+/* Center Stage */
+.vfit-cyber-stage {
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  background: rgba(10, 16, 30, 0.85);
+  border: 1px solid rgba(0, 240, 255, 0.22);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), inset 0 0 30px rgba(0, 240, 255, 0.05);
+  display: flex;
+  flex-direction: column;
+}
+
+.vfit-cyber-stage .outfit-viewer {
+  margin: 0;
+  height: 100%;
+}
+
+.vfit-cyber-stage .outfit-viewer-canvas {
+  height: clamp(540px, 76vh, 880px);
+  border-radius: 19px;
+}
+
+/* Bottom Command Capsule */
+.vfit-bottom-command-capsule {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(11, 18, 33, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(0, 240, 255, 0.3);
+  border-radius: 9999px !important;
+  outline: none !important;
+  padding: 6px 14px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6), 0 0 15px rgba(0, 240, 255, 0.18);
+  max-width: 95%;
+}
+
+.vfit-command-btn {
+  background: transparent !important;
+  border: none !important;
+  font-size: 0.74rem !important;
+  font-weight: 750 !important;
+  color: #cbd5e1 !important;
+  padding: 5px 10px !important;
+  border-radius: 9999px !important;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.vfit-command-btn:hover {
+  background: rgba(0, 240, 255, 0.15) !important;
+  color: #00f0ff !important;
+}
+
+.vfit-command-btn.active {
+  background: rgba(0, 240, 255, 0.22) !important;
+  border: 1.5px solid #00f0ff !important;
+  color: #00f0ff !important;
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.5), inset 0 0 8px rgba(0, 240, 255, 0.2) !important;
+  border-radius: 9999px !important;
+  font-weight: 850 !important;
+  transform: translateY(-1px);
+}
+
+.vfit-command-style-tag {
+  font-size: 0.68rem;
+  color: #94a3b8;
+  border-left: 1px solid rgba(255, 255, 255, 0.15);
+  padding-left: 10px;
+  margin-left: 4px;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   VERTICAL EQUIPMENT RAIL (4 KHAY ĐỒ DỌC BÁM VIỀN KHUNG HÌNH)
+   ========================================================================== */
+.vfit-vertical-equipment-rail {
+  position: absolute;
+  left: 14px;
+  top: 110px;
+  z-index: 40;
+  display: flex;
+  align-items: flex-start;
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), left 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.vfit-vertical-equipment-rail.collapsed {
+  transform: translateX(-100%);
+  left: 0;
+}
+
+.vfit-rail-toggle-btn {
+  background: rgba(11, 18, 36, 0.95) !important;
+  border: 1.5px solid rgba(0, 240, 255, 0.45) !important;
+  border-left: none !important;
+  color: #00f0ff !important;
+  width: 26px;
+  height: 48px;
+  border-radius: 0 12px 12px 0 !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: absolute;
+  right: -26px;
+  top: 14px;
+  box-shadow: 4px 0 16px rgba(0, 0, 0, 0.65), 0 0 12px rgba(0, 240, 255, 0.25);
+  font-size: 1.15rem;
+  font-weight: 900;
+  transition: all 0.2s ease;
+  z-index: 10;
+  padding: 0 !important;
+}
+
+.vfit-rail-toggle-btn:hover {
+  background: rgba(0, 240, 255, 0.18) !important;
+  border-color: #00f0ff !important;
+  box-shadow: 4px 0 20px rgba(0, 240, 255, 0.5);
+  color: #ffffff !important;
+}
+
+.vfit-rail-badge-mini {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  background: linear-gradient(135deg, #f43f5e 0%, #ec4899 100%);
+  color: #ffffff;
+  font-size: 0.62rem;
+  font-weight: 900;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 8px #f43f5e;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+}
+
+.vfit-rail-body {
+  background: rgba(11, 16, 33, 0.94);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1.5px solid rgba(0, 240, 255, 0.35);
+  border-radius: 20px;
+  padding: 10px 8px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75), 0 0 25px rgba(0, 240, 255, 0.2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  width: 76px;
+  box-sizing: border-box;
+}
+
+.vfit-rail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0 2px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.vfit-rail-title {
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #00f0ff;
+  text-transform: uppercase;
+}
+
+.vfit-rail-clear-all {
+  font-size: 0.6rem !important;
+  color: #f87171 !important;
+  cursor: pointer;
+  background: none !important;
+  border: none !important;
+  padding: 0 !important;
+  font-weight: 800;
+}
+
+.vfit-rail-clear-all:hover {
+  color: #ef4444 !important;
+  text-decoration: underline;
+}
+
+.vfit-rail-slots {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+}
+
+.vfit-rail-slot-wrapper {
+  position: relative;
+  width: 56px;
+  height: 56px;
+}
+
+.vfit-rail-slot {
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  box-sizing: border-box;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: hidden;
+}
+
+.vfit-rail-slot.empty {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1.5px dashed rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+}
+
+.vfit-rail-slot.empty:hover {
+  background: rgba(0, 240, 255, 0.1);
+  border-color: #00f0ff;
+  transform: scale(1.05);
+}
+
+.vfit-rail-empty-icon {
+  font-size: 1.45rem;
+  opacity: 0.45;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.vfit-rail-slot.empty:hover .vfit-rail-empty-icon {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+.vfit-rail-slot.filled {
+  background: rgba(18, 27, 49, 0.88);
+  border: 2px solid #00f0ff;
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.35);
+}
+
+.vfit-rail-slot-img {
+  width: 90%;
+  height: 90%;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55));
+}
+
+.vfit-rail-remove-btn {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.9) !important;
+  border: 1px solid rgba(244, 63, 94, 0.6) !important;
+  color: #f43f5e !important;
+  font-size: 0.65rem !important;
+  font-weight: 900 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 5;
+  padding: 0 !important;
+  transition: all 0.15s ease;
+}
+
+.vfit-rail-remove-btn:hover {
+  background: #f43f5e !important;
+  color: #ffffff !important;
+  transform: scale(1.15);
+}
+
+.vfit-rail-slot-connector {
+  width: 2px;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 2px;
+}
+
+.vfit-rail-ai-pill {
+  background: linear-gradient(135deg, #a855f7 0%, #ec4899 50%, #f43f5e 100%);
+  color: #ffffff;
+  font-size: 0.58rem;
+  font-weight: 900;
+  padding: 2px 5px;
+  border-radius: 9999px !important;
+  outline: none !important;
+  box-shadow: 0 2px 8px rgba(236, 72, 153, 0.55);
+  white-space: nowrap;
+  animation: aiGlowPulse 2.6s infinite ease-in-out;
+}
+
+/* Nút OK / Thử Đồ ở phía dưới cùng */
+.vfit-rail-tryon-btn {
+  width: 100%;
+  background: linear-gradient(135deg, #00f0ff 0%, #7c3aed 100%) !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 12px !important;
+  padding: 8px 4px !important;
+  font-size: 0.72rem !important;
+  font-weight: 900 !important;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  box-shadow: 0 4px 14px rgba(0, 240, 255, 0.35);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  margin-top: 3px;
+}
+
+.vfit-rail-tryon-btn:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.04);
+  box-shadow: 0 6px 22px rgba(0, 240, 255, 0.6);
+}
+
+.vfit-rail-tryon-btn:disabled {
+  opacity: 0.8;
+  cursor: not-allowed;
+}
+
+.vfit-rail-tryon-btn.is-busy {
+  background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%) !important;
+}
+
+.vfit-rail-btn-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.vfit-rail-btn-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.vfit-rail-btn-text {
+  font-size: 0.65rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.vfit-rail-btn-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.vfit-btn-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2.5px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #00f0ff;
+  border-right-color: #ec4899;
+  border-radius: 50%;
+  animation: vfitSpin 0.75s linear infinite;
+  display: inline-block;
+}
+
+@keyframes vfitSpin {
+  to { transform: rotate(360deg); }
+}
+
+.vfit-btn-loading-text {
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+/* Spinner khi khôi phục model ban đầu (loại bỏ hoàn toàn chớp nháy popup) */
+.vfit-restoring-orbit-spinner {
+  width: 52px;
+  height: 52px;
+  border: 3.5px solid rgba(0, 240, 255, 0.18);
+  border-top-color: #00f0ff;
+  border-right-color: #ec4899;
+  border-radius: 50%;
+  animation: vfitSpin 0.85s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  box-shadow: 0 0 20px rgba(0, 240, 255, 0.35);
+}
+
+/* Toast thông báo nổi trên canvas */
+.vfit-floating-toast {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  background: rgba(11, 16, 33, 0.94);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(0, 240, 255, 0.4);
+  border-radius: 9999px !important;
+  outline: none !important;
+  padding: 6px 16px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65), 0 0 16px rgba(0, 240, 255, 0.25);
+  animation: toastDrop 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.vfit-floating-toast.error {
+  border-color: rgba(244, 63, 94, 0.6);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65), 0 0 16px rgba(244, 63, 94, 0.35);
+  color: #fda4af;
+}
+
+.vfit-floating-toast.notice {
+  border-color: rgba(16, 185, 129, 0.55);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65), 0 0 16px rgba(16, 185, 129, 0.3);
+  color: #6ee7b7;
+}
+
+.vfit-floating-toast-close {
+  background: none !important;
+  border: none !important;
+  color: #94a3b8 !important;
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 800;
+  padding: 0 !important;
+  line-height: 1;
+}
+
+.vfit-floating-toast-close:hover {
+  color: #ffffff !important;
+}
+
+@keyframes toastDrop {
+  from { opacity: 0; transform: translate(-50%, -10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* Right Cyber Wardrobe Deck */
+.vfit-cyber-wardrobe {
+  background: rgba(10, 16, 30, 0.84);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(0, 240, 255, 0.25);
+  border-radius: 18px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), inset 0 0 20px rgba(0, 240, 255, 0.04);
+  padding: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  overflow: hidden;
+}
+
+.vfit-floating-wardrobe-panel {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  bottom: 14px;
+  width: 550px;
+  max-width: calc(100vw - 32px);
+  z-index: 30;
+  padding: 1.15rem 1.25rem;
+  border-radius: 24px;
+  background: rgba(10, 16, 30, 0.92);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid rgba(0, 240, 255, 0.28);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.75), inset 0 0 20px rgba(0, 240, 255, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow: hidden;
+  animation: panelSlideInRight 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes panelSlideInRight {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.vfit-cyber-wardrobe-collapsed-strip {
+  width: 48px;
+  height: 100%;
+  background: rgba(10, 16, 30, 0.9);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 14px rgba(0, 240, 255, 0.15);
+}
+
+.vfit-floating-wardrobe-strip {
+  position: absolute;
+  top: 70px;
+  bottom: 90px;
+  right: 14px;
+  z-index: 25;
+  width: 48px;
+  height: auto;
+}
+
+.vfit-cyber-wardrobe-collapsed-strip:hover {
+  background: rgba(0, 240, 255, 0.15);
+  border-color: #00f0ff;
+  box-shadow: 0 0 20px rgba(0, 240, 255, 0.4);
+}
+
+.vfit-vertical-text {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  transform: rotate(180deg);
+  font-size: 0.78rem;
+  font-weight: 850;
+  letter-spacing: 0.1em;
+  color: #38bdf8;
+  text-transform: uppercase;
+}
+
+.vfit-wardrobe-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: 0.5rem;
+}
+
+.vfit-wardrobe-title {
+  font-size: 0.85rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+/* Micro Active Outfit Capsule Bar */
+.vfit-active-capsule-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(0, 240, 255, 0.2);
+  border-radius: 12px;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.72rem;
+}
+
+.vfit-active-capsule-tags {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.vfit-active-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(0, 240, 255, 0.12);
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  color: #e2e8f0;
+  border-radius: 9999px !important;
+  outline: none !important;
+  padding: 2px 8px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.vfit-active-tag-remove {
+  cursor: pointer;
+  color: #f87171;
+  font-weight: 900;
+  margin-left: 2px;
+}
+
+.vfit-active-tag-remove:hover {
+  color: #ef4444;
+}
+
+/* Category Large Icons Grid (Hàng 1 - Chuẩn Hình 3: 6 cột icon lớn bo góc) */
+.vfit-wardrobe-main-categories {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.45rem;
+  margin-bottom: 0.2rem;
+}
+
+.vfit-main-cat-btn {
+  background: rgba(18, 27, 49, 0.65) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 14px !important;
+  padding: 0.65rem 0.2rem !important;
+  color: #94a3b8 !important;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  position: relative;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.vfit-main-cat-btn .cat-icon {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.vfit-main-cat-btn .cat-label {
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+}
+
+.vfit-main-cat-btn:hover {
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(0, 240, 255, 0.3) !important;
+  transform: translateY(-2px);
+}
+
+.vfit-main-cat-btn.active {
+  background: radial-gradient(circle at center, rgba(0, 240, 255, 0.2) 0%, rgba(15, 23, 42, 0.85) 100%) !important;
+  border: 1.5px solid #00f0ff !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 16px rgba(0, 240, 255, 0.38) !important;
+  transform: translateY(-2px);
+}
+
+.vfit-main-cat-btn.active .cat-label {
+  color: #00f0ff;
+  font-weight: 850;
+}
+
+/* Sub-category Filter Pills (Hàng 2 - Chuẩn Hình 3: All, T-shirt, Shirt...) */
+.vfit-wardrobe-sub-pills {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0.1rem 0 0.35rem;
+}
+
+.vfit-wardrobe-sub-pills::-webkit-scrollbar {
+  display: none;
+}
+
+.vfit-sub-pill-btn {
+  border-radius: 9999px !important;
+  padding: 5px 14px !important;
+  font-size: 0.72rem !important;
+  font-weight: 750 !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #94a3b8 !important;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.vfit-sub-pill-btn:hover {
+  color: #ffffff !important;
+  border-color: rgba(0, 240, 255, 0.4) !important;
+  background: rgba(0, 240, 255, 0.08) !important;
+}
+
+.vfit-sub-pill-btn.active {
+  background: rgba(0, 240, 255, 0.16) !important;
+  border: 1.5px solid #00f0ff !important;
+  color: #ffffff !important;
+  font-weight: 850 !important;
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.35) !important;
+}
+
+/* 3-Column Product Grid (Hàng 3 - Chuẩn Hình 3: 3 cột rộng rãi, card vuông) */
+.vfit-wardrobe-grid-3col {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  column-gap: 0.75rem;
+  row-gap: 0.95rem;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
+  padding: 6px 4px 16px;
+}
+
+.vfit-wardrobe-grid-3col::-webkit-scrollbar {
+  width: 5px;
+}
+.vfit-wardrobe-grid-3col::-webkit-scrollbar-thumb {
+  background: rgba(0, 240, 255, 0.25);
+  border-radius: 9999px !important;
+  outline: none !important;
+}
+
+.vfit-wardrobe-card-square {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  min-height: 140px;
+  box-sizing: border-box;
+  border-radius: 16px;
+  background: rgba(18, 27, 49, 0.65);
+  border: 1.5px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  padding: 10px;
+  overflow: hidden;
+}
+
+.vfit-wardrobe-card-square:hover {
+  border-color: rgba(0, 240, 255, 0.5);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 14px rgba(0, 240, 255, 0.2);
+}
+
+.vfit-wardrobe-card-square.selected {
+  border: 3.5px solid #00f0ff !important;
+  background: rgba(0, 240, 255, 0.18) !important;
+  box-shadow: 0 0 24px #00f0ff, inset 0 0 16px rgba(0, 240, 255, 0.45) !important;
+  transform: translateY(-2px) scale(1.02);
+  z-index: 10;
+}
+
+.vfit-card-selected-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #00f0ff !important;
+  color: #060b17 !important;
+  font-size: 0.84rem !important;
+  font-weight: 950 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 12px #00f0ff, 0 2px 6px rgba(0, 0, 0, 0.6) !important;
+  z-index: 9;
+  line-height: 1;
+  animation: badgePop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes badgePop {
+  0% { transform: scale(0.3); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.vfit-wardrobe-card-square.is-worn {
+  border: 1.5px solid #10b981;
+}
+
+.vfit-wardrobe-card-img {
+  width: 84%;
+  height: 84%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+  transition: transform 0.25s ease;
+}
+
+.vfit-wardrobe-card-square:hover .vfit-wardrobe-card-img {
+  transform: scale(1.06);
+}
+
+.vfit-card-worn-dot {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 8px #10b981;
+  z-index: 5;
+}
+
+.vfit-card-fav-btn-mini {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  font-size: 0.8rem;
+  opacity: 0.65;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+  z-index: 5;
+}
+
+.vfit-card-fav-btn-mini:hover {
+  opacity: 1;
+  transform: scale(1.15);
+}
+
+.vfit-card-hover-tooltip {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(180deg, transparent 0%, rgba(5, 9, 20, 0.95) 70%);
+  padding: 12px 6px 6px;
+  font-size: 0.65rem;
+  font-weight: 750;
+  color: #f1f5f9;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: all 0.2s ease;
+}
+
+.vfit-wardrobe-card-square:hover .vfit-card-hover-tooltip {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Pagination Footer (Hàng 4 - Chuẩn Hình 3: < 1 / 3 >) */
+.vfit-wardrobe-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  padding: 0.5rem 0 0.1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.vfit-pagination-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #cbd5e1 !important;
+  font-size: 1.15rem !important;
+  font-weight: 700 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.vfit-pagination-btn:hover:not(:disabled) {
+  background: rgba(0, 240, 255, 0.15) !important;
+  border-color: #00f0ff !important;
+  color: #00f0ff !important;
+}
+
+.vfit-pagination-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.vfit-pagination-text {
+  font-size: 0.8rem;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  color: #cbd5e1;
+}
+
+.vfit-cyber-card-img-wrap {
+  position: relative;
+  height: 140px;
+  max-height: 145px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: radial-gradient(circle, #131d33 0%, #080d1a 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+}
+
+.vfit-cyber-card-img-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: transform 0.3s ease;
+}
+
+.vfit-cyber-card:hover .vfit-cyber-card-img-wrap img {
+  transform: scale(1.05);
+}
+
+.vfit-card-worn-badge {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  background: rgba(16, 185, 129, 0.95);
+  color: #ffffff;
+  font-size: 0.58rem;
+  font-weight: 850;
+  padding: 2px 5px;
+  border-radius: 4px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  z-index: 5;
+}
+
+
+.vfit-card-ai-badge {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  background: linear-gradient(135deg, #a855f7 0%, #ec4899 50%, #f43f5e 100%) !important;
+  color: #ffffff !important;
+  font-size: 0.68rem !important;
+  font-weight: 850 !important;
+  padding: 3px 8px !important;
+  border-radius: 9999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.45) !important;
+  box-shadow: 0 4px 12px rgba(236, 72, 153, 0.6), inset 0 0 6px rgba(255, 255, 255, 0.4) !important;
+  z-index: 5;
+  animation: aiGlowPulse 2.6s infinite ease-in-out;
+}
+
+.vfit-wardrobe-card-square.is-ai-recommended {
+  border: 1.5px solid rgba(236, 72, 153, 0.65) !important;
+  box-shadow: 0 0 16px rgba(217, 70, 239, 0.3), inset 0 0 8px rgba(236, 72, 153, 0.12) !important;
+}
+
+.vfit-wardrobe-card-square.is-ai-recommended:hover {
+  border-color: #f43f5e !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 22px rgba(244, 63, 94, 0.55) !important;
+}
+
+.vfit-card-fav-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  font-size: 0.7rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  transition: all 0.15s ease;
+}
+
+.vfit-card-fav-btn:hover {
+  transform: scale(1.15);
+  border-color: #f43f5e;
+}
+
+.vfit-cyber-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.vfit-cyber-card-name {
+  font-size: 0.71rem;
+  font-weight: 750;
+  color: #f1f5f9;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vfit-cyber-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.vfit-cyber-card-price {
+  font-size: 0.68rem;
+  color: #38bdf8;
+  font-weight: 800;
+}
+
+.vfit-cyber-card-actions {
+  margin-top: 0.15rem;
+}
+
+.vfit-cyber-card-btn-try {
+  width: 100%;
+  background: rgba(0, 240, 255, 0.12) !important;
+  color: #00f0ff !important;
+  border: 1px solid rgba(0, 240, 255, 0.3) !important;
+  border-radius: 6px !important;
+  padding: 0.32rem 0.45rem !important;
+  font-size: 0.67rem !important;
+  font-weight: 800 !important;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s ease;
+}
+
+.vfit-cyber-card-btn-try:hover {
+  background: linear-gradient(135deg, #00f0ff 0%, #38bdf8 100%) !important;
+  color: #050814 !important;
+  border-color: #00f0ff !important;
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.4);
+}
+
+.vfit-cyber-card-btn-try.primary {
+  background: linear-gradient(135deg, #00f0ff 0%, #38bdf8 100%) !important;
+  color: #050814 !important;
+  border-color: #00f0ff !important;
+}
+
+.vfit-cyber-card-btn-remove {
+  width: 100%;
+  background: rgba(244, 63, 94, 0.12) !important;
+  color: #fb7185 !important;
+  border: 1px solid rgba(244, 63, 94, 0.3) !important;
+  border-radius: 6px !important;
+  padding: 0.32rem 0.45rem !important;
+  font-size: 0.67rem !important;
+  font-weight: 800 !important;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s ease;
+}
+
+.vfit-cyber-card-btn-remove:hover {
+  background: #e11d48 !important;
+  color: #ffffff !important;
+}
+
+/* Category Empty State */
+.vfit-category-empty-state {
+  padding: 2.5rem 1rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  background: rgba(15, 23, 42, 0.5);
+  border: 1px dashed rgba(255, 255, 255, 0.15);
+  border-radius: 14px;
+  color: #94a3b8;
+  margin: 0.5rem 0;
+}
+
+.vfit-category-empty-state-icon {
+  font-size: 2.2rem;
+}
+
+.vfit-category-empty-state-title {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #f1f5f9;
+}
+
+.vfit-category-empty-state-desc {
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: #94a3b8;
+  max-width: 280px;
+}
+
+/* Detailed Fit Evaluation Modal in Cyber Theme */
+.vfit-cyber-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(2, 6, 23, 0.85);
+  backdrop-filter: blur(14px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+
+.vfit-cyber-modal-content {
+  background: rgba(11, 18, 33, 0.95);
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  border-radius: 22px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8), 0 0 30px rgba(0, 240, 255, 0.2);
+  width: 100%;
+  max-width: 860px;
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 1.75rem;
+  color: #f1f5f9;
+}
+
+/* Cyber Theme Overrides for HUD */
+.outfit-page.neo-fit-mode .vfit-viewer-hud-camera,
+.outfit-page.neo-fit-mode .vfit-viewer-hud-tools,
+.outfit-page.neo-fit-mode .vfit-viewer-hud-theme {
+  background: rgba(11, 18, 33, 0.85);
+  border: 1px solid rgba(0, 240, 255, 0.25);
+  color: #e2e8f0;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5), 0 0 10px rgba(0, 240, 255, 0.1);
+}
+
+.outfit-page.neo-fit-mode .vfit-viewer-hud-camera button,
+.outfit-page.neo-fit-mode .vfit-viewer-hud-tools button,
+.outfit-page.neo-fit-mode .vfit-viewer-hud-theme button {
+  color: #cbd5e1;
+}
+
+.outfit-page.neo-fit-mode .vfit-viewer-hud-camera button:hover,
+.outfit-page.neo-fit-mode .vfit-viewer-hud-tools button:hover,
+.outfit-page.neo-fit-mode .vfit-viewer-hud-theme button:hover {
+  background: rgba(0, 240, 255, 0.15);
+  color: #00f0ff;
+}
+
+.outfit-page.neo-fit-mode .vfit-viewer-hud-camera button.active,
+.outfit-page.neo-fit-mode .vfit-viewer-hud-tools button.active,
+.outfit-page.neo-fit-mode .vfit-viewer-hud-theme button.active {
+  background: linear-gradient(135deg, #00f0ff 0%, #38bdf8 100%);
+  color: #050814;
+  font-weight: 800;
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.4);
+}
+
+@media (max-width: 1200px) {
+  .vfit-cyber-workspace {
+    grid-template-columns: minmax(280px, 1fr) minmax(400px, 1.3fr);
+  }
+  .vfit-cyber-wardrobe {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 768px) {
+  .vfit-cyber-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vfit-bottom-command-capsule {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   STUDIO 3D SETTINGS POPOVER & CONTROLS (Compact Categorized Menu - Fig 3 Style)
+   ========================================================================== */
+.vfit-viewer-settings-popover {
+  position: absolute;
+  top: 56px;
+  right: 76px;
+  z-index: 60;
+  width: 224px;
+  background: rgba(10, 16, 30, 0.96);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 20px rgba(0, 240, 255, 0.15);
+  padding: 0.6rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  animation: popoverFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes popoverFadeIn {
+  from { opacity: 0; transform: translateY(-8px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.vfit-settings-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: 0.4rem;
+  font-size: 0.76rem;
+  font-weight: 850;
+  color: #f1f5f9;
+}
+
+.vfit-settings-close-btn {
+  background: transparent !important;
+  border: none !important;
+  color: #94a3b8 !important;
+  font-size: 0.8rem !important;
+  cursor: pointer;
+  padding: 1px 5px !important;
+  border-radius: 4px !important;
+}
+
+.vfit-settings-close-btn:hover {
+  color: #f87171 !important;
+  background: rgba(248, 113, 113, 0.15) !important;
+}
+
+.vfit-settings-popover-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+/* Category Accordion Header Button (Chuẩn Hình 3) */
+.vfit-settings-cat-toggle {
+  width: 100%;
+  background: rgba(18, 27, 49, 0.75) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 10px !important;
+  padding: 0.4rem 0.6rem !important;
+  color: #e2e8f0 !important;
+  font-size: 0.74rem !important;
+  font-weight: 800 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.vfit-settings-cat-toggle:hover {
+  background: rgba(0, 240, 255, 0.1) !important;
+  border-color: rgba(0, 240, 255, 0.35) !important;
+  color: #00f0ff !important;
+}
+
+.vfit-settings-cat-toggle.open {
+  background: rgba(0, 240, 255, 0.12) !important;
+  border-color: rgba(0, 240, 255, 0.4) !important;
+  color: #ffffff !important;
+}
+
+.vfit-settings-cat-arrow {
+  font-size: 0.65rem;
+  color: #00f0ff;
+  transition: transform 0.2s ease;
+}
+
+.vfit-settings-cat-toggle.open .vfit-settings-cat-arrow {
+  transform: rotate(90deg);
+}
+
+/* Sub-items List */
+.vfit-settings-sub-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.2rem 0.2rem 0.2rem 0.45rem;
+  border-left: 2px solid rgba(0, 240, 255, 0.25);
+  margin-left: 0.45rem;
+  animation: popoverFadeIn 0.15s ease;
+}
+
+.vfit-setting-compact-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.28rem 0.5rem;
+  border-radius: 7px;
+  cursor: pointer;
+  background: rgba(15, 23, 42, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: #cbd5e1;
+  transition: all 0.15s ease;
+}
+
+.vfit-setting-compact-row:hover {
+  background: rgba(0, 240, 255, 0.1);
+  border-color: rgba(0, 240, 255, 0.3);
+  color: #ffffff;
+}
+
+.vfit-setting-compact-checkbox {
+  accent-color: #00f0ff;
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.vfit-settings-popover-footer {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 0.35rem;
+  display: flex;
+  justify-content: center;
+}
+
+.vfit-settings-reset-btn {
+  background: transparent !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  color: #94a3b8 !important;
+  font-size: 0.68rem !important;
+  font-weight: 700 !important;
+  padding: 3px 8px !important;
+  border-radius: 6px !important;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.vfit-settings-reset-btn:hover {
+  border-color: #00f0ff !important;
+  color: #00f0ff !important;
+  background: rgba(0, 240, 255, 0.08) !important;
+}
+
+.vfit-hud-btn-settings {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  color: #cbd5e1 !important;
+  font-size: 0.75rem !important;
+  font-weight: 750 !important;
+  border-radius: 9999px !important;
+  padding: 6px 12px !important;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.vfit-hud-btn-settings:hover,
+.vfit-hud-btn-settings.active {
+  background: rgba(0, 240, 255, 0.22) !important;
+  border-color: #00f0ff !important;
+  color: #00f0ff !important;
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.3) !important;
+}
+
+
+/* ==========================================================================
+   DELETE / UNFAVORITE CONFIRMATION MODAL (NEO-FIT CYBER GLASS)
+   ========================================================================== */
+.vfit-confirm-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 8, 20, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  animation: vfitFadeIn 0.18s ease-out;
+}
+
+.vfit-confirm-modal-card {
+  width: 90%;
+  max-width: 440px;
+  background: linear-gradient(145deg, rgba(15, 23, 42, 0.96) 0%, rgba(10, 16, 30, 0.98) 100%);
+  border: 1.5px solid rgba(0, 240, 255, 0.35);
+  box-shadow: 0 0 35px rgba(0, 240, 255, 0.2), 0 20px 40px rgba(0, 0, 0, 0.7);
+  border-radius: 20px;
+  padding: 1.75rem;
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  animation: vfitModalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes vfitFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes vfitModalPop {
+  from { opacity: 0; transform: scale(0.92) translateY(12px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.vfit-confirm-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.vfit-confirm-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  flex-shrink: 0;
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.25);
+}
+
+.vfit-confirm-title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+
+.vfit-confirm-body {
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: #cbd5e1;
+  margin: 0;
+}
+
+.vfit-confirm-body strong {
+  color: #00f0ff;
+  font-weight: 700;
+}
+
+.vfit-confirm-subnote {
+  font-size: 0.78rem;
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  border-radius: 10px;
+  padding: 0.6rem 0.8rem;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.vfit-confirm-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.vfit-confirm-btn-cancel {
+  padding: 0.65rem 1.25rem !important;
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  color: #cbd5e1 !important;
+  font-size: 0.84rem !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+
+.vfit-confirm-btn-cancel:hover {
+  background: rgba(255, 255, 255, 0.15) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.3) !important;
+}
+
+.vfit-confirm-btn-danger {
+  padding: 0.65rem 1.35rem !important;
+  border-radius: 10px !important;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important;
+  border: 1px solid #f87171 !important;
+  color: #ffffff !important;
+  font-size: 0.84rem !important;
+  font-weight: 800 !important;
+  cursor: pointer !important;
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.45) !important;
+  transition: all 0.15s ease !important;
+}
+
+.vfit-confirm-btn-danger:hover {
+  background: linear-gradient(135deg, #f87171 0%, #ef4444 100%) !important;
+  box-shadow: 0 0 24px rgba(239, 68, 68, 0.7) !important;
+  transform: translateY(-1px);
+}
+
+
+/* ==========================================================================
+   COMPACT BALANCED FIT MATRIX (NO SCROLL REQUIRED)
+   ========================================================================== */
+.vfit-floating-assessment-panel {
+  overflow-y: auto !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.vfit-floating-assessment-panel::-webkit-scrollbar {
+  display: none !important;
+}
+
+.vfit-holo-body-card {
+  padding: 0.7rem 0.85rem !important;
+  gap: 0.38rem !important;
+}
+
+.vfit-holo-card-header {
+  padding-bottom: 0.35rem !important;
+}
+
+.vfit-body-quick-specs {
+  padding: 0.35rem 0.45rem !important;
+  gap: 0.35rem !important;
+}
+
+.vfit-spec-item {
+  padding: 0.35rem 0.3rem !important;
+}
+
+.vfit-spec-item strong {
+  font-size: 0.82rem !important;
+}
+
+.vfit-spec-item span {
+  font-size: 0.6rem !important;
+}
+
+.vfit-fit-score-box {
+  padding: 0.5rem 0.75rem !important;
+  gap: 0.7rem !important;
+  border-radius: 12px !important;
+}
+
+.vfit-fit-dial-circle {
+  width: 46px !important;
+  height: 46px !important;
+}
+
+.vfit-fit-dial-circle .score-num {
+  font-size: 1.05rem !important;
+}
+
+.vfit-fit-dial-circle .score-max {
+  font-size: 0.52rem !important;
+}
+
+.vfit-fit-status-text strong {
+  font-size: 0.8rem !important;
+}
+
+.vfit-fit-status-text p {
+  font-size: 0.68rem !important;
+  margin: 0.1rem 0 0 !important;
+  line-height: 1.35 !important;
+}
+
+.vfit-zone-matrix {
+  gap: 0.24rem !important;
+}
+
+.vfit-zone-row {
+  padding: 0.32rem 0.55rem !important;
+  font-size: 0.72rem !important;
+  border-radius: 8px !important;
+}
+
+.vfit-zone-values {
+  gap: 0.45rem !important;
+  font-size: 0.7rem !important;
+}
+
+.vfit-zone-ease {
+  font-size: 0.68rem !important;
+  padding: 0.08rem 0.35rem !important;
+}
+
+.vfit-panel-garment-tabs {
+  padding: 2px !important;
+  margin: 0.18rem 0 0.1rem !important;
+  gap: 4px !important;
+}
+
+.vfit-panel-garment-tab {
+  padding: 4px 6px !important;
+  font-size: 0.72rem !important;
+}
+
+.vfit-quick-size-section {
+  gap: 0.2rem !important;
+}
+
+.vfit-quick-size-section span {
+  font-size: 0.64rem !important;
+}
+
+.vfit-quick-size-pills {
+  gap: 0.25rem !important;
+}
+
+.vfit-size-pill {
+  min-width: 32px !important;
+  padding: 0.25rem 0.45rem !important;
+  font-size: 0.7rem !important;
+  border-radius: 6px !important;
+}
+
+.vfit-holo-actions {
+  gap: 0.32rem !important;
+  margin-top: 0.2rem !important;
+}
+
+.vfit-btn-cyber-primary {
+  padding: 0.52rem 0.85rem !important;
+  font-size: 0.76rem !important;
+  border-radius: 10px !important;
+}
+
+.vfit-btn-cyber-secondary {
+  padding: 0.42rem 0.75rem !important;
+  font-size: 0.72rem !important;
+  border-radius: 8px !important;
+}
+
+.vfit-btn-cyber-ai-assistant {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  padding: 0.55rem 0.85rem !important;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.22) 0%, rgba(139, 92, 246, 0.28) 100%) !important;
+  border: 1px solid rgba(167, 139, 250, 0.55) !important;
+  border-radius: 10px !important;
+  color: #ffffff !important;
+  cursor: pointer !important;
+  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.2), inset 0 0 12px rgba(99, 102, 241, 0.15) !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  font-family: inherit !important;
+  margin-top: 0.2rem !important;
+}
+
+.vfit-btn-cyber-ai-assistant:hover {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.38) 0%, rgba(139, 92, 246, 0.48) 100%) !important;
+  border-color: #c4b5fd !important;
+  box-shadow: 0 6px 22px rgba(139, 92, 246, 0.5), 0 0 18px rgba(168, 85, 247, 0.35) !important;
+  transform: translateY(-1px) scale(1.01) !important;
+}
+
+
+/* ==========================================================================
+   PERFECT FIT MATRIX PANEL ZERO-SCROLL OVERRIDE
+   ========================================================================== */
+.vfit-floating-assessment-panel {
+  top: 14px !important;
+  bottom: 14px !important;
+  height: auto !important;
+  max-height: none !important;
+  width: 360px !important;
+  border-radius: 24px !important;
+  justify-content: space-between !important;
+  overflow-y: hidden !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.vfit-floating-assessment-panel::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.vfit-holo-body-card {
+  padding: 1rem 1.15rem !important;
+  gap: 0.55rem !important;
+  height: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.vfit-holo-card-header {
+  padding-bottom: 0.4rem !important;
+}
+
+.vfit-holo-title {
+  font-size: 0.76rem !important;
+}
+
+.vfit-body-quick-specs {
+  padding: 0.22rem 0.35rem !important;
+  gap: 0.25rem !important;
+}
+
+.vfit-spec-item {
+  padding: 0.18rem 0.22rem !important;
+}
+
+.vfit-spec-item strong {
+  font-size: 0.78rem !important;
+}
+
+.vfit-spec-item span {
+  font-size: 0.58rem !important;
+}
+
+.vfit-fit-score-box {
+  padding: 0.32rem 0.55rem !important;
+  gap: 0.45rem !important;
+  border-radius: 10px !important;
+}
+
+.vfit-fit-dial-circle {
+  width: 40px !important;
+  height: 40px !important;
+}
+
+.vfit-fit-dial-circle .score-num {
+  font-size: 0.95rem !important;
+}
+
+.vfit-fit-dial-circle .score-max {
+  font-size: 0.48rem !important;
+}
+
+.vfit-fit-status-text strong {
+  font-size: 0.75rem !important;
+}
+
+.vfit-fit-status-text p {
+  font-size: 0.64rem !important;
+  margin: 0 !important;
+  line-height: 1.25 !important;
+}
+
+.vfit-zone-matrix {
+  gap: 0.16rem !important;
+}
+
+.vfit-zone-row {
+  padding: 0.22rem 0.45rem !important;
+  font-size: 0.68rem !important;
+  border-radius: 6px !important;
+}
+
+.vfit-zone-values {
+  gap: 0.35rem !important;
+  font-size: 0.66rem !important;
+}
+
+.vfit-zone-ease {
+  font-size: 0.64rem !important;
+  padding: 0.05rem 0.3rem !important;
+}
+
+.vfit-panel-garment-tabs {
+  padding: 2px !important;
+  margin: 0.08rem 0 !important;
+  gap: 3px !important;
+}
+
+.vfit-panel-garment-tab {
+  padding: 3px 6px !important;
+  font-size: 0.68rem !important;
+}
+
+.vfit-quick-size-section {
+  gap: 0.12rem !important;
+}
+
+.vfit-quick-size-section span {
+  font-size: 0.6rem !important;
+}
+
+.vfit-quick-size-pills {
+  gap: 0.18rem !important;
+}
+
+.vfit-size-pill {
+  min-width: 28px !important;
+  padding: 0.18rem 0.35rem !important;
+  font-size: 0.66rem !important;
+  border-radius: 5px !important;
+}
+
+.vfit-holo-actions {
+  gap: 0.22rem !important;
+  margin-top: 0.12rem !important;
+}
+
+.vfit-btn-cyber-primary {
+  padding: 0.42rem 0.75rem !important;
+  font-size: 0.72rem !important;
+  border-radius: 8px !important;
+}
+
+.vfit-btn-cyber-secondary {
+  padding: 0.32rem 0.65rem !important;
+  font-size: 0.68rem !important;
+  border-radius: 7px !important;
+}
+
+
+/* ==========================================================================
+   FULL-HEIGHT SYMMETRICAL FIT MATRIX PANEL (EXPANDED TO MATCH RIGHT WARDROBE)
+   ========================================================================== */
+.vfit-floating-assessment-panel {
+  position: absolute !important;
+  top: 14px !important;
+  left: 14px !important;
+  bottom: 14px !important;
+  width: 360px !important;
+  max-width: calc(100vw - 32px) !important;
+  z-index: 20 !important;
+  padding: 0.95rem 1.15rem !important;
+  border-radius: 24px !important;
+  background: rgba(10, 16, 30, 0.94) !important;
+  backdrop-filter: blur(28px) !important;
+  -webkit-backdrop-filter: blur(28px) !important;
+  border: 1px solid rgba(0, 240, 255, 0.28) !important;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.75), inset 0 0 20px rgba(0, 240, 255, 0.05) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0.45rem !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: rgba(0, 240, 255, 0.35) transparent !important;
+}
+
+.vfit-floating-assessment-panel::-webkit-scrollbar {
+  width: 4px !important;
+  display: block !important;
+}
+
+.vfit-floating-assessment-panel::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+
+.vfit-floating-assessment-panel::-webkit-scrollbar-thumb {
+  background: rgba(0, 240, 255, 0.35) !important;
+  border-radius: 9999px !important;
+}
+
+.vfit-floating-assessment-panel::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 240, 255, 0.7) !important;
+}
+
+.vfit-floating-assessment-panel .vfit-holo-card-header {
+  padding-bottom: 0.4rem !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+.vfit-floating-assessment-panel .vfit-holo-title {
+  font-size: 0.85rem !important;
+  font-weight: 900 !important;
+}
+
+.vfit-floating-assessment-panel .vfit-body-quick-specs {
+  padding: 0.5rem 0.6rem !important;
+  gap: 0.45rem !important;
+  border-radius: 12px !important;
+}
+
+.vfit-floating-assessment-panel .vfit-spec-item strong {
+  font-size: 0.92rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-spec-item span {
+  font-size: 0.66rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-fit-score-box {
+  padding: 0.65rem 0.9rem !important;
+  gap: 0.85rem !important;
+  border-radius: 14px !important;
+}
+
+.vfit-floating-assessment-panel .vfit-fit-dial-circle {
+  width: 54px !important;
+  height: 54px !important;
+}
+
+.vfit-floating-assessment-panel .vfit-fit-dial-circle .score-num {
+  font-size: 1.15rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-fit-dial-circle .score-max {
+  font-size: 0.55rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-fit-status-text strong {
+  font-size: 0.85rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-fit-status-text p {
+  font-size: 0.72rem !important;
+  line-height: 1.35 !important;
+}
+
+.vfit-floating-assessment-panel .vfit-zone-matrix {
+  gap: 0.35rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-zone-row {
+  padding: 0.38rem 0.65rem !important;
+  font-size: 0.74rem !important;
+  border-radius: 8px !important;
+}
+
+.vfit-floating-assessment-panel .vfit-zone-values {
+  gap: 0.45rem !important;
+  font-size: 0.72rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-zone-ease {
+  font-size: 0.7rem !important;
+  padding: 0.08rem 0.35rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-panel-garment-tabs {
+  padding: 4px !important;
+  margin: 0.25rem 0 0.1rem !important;
+  gap: 6px !important;
+  border-radius: 12px !important;
+}
+
+.vfit-floating-assessment-panel .vfit-panel-garment-tab {
+  padding: 6px 8px !important;
+  font-size: 0.75rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-quick-size-section {
+  gap: 0.35rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-quick-size-section span {
+  font-size: 0.68rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-quick-size-pills {
+  gap: 0.35rem !important;
+}
+
+.vfit-floating-assessment-panel .vfit-size-pill {
+  min-width: 34px !important;
+  padding: 0.35rem 0.5rem !important;
+  font-size: 0.72rem !important;
+  border-radius: 8px !important;
+}
+
+.vfit-floating-assessment-panel .vfit-holo-actions {
+  gap: 0.45rem !important;
+  margin-top: auto !important;
+  padding-top: 0.35rem !important;
+  flex-shrink: 0 !important;
+}
+
+.vfit-floating-assessment-panel .vfit-btn-cyber-primary {
+  padding: 0.65rem 1.1rem !important;
+  font-size: 0.8rem !important;
+  border-radius: 12px !important;
+}
+
+.vfit-floating-assessment-panel .vfit-btn-cyber-secondary {
+  padding: 0.52rem 0.85rem !important;
+  font-size: 0.74rem !important;
+  border-radius: 10px !important;
+}
+
+/* ==========================================================================
+   DYNAMIC FIT MOTION & POSING CAPSULE BAR (PROPOSAL 4)
+   ========================================================================== */
+.vfit-pose-capsule-bar {
+  position: absolute;
+  bottom: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(10, 16, 32, 0.9);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  border-radius: 9999px;
+  padding: 4px 12px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6), 0 0 16px rgba(0, 240, 255, 0.2);
+  max-width: 95%;
+  animation: vfitFadeIn 0.25s ease-out;
+}
+
+.vfit-pose-capsule-label {
+  font-size: 0.65rem;
+  font-weight: 900;
+  color: #38bdf8;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-right: 2px;
+  white-space: nowrap;
+}
+
+.vfit-pose-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vfit-pose-btn {
+  background: transparent !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  font-size: 0.72rem !important;
+  font-weight: 750 !important;
+  color: #cbd5e1 !important;
+  padding: 4px 10px !important;
+  border-radius: 9999px !important;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  white-space: nowrap;
+}
+
+.vfit-pose-btn:hover {
+  background: rgba(0, 240, 255, 0.15) !important;
+  border-color: rgba(0, 240, 255, 0.4) !important;
+  color: #00f0ff !important;
+}
+
+.vfit-pose-btn.active {
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.3) 0%, rgba(56, 189, 248, 0.2) 100%) !important;
+  border: 1.5px solid #00f0ff !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 16px rgba(0, 240, 255, 0.5), inset 0 0 10px rgba(0, 240, 255, 0.25) !important;
+  font-weight: 850 !important;
+  transform: translateY(-1px) scale(1.03);
+}
+
+.vfit-pose-icon {
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.vfit-pose-text {
+  font-size: 0.72rem;
+}
+
+/* Biomechanical Stress Row Highlights in Ease Matrix */
+.vfit-zone-row.pose-stress {
+  background: rgba(244, 63, 94, 0.08);
+  border-radius: 6px;
+  border-left: 2.5px solid #f43f5e;
+  padding-left: 4px !important;
+}
+
+.vfit-zone-alert-chip {
+  font-size: 0.58rem;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(244, 63, 94, 0.25);
+  color: #f43f5e;
+  border: 1px solid rgba(244, 63, 94, 0.5);
+  margin-left: 5px;
+  animation: vfitAlertPulse 1.8s infinite ease-in-out;
+}
+
+.vfit-zone-alert-chip.warning {
+  background: rgba(251, 146, 60, 0.22);
+  color: #fb923c;
+  border-color: rgba(251, 146, 60, 0.45);
+}
+
+@keyframes vfitAlertPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.75;
+    transform: scale(0.96);
+  }
+}
+
+.vfit-hud-vert-nav {
+  display: inline-flex;
+  gap: 2px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(0, 240, 255, 0.2);
+  border-radius: 9999px;
+  padding: 1px 3px;
+  margin: 0 3px;
+}
+
+.vfit-hud-vert-nav button {
+  padding: 4px 8px !important;
+  font-size: 0.70rem !important;
+}
+
+.vfit-btn-remove-all-topbar:hover {
+  background: rgba(239, 68, 68, 0.3) !important;
+  border-color: #ef4444 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.4) !important;
+}
+
+/* ==========================================================================
+   RESPONSIVE & FOCUS HARMONIZATION FOR 3D STUDIO (v2.0)
+   ========================================================================== */
+.outfit-page.neo-fit-mode button:focus-visible,
+.outfit-page.neo-fit-mode input:focus-visible,
+.outfit-page.neo-fit-mode select:focus-visible {
+  outline: 2px solid var(--color-focus-ring) !important;
+  outline-offset: 2px !important;
+}
+
+@media (max-width: 1200px) {
+  .outfit-page.neo-fit-mode .vfit-floating-wardrobe-panel {
+    width: min(380px, calc(100vw - 24px)) !important;
+  }
+
+  .outfit-page.neo-fit-mode .vfit-floating-assessment-panel {
+    width: min(320px, calc(100vw - 24px)) !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .outfit-page.neo-fit-mode .vfit-floating-wardrobe-panel,
+  .outfit-page.neo-fit-mode .vfit-floating-assessment-panel {
+    left: 12px !important;
+    right: 12px !important;
+    width: calc(100vw - 24px) !important;
+    max-height: 44vh !important;
+  }
+
+  .outfit-page.neo-fit-mode .vfit-bottom-command-capsule,
+  .outfit-page.neo-fit-mode .vfit-pose-capsule-bar {
+    max-width: calc(100vw - 20px) !important;
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+  }
+}

@@ -1,0 +1,3132 @@
+{
+  "brands": [
+    {
+      "brand": "Albino Lifestyle"
+    },
+    {
+      "brand": "Aylora"
+    },
+    {
+      "brand": "DOCAS"
+    },
+    {
+      "brand": "Kotn"
+    },
+    {
+      "brand": "Off Script"
+    },
+    {
+      "brand": "Proper Cloth"
+    },
+    {
+      "brand": "SERATHINAN"
+    },
+    {
+      "brand": "True"
+    },
+    {
+      "brand": "Coolmate"
+    }
+  ],
+  "categories": [
+    {
+      "category": "jacket"
+    },
+    {
+      "category": "pants"
+    },
+    {
+      "category": "shirt"
+    },
+    {
+      "category": "tshirt"
+    }
+  ],
+  "products": [
+    {
+      "product_id": "v4-offscript-mb0001",
+      "brand": "Off Script",
+      "category": "pants",
+      "name": "Menâ€™s Barrel-Leg Pants",
+      "gender": "men",
+      "market": "AU",
+      "source_url": "https://retailstoreau.com/products/men-s-barrel-leg-pants?variant=48811258249441",
+      "source_sku": null,
+      "source_model_code": "MB0001",
+      "source_identifier_type": "supplier_product_code",
+      "design_fit": "loose",
+      "color": null,
+      "gsm": 240,
+      "source_checked_date": "2026-12-04",
+      "image_url": "/images/fashion-fit/offscript-barrel-pants-demo.svg",
+      "image_status": "demo_category_illustration_design_fit_barrel",
+      "asset_3d_id": "mh-male-trousers-1",
+      "asset_3d_status": "representative_template"
+    },
+    {
+      "product_id": "v5-true-sideburn-brown",
+      "brand": "True",
+      "category": "pants",
+      "name": "Sideburn Mid-Rise Pants",
+      "gender": "women",
+      "market": "US",
+      "source_url": "https://trueshop.us/collections/sale/products/sideburn-mid-rise-pants-brown",
+      "source_sku": null,
+      "color": "Brown",
+      "source_checked_date": "2026-12-07",
+      "image_url": "/images/fashion-fit/true-sideburn-pants.png",
+      "image_status": "source_photo_background_removed",
+      "source_image_url": "https://trueshop.co/cdn/shop/files/Sideburn-Mid-Rise-Pants---Brown_1_2_800x.jpg?v=1764881335",
+      "raw_image_path": "data/fashion_fit/images/raw/true-sideburn-source.jpg",
+      "asset_3d_id": "mh-female-trousers",
+      "asset_3d_status": "representative_template"
+    },
+    {
+      "product_id": "v5-true-sportline-washed-black",
+      "brand": "True",
+      "category": "pants",
+      "name": "Sportline Wide Leg Jeans",
+      "gender": "women",
+      "market": "US",
+      "source_url": "https://trueshop.us/collections/new/products/sportline-wide-leg-jeans-washed-black",
+      "source_sku": null,
+      "color": "Washed Black",
+      "source_checked_date": "2026-12-07",
+      "image_url": "/images/fashion-fit/true-sportline-jeans.png",
+      "image_status": "source_photo_background_removed",
+      "source_image_url": "https://trueshop.us/cdn/shop/files/Denim_Pants_-_Black_1_800x.jpg?v=1793374793",
+      "raw_image_path": "data/fashion_fit/images/raw/true-sportline-source.jpg",
+      "asset_3d_id": "mh-jeans-bootcut",
+      "asset_3d_status": "representative_template"
+    },
+    {
+      "product_id": "v5-kotn-memphis-light-wash",
+      "brand": "Kotn",
+      "category": "pants",
+      "name": "Memphis Denim",
+      "gender": "men",
+      "market": "US",
+      "source_url": "https://kotn.com/products/men-s-memphis-denim-in-light-wash?variant=41901188415571",
+      "source_sku": null,
+      "color": "Light Wash",
+      "source_checked_date": "2026-12-07",
+      "image_url": "/images/fashion-fit/kotn-memphis-denim-cutout-demo.png",
+      "image_status": "source_photo_garment_segmented_demo",
+      "source_image_url": "https://kotn.com/cdn/shop/files/Men_sMemphisDenim_LightWash2.jpg?v=1723558635&width=800",
+      "raw_image_path": "data/fashion_fit/images/raw/kotn-memphis-source.jpg",
+      "asset_3d_id": "mh-jeans-straight",
+      "asset_3d_status": "representative_template"
+    },
+    {
+      "product_id": "demo-v4-docas-sm001-1",
+      "brand": "DOCAS",
+      "category": "shirt",
+      "name": "[DEMO] Ão sÆ¡ mi nam tráº¯ng SM001-1",
+      "gender": "men",
+      "market": "VN",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-sm001-1",
+      "source_sku": null,
+      "original_catalog_id": "v4-docas-sm001-1",
+      "original_source_url": "https://docas.vn/sm001-ao-so-mi-nam-docas-mau-trang/",
+      "data_origin": "demo_fixture",
+      "image_url": "/images/fashion-fit/docas-white-shirt-demo.svg",
+      "image_status": "demo_category_illustration_source_unavailable",
+      "source_image_url": "https://docas.vn/wp-content/uploads/39-1.jpg",
+      "asset_3d_id": "mh-polo-shirt",
+      "asset_3d_status": "representative_template"
+    },
+    {
+      "product_id": "demo-v4-docas-jk013-1",
+      "brand": "DOCAS",
+      "category": "jacket",
+      "name": "[DEMO] Ão blazer nam Ä‘en JK013-1",
+      "gender": "men",
+      "market": "VN",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-jk013-1",
+      "source_sku": null,
+      "original_catalog_id": "v4-docas-jk013-1",
+      "original_source_url": "https://docas.vn/jk013-ao-blazer-nam-docas-mau-den/",
+      "data_origin": "demo_fixture",
+      "image_url": "/images/fashion-fit/docas-black-blazer-demo.svg",
+      "image_status": "demo_category_illustration_source_unavailable",
+      "source_image_url": "https://docas.vn/wp-content/uploads/71.jpg",
+      "asset_3d_id": "demo-docas-blazer",
+      "asset_3d_status": "representative_template"
+    },
+    {
+      "product_id": "demo-v4-aylora-striped-tee",
+      "brand": "Aylora",
+      "category": "tshirt",
+      "name": "[DEMO] Striped Wide-Neck Fitted Tee",
+      "gender": "women",
+      "market": "DEMO",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-aylora-striped-tee",
+      "source_sku": null,
+      "original_catalog_id": "v4-aylora-striped-tee",
+      "original_source_url": "https://aylorashop.com/collections/all-clothing/products/striped-wide-neck-fitted-tee",
+      "data_origin": "demo_fixture",
+      "image_url": "/images/fashion-fit/aylora-striped-wide-neck-demo.svg",
+      "image_status": "demo_category_illustration_source_contains_model_and_other_garment",
+      "source_image_url": "https://aylorashop.com/cdn/shop/files/ChatGPT_Image_2026_8_6_17_47_01.png?v=1786009660&width=800",
+      "raw_image_path": "data/fashion_fit/images/raw/aylora-source.jpg",
+      "asset_3d_id": "demo-aylora-long-sleeve",
+      "asset_3d_status": "representative_template"
+    },
+    {
+      "product_id": "demo-v4-albino-ksh1017",
+      "brand": "Albino Lifestyle",
+      "category": "shirt",
+      "name": "[DEMO] Natural Plain Linen Slim Fit Shirt",
+      "gender": "men",
+      "market": "IN",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-albino-ksh1017",
+      "source_sku": null,
+      "original_catalog_id": "v4-albino-ksh1017",
+      "original_source_url": "https://albinolifestyle.com/products/natural-plain-linen-shirt-1017",
+      "data_origin": "demo_fixture",
+      "image_url": "/images/fashion-fit/albino-linen-shirt-demo.svg",
+      "image_status": "demo_category_illustration_source_contains_model_and_other_garment",
+      "source_image_url": "https://albinolifestyle.com/cdn/shop/files/0_757f612a-bff5-413b-ac2a-a19e9feda40a.webp?v=1722577713&width=800",
+      "raw_image_path": "data/fashion_fit/images/raw/albino-source.jpg",
+      "asset_3d_id": "mh-polo-shirt",
+      "asset_3d_status": "representative_template"
+    },
+    {
+      "product_id": "demo-v4-propercloth-j0040",
+      "brand": "Proper Cloth",
+      "category": "jacket",
+      "name": "[DEMO] Hudson Grey Slub Weave Jacket",
+      "gender": "men",
+      "market": "US",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-propercloth-j0040",
+      "source_sku": null,
+      "original_catalog_id": "v4-propercloth-j0040",
+      "original_source_url": "https://propercloth.com/products/grey-slub-weave-hudson-jacket-456.html",
+      "data_origin": "demo_fixture",
+      "image_url": "/images/fashion-fit/propercloth-hudson-jacket.png",
+      "image_status": "source_photo_background_removed",
+      "source_image_url": "https://cdn2.propercloth.com/pic_sp/456_6f528d3179c48d9fdac229530b389ab0_size6.jpg",
+      "raw_image_path": "data/fashion_fit/images/raw/propercloth-source.jpg",
+      "asset_3d_id": "demo-propercloth-jacket",
+      "asset_3d_status": "representative_template"
+    },
+    {
+      "product_id": "demo-v4-docas-pl01",
+      "brand": "DOCAS",
+      "category": "tshirt",
+      "name": "[DEMO] Ão thun polo nam PL01",
+      "gender": "men",
+      "market": "VN",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-pl01",
+      "source_sku": null,
+      "original_catalog_id": "v4-docas-pl01",
+      "original_source_url": "https://docas.vn/pl01/",
+      "data_origin": "demo_fixture",
+      "image_url": "/images/makehuman/namuhekam_male_polo_shirt.png",
+      "image_status": "illustrative_local_asset",
+      "asset_3d_id": "mh-polo-shirt",
+      "asset_3d_status": "representative_template"
+    },
+    {
+      "product_id": "demo-v4-serathinan-kl7523403",
+      "brand": "SERATHINAN",
+      "category": "jacket",
+      "name": "[DEMO] Wool-Blend Fringe-Trim Tailored Blazer",
+      "gender": "women",
+      "market": "US",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-serathinan-kl7523403",
+      "source_sku": null,
+      "original_catalog_id": "v4-serathinan-kl7523403",
+      "original_source_url": "https://serathinan.com/products/wool-blend-tailored-blazer-with-shimmer-fringe-detail",
+      "data_origin": "demo_fixture",
+      "image_url": "/images/fashion-fit/serathinan-fringe-blazer-demo.svg",
+      "image_status": "demo_category_illustration_source_contains_model_and_matching_set",
+      "source_image_url": "https://serathinan.com/cdn/shop/files/preview_images/3bd8324ac4374f6ab01e9e7e2ffa0090.thumbnail.0000000000_1024x.jpg?v=1757570385",
+      "raw_image_path": "data/fashion_fit/images/raw/serathinan-source.jpg",
+      "asset_3d_id": "demo-serathinan-blazer",
+      "asset_3d_status": "representative_template"
+    },
+    {
+      "product_id": "demo-TSZ709",
+      "brand": "Coolmate",
+      "category": "tshirt",
+      "name": "[DEMO] Ão thun nam cháº¡y bá»™ Graphic Dot",
+      "gender": "men",
+      "market": "VN",
+      "source_url": "https://example.invalid/fit-demo/demo-TSZ709",
+      "source_sku": null,
+      "original_catalog_id": "TSZ709",
+      "original_source_url": "https://www.coolmate.io/product/ao-thun-nam-chay-bo-graphic-dot",
+      "data_origin": "demo_fixture",
+      "image_url": "/images/fashion-fit/coolmate-running-graphic-tee-demo.svg",
+      "image_status": "demo_category_illustration_source_contains_model_and_shorts",
+      "source_image_url": "https://n7media.coolmate.me/uploads/February2025/ao-thun-nam-chay-bo-graphic-dot-4.jpg?aio=w-270",
+      "raw_image_path": "data/fashion_fit/images/raw/coolmate-source.jpg",
+      "asset_3d_id": "mh-crude-tshirt-male",
+      "asset_3d_status": "representative_template"
+    }
+  ],
+  "product_sizes": [
+    {
+      "product_id": "v4-offscript-mb0001",
+      "size_label": "S",
+      "size_system": "alpha",
+      "source_url": "https://retailstoreau.com/products/men-s-barrel-leg-pants?variant=48811258249441"
+    },
+    {
+      "product_id": "v4-offscript-mb0001",
+      "size_label": "M",
+      "size_system": "alpha",
+      "source_url": "https://retailstoreau.com/products/men-s-barrel-leg-pants?variant=48811258249441"
+    },
+    {
+      "product_id": "v4-offscript-mb0001",
+      "size_label": "L",
+      "size_system": "alpha",
+      "source_url": "https://retailstoreau.com/products/men-s-barrel-leg-pants?variant=48811258249441"
+    },
+    {
+      "product_id": "v4-offscript-mb0001",
+      "size_label": "XL",
+      "size_system": "alpha",
+      "source_url": "https://retailstoreau.com/products/men-s-barrel-leg-pants?variant=48811258249441"
+    },
+    {
+      "product_id": "v4-offscript-mb0001",
+      "size_label": "2XL",
+      "size_system": "alpha",
+      "source_url": "https://retailstoreau.com/products/men-s-barrel-leg-pants?variant=48811258249441"
+    },
+    {
+      "product_id": "v5-true-sideburn-brown",
+      "size_label": "XS",
+      "size_system": "alpha",
+      "source_url": "https://trueshop.us/collections/sale/products/sideburn-mid-rise-pants-brown"
+    },
+    {
+      "product_id": "v5-true-sideburn-brown",
+      "size_label": "S",
+      "size_system": "alpha",
+      "source_url": "https://trueshop.us/collections/sale/products/sideburn-mid-rise-pants-brown"
+    },
+    {
+      "product_id": "v5-true-sideburn-brown",
+      "size_label": "M",
+      "size_system": "alpha",
+      "source_url": "https://trueshop.us/collections/sale/products/sideburn-mid-rise-pants-brown"
+    },
+    {
+      "product_id": "v5-true-sideburn-brown",
+      "size_label": "L",
+      "size_system": "alpha",
+      "source_url": "https://trueshop.us/collections/sale/products/sideburn-mid-rise-pants-brown"
+    },
+    {
+      "product_id": "v5-true-sideburn-brown",
+      "size_label": "XL",
+      "size_system": "alpha",
+      "source_url": "https://trueshop.us/collections/sale/products/sideburn-mid-rise-pants-brown"
+    },
+    {
+      "product_id": "v5-true-sideburn-brown",
+      "size_label": "XXL",
+      "size_system": "alpha",
+      "source_url": "https://trueshop.us/collections/sale/products/sideburn-mid-rise-pants-brown"
+    },
+    {
+      "product_id": "v5-true-sportline-washed-black",
+      "size_label": "XS",
+      "size_system": "alpha",
+      "source_url": "https://trueshop.us/collections/new/products/sportline-wide-leg-jeans-washed-black"
+    },
+    {
+      "product_id": "v5-true-sportline-washed-black",
+      "size_label": "S",
+      "size_system": "alpha",
+      "source_url": "https://trueshop.us/collections/new/products/sportline-wide-leg-jeans-washed-black"
+    },
+    {
+      "product_id": "v5-true-sportline-washed-black",
+      "size_label": "M",
+      "size_system": "alpha",
+      "source_url": "https://trueshop.us/collections/new/products/sportline-wide-leg-jeans-washed-black"
+    },
+    {
+      "product_id": "v5-true-sportline-washed-black",
+      "size_label": "L",
+      "size_system": "alpha",
+      "source_url": "https://trueshop.us/collections/new/products/sportline-wide-leg-jeans-washed-black"
+    },
+    {
+      "product_id": "v5-true-sportline-washed-black",
+      "size_label": "XL",
+      "size_system": "alpha",
+      "source_url": "https://trueshop.us/collections/new/products/sportline-wide-leg-jeans-washed-black"
+    },
+    {
+      "product_id": "v5-true-sportline-washed-black",
+      "size_label": "XXL",
+      "size_system": "alpha",
+      "source_url": "https://trueshop.us/collections/new/products/sportline-wide-leg-jeans-washed-black"
+    },
+    {
+      "product_id": "v5-kotn-memphis-light-wash",
+      "size_label": "28",
+      "size_system": "numeric",
+      "source_url": "https://kotn.com/products/men-s-memphis-denim-in-light-wash?variant=41901188415571"
+    },
+    {
+      "product_id": "v5-kotn-memphis-light-wash",
+      "size_label": "29",
+      "size_system": "numeric",
+      "source_url": "https://kotn.com/products/men-s-memphis-denim-in-light-wash?variant=41901188415571"
+    },
+    {
+      "product_id": "v5-kotn-memphis-light-wash",
+      "size_label": "30",
+      "size_system": "numeric",
+      "source_url": "https://kotn.com/products/men-s-memphis-denim-in-light-wash?variant=41901188415571"
+    },
+    {
+      "product_id": "v5-kotn-memphis-light-wash",
+      "size_label": "32",
+      "size_system": "numeric",
+      "source_url": "https://kotn.com/products/men-s-memphis-denim-in-light-wash?variant=41901188415571"
+    },
+    {
+      "product_id": "v5-kotn-memphis-light-wash",
+      "size_label": "34",
+      "size_system": "numeric",
+      "source_url": "https://kotn.com/products/men-s-memphis-denim-in-light-wash?variant=41901188415571"
+    },
+    {
+      "product_id": "v5-kotn-memphis-light-wash",
+      "size_label": "36",
+      "size_system": "numeric",
+      "source_url": "https://kotn.com/products/men-s-memphis-denim-in-light-wash?variant=41901188415571"
+    },
+    {
+      "product_id": "v5-kotn-memphis-light-wash",
+      "size_label": "38",
+      "size_system": "numeric",
+      "source_url": "https://kotn.com/products/men-s-memphis-denim-in-light-wash?variant=41901188415571"
+    },
+    {
+      "product_id": "v5-kotn-memphis-light-wash",
+      "size_label": "40",
+      "size_system": "numeric",
+      "source_url": "https://kotn.com/products/men-s-memphis-denim-in-light-wash?variant=41901188415571"
+    },
+    {
+      "product_id": "demo-v4-docas-sm001-1",
+      "size_label": "S",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-sm001-1"
+    },
+    {
+      "product_id": "demo-v4-docas-sm001-1",
+      "size_label": "M",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-sm001-1"
+    },
+    {
+      "product_id": "demo-v4-docas-sm001-1",
+      "size_label": "L",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-sm001-1"
+    },
+    {
+      "product_id": "demo-v4-docas-sm001-1",
+      "size_label": "XL",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-sm001-1"
+    },
+    {
+      "product_id": "demo-v4-docas-jk013-1",
+      "size_label": "M",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-jk013-1"
+    },
+    {
+      "product_id": "demo-v4-docas-jk013-1",
+      "size_label": "L",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-jk013-1"
+    },
+    {
+      "product_id": "demo-v4-docas-jk013-1",
+      "size_label": "XL",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-jk013-1"
+    },
+    {
+      "product_id": "demo-v4-aylora-striped-tee",
+      "size_label": "S",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-aylora-striped-tee"
+    },
+    {
+      "product_id": "demo-v4-aylora-striped-tee",
+      "size_label": "M",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-aylora-striped-tee"
+    },
+    {
+      "product_id": "demo-v4-aylora-striped-tee",
+      "size_label": "L",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-aylora-striped-tee"
+    },
+    {
+      "product_id": "demo-v4-aylora-striped-tee",
+      "size_label": "XL",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-aylora-striped-tee"
+    },
+    {
+      "product_id": "demo-v4-albino-ksh1017",
+      "size_label": "S(36)",
+      "size_system": "source_label",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-albino-ksh1017"
+    },
+    {
+      "product_id": "demo-v4-albino-ksh1017",
+      "size_label": "M(38)",
+      "size_system": "source_label",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-albino-ksh1017"
+    },
+    {
+      "product_id": "demo-v4-albino-ksh1017",
+      "size_label": "L(40)",
+      "size_system": "source_label",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-albino-ksh1017"
+    },
+    {
+      "product_id": "demo-v4-albino-ksh1017",
+      "size_label": "XL(42)",
+      "size_system": "source_label",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-albino-ksh1017"
+    },
+    {
+      "product_id": "demo-v4-albino-ksh1017",
+      "size_label": "XXL(44)",
+      "size_system": "source_label",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-albino-ksh1017"
+    },
+    {
+      "product_id": "demo-v4-albino-ksh1017",
+      "size_label": "XXXL(46)",
+      "size_system": "source_label",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-albino-ksh1017"
+    },
+    {
+      "product_id": "demo-v4-albino-ksh1017",
+      "size_label": "4XL(48)",
+      "size_system": "source_label",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-albino-ksh1017"
+    },
+    {
+      "product_id": "demo-v4-albino-ksh1017",
+      "size_label": "5XL(50)",
+      "size_system": "source_label",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-albino-ksh1017"
+    },
+    {
+      "product_id": "demo-v4-propercloth-j0040",
+      "size_label": "36R",
+      "size_system": "source_label",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-propercloth-j0040"
+    },
+    {
+      "product_id": "demo-v4-propercloth-j0040",
+      "size_label": "38R",
+      "size_system": "source_label",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-propercloth-j0040"
+    },
+    {
+      "product_id": "demo-v4-propercloth-j0040",
+      "size_label": "40R",
+      "size_system": "source_label",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-propercloth-j0040"
+    },
+    {
+      "product_id": "demo-v4-propercloth-j0040",
+      "size_label": "42R",
+      "size_system": "source_label",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-propercloth-j0040"
+    },
+    {
+      "product_id": "demo-v4-propercloth-j0040",
+      "size_label": "44R",
+      "size_system": "source_label",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-propercloth-j0040"
+    },
+    {
+      "product_id": "demo-v4-propercloth-j0040",
+      "size_label": "46R",
+      "size_system": "source_label",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-propercloth-j0040"
+    },
+    {
+      "product_id": "demo-v4-docas-pl01",
+      "size_label": "M",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-pl01"
+    },
+    {
+      "product_id": "demo-v4-docas-pl01",
+      "size_label": "L",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-pl01"
+    },
+    {
+      "product_id": "demo-v4-docas-pl01",
+      "size_label": "XL",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-pl01"
+    },
+    {
+      "product_id": "demo-v4-docas-pl01",
+      "size_label": "XXL",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-pl01"
+    },
+    {
+      "product_id": "demo-v4-serathinan-kl7523403",
+      "size_label": "S",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-serathinan-kl7523403"
+    },
+    {
+      "product_id": "demo-v4-serathinan-kl7523403",
+      "size_label": "M",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-serathinan-kl7523403"
+    },
+    {
+      "product_id": "demo-v4-serathinan-kl7523403",
+      "size_label": "L",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-serathinan-kl7523403"
+    },
+    {
+      "product_id": "demo-TSZ709",
+      "size_label": "S",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-TSZ709"
+    },
+    {
+      "product_id": "demo-TSZ709",
+      "size_label": "M",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-TSZ709"
+    },
+    {
+      "product_id": "demo-TSZ709",
+      "size_label": "L",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-TSZ709"
+    },
+    {
+      "product_id": "demo-TSZ709",
+      "size_label": "XL",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-TSZ709"
+    },
+    {
+      "product_id": "demo-TSZ709",
+      "size_label": "XXL",
+      "size_system": "alpha",
+      "source_url": "https://example.invalid/fit-demo/demo-TSZ709"
+    }
+  ],
+  "product_materials": [
+    {
+      "product_id": "v4-offscript-mb0001",
+      "fiber": "cotton",
+      "percentage": 52,
+      "component": "main",
+      "source_url": "https://retailstoreau.com/products/men-s-barrel-leg-pants?variant=48811258249441"
+    },
+    {
+      "product_id": "v4-offscript-mb0001",
+      "fiber": "polyester",
+      "percentage": 41,
+      "component": "main",
+      "source_url": "https://retailstoreau.com/products/men-s-barrel-leg-pants?variant=48811258249441"
+    },
+    {
+      "product_id": "v4-offscript-mb0001",
+      "fiber": "spandex",
+      "percentage": 7,
+      "component": "main",
+      "source_url": "https://retailstoreau.com/products/men-s-barrel-leg-pants?variant=48811258249441"
+    },
+    {
+      "product_id": "v5-true-sideburn-brown",
+      "fiber": "cotton",
+      "percentage": 100,
+      "component": "main",
+      "source_url": "https://trueshop.us/collections/sale/products/sideburn-mid-rise-pants-brown"
+    },
+    {
+      "product_id": "v5-true-sportline-washed-black",
+      "fiber": "cotton",
+      "percentage": 100,
+      "component": "main",
+      "source_url": "https://trueshop.us/collections/new/products/sportline-wide-leg-jeans-washed-black"
+    },
+    {
+      "product_id": "v5-kotn-memphis-light-wash",
+      "fiber": "cotton",
+      "percentage": 85,
+      "component": "main",
+      "source_url": "https://kotn.com/products/men-s-memphis-denim-in-light-wash?variant=41901188415571"
+    },
+    {
+      "product_id": "v5-kotn-memphis-light-wash",
+      "fiber": "recycled cotton",
+      "percentage": 15,
+      "component": "main",
+      "source_url": "https://kotn.com/products/men-s-memphis-denim-in-light-wash?variant=41901188415571"
+    },
+    {
+      "product_id": "demo-v4-aylora-striped-tee",
+      "fiber": "cotton",
+      "percentage": 100.0,
+      "component": "main",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-aylora-striped-tee",
+      "data_origin": "copied_catalog_composition"
+    },
+    {
+      "product_id": "demo-v4-propercloth-j0040",
+      "fiber": "wool",
+      "percentage": 70.0,
+      "component": "main",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-propercloth-j0040",
+      "data_origin": "copied_catalog_composition"
+    },
+    {
+      "product_id": "demo-v4-propercloth-j0040",
+      "fiber": "silk",
+      "percentage": 16.0,
+      "component": "main",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-propercloth-j0040",
+      "data_origin": "copied_catalog_composition"
+    },
+    {
+      "product_id": "demo-v4-propercloth-j0040",
+      "fiber": "linen",
+      "percentage": 14.0,
+      "component": "main",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-propercloth-j0040",
+      "data_origin": "copied_catalog_composition"
+    },
+    {
+      "product_id": "demo-v4-propercloth-j0040",
+      "fiber": "cupro",
+      "percentage": 100.0,
+      "component": "sleeve_lining",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-propercloth-j0040",
+      "data_origin": "copied_catalog_composition"
+    },
+    {
+      "product_id": "demo-v4-serathinan-kl7523403",
+      "fiber": "Australian wool",
+      "percentage": 40.0,
+      "component": "shell",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-serathinan-kl7523403",
+      "data_origin": "copied_catalog_composition"
+    },
+    {
+      "product_id": "demo-v4-serathinan-kl7523403",
+      "fiber": "rayon",
+      "percentage": 28.0,
+      "component": "shell",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-serathinan-kl7523403",
+      "data_origin": "copied_catalog_composition"
+    },
+    {
+      "product_id": "demo-v4-serathinan-kl7523403",
+      "fiber": "polyester",
+      "percentage": 29.0,
+      "component": "shell",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-serathinan-kl7523403",
+      "data_origin": "copied_catalog_composition"
+    },
+    {
+      "product_id": "demo-v4-serathinan-kl7523403",
+      "fiber": "lycra",
+      "percentage": 3.0,
+      "component": "shell",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-serathinan-kl7523403",
+      "data_origin": "copied_catalog_composition"
+    },
+    {
+      "product_id": "demo-v4-serathinan-kl7523403",
+      "fiber": "polyester",
+      "percentage": 100.0,
+      "component": "lining",
+      "source_url": "https://example.invalid/fit-demo/demo-v4-serathinan-kl7523403",
+      "data_origin": "copied_catalog_composition"
+    },
+    {
+      "product_id": "demo-TSZ709",
+      "fiber": "polyester",
+      "percentage": 100.0,
+      "component": "main",
+      "source_url": "https://example.invalid/fit-demo/demo-TSZ709",
+      "data_origin": "copied_catalog_composition"
+    }
+  ],
+  "garment_charts": [
+    {
+      "chart_id": "v4-offscript-mb0001",
+      "product_id": "v4-offscript-mb0001",
+      "brand": "Off Script",
+      "gender": "men",
+      "category": "pants",
+      "market": "AU",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "S",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 38,
+        "hip": 54,
+        "outseam": 103
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "outseam": 1
+      },
+      "measurements": {
+        "waist": 76,
+        "hip": 108,
+        "outseam": 103
+      },
+      "source_url": "https://retailstoreau.com/products/men-s-barrel-leg-pants?variant=48811258249441",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Source explicitly identifies garment half-width, mid-rise, waistband and widest hip. Supplier code MB0001 is not labeled SKU; confirm accepted source identity and selected color/variant, plus local product_id and reviewer. Tolerance 1â€“3 cm.",
+      "source_raw": {
+        "waist": 38,
+        "hip": 54,
+        "outseam": 103
+      },
+      "source_unit": "cm",
+      "review_priority": "first_review"
+    },
+    {
+      "chart_id": "v4-offscript-mb0001",
+      "product_id": "v4-offscript-mb0001",
+      "brand": "Off Script",
+      "gender": "men",
+      "category": "pants",
+      "market": "AU",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "M",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 40,
+        "hip": 56,
+        "outseam": 105
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "outseam": 1
+      },
+      "measurements": {
+        "waist": 80,
+        "hip": 112,
+        "outseam": 105
+      },
+      "source_url": "https://retailstoreau.com/products/men-s-barrel-leg-pants?variant=48811258249441",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Source explicitly identifies garment half-width, mid-rise, waistband and widest hip. Supplier code MB0001 is not labeled SKU; confirm accepted source identity and selected color/variant, plus local product_id and reviewer. Tolerance 1â€“3 cm.",
+      "source_raw": {
+        "waist": 40,
+        "hip": 56,
+        "outseam": 105
+      },
+      "source_unit": "cm",
+      "review_priority": "first_review"
+    },
+    {
+      "chart_id": "v4-offscript-mb0001",
+      "product_id": "v4-offscript-mb0001",
+      "brand": "Off Script",
+      "gender": "men",
+      "category": "pants",
+      "market": "AU",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "L",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 42,
+        "hip": 58,
+        "outseam": 107
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "outseam": 1
+      },
+      "measurements": {
+        "waist": 84,
+        "hip": 116,
+        "outseam": 107
+      },
+      "source_url": "https://retailstoreau.com/products/men-s-barrel-leg-pants?variant=48811258249441",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Source explicitly identifies garment half-width, mid-rise, waistband and widest hip. Supplier code MB0001 is not labeled SKU; confirm accepted source identity and selected color/variant, plus local product_id and reviewer. Tolerance 1â€“3 cm.",
+      "source_raw": {
+        "waist": 42,
+        "hip": 58,
+        "outseam": 107
+      },
+      "source_unit": "cm",
+      "review_priority": "first_review"
+    },
+    {
+      "chart_id": "v4-offscript-mb0001",
+      "product_id": "v4-offscript-mb0001",
+      "brand": "Off Script",
+      "gender": "men",
+      "category": "pants",
+      "market": "AU",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "XL",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 44,
+        "hip": 60,
+        "outseam": 109
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "outseam": 1
+      },
+      "measurements": {
+        "waist": 88,
+        "hip": 120,
+        "outseam": 109
+      },
+      "source_url": "https://retailstoreau.com/products/men-s-barrel-leg-pants?variant=48811258249441",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Source explicitly identifies garment half-width, mid-rise, waistband and widest hip. Supplier code MB0001 is not labeled SKU; confirm accepted source identity and selected color/variant, plus local product_id and reviewer. Tolerance 1â€“3 cm.",
+      "source_raw": {
+        "waist": 44,
+        "hip": 60,
+        "outseam": 109
+      },
+      "source_unit": "cm",
+      "review_priority": "first_review"
+    },
+    {
+      "chart_id": "v4-offscript-mb0001",
+      "product_id": "v4-offscript-mb0001",
+      "brand": "Off Script",
+      "gender": "men",
+      "category": "pants",
+      "market": "AU",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "2XL",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 46,
+        "hip": 62,
+        "outseam": 111
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "outseam": 1
+      },
+      "measurements": {
+        "waist": 92,
+        "hip": 124,
+        "outseam": 111
+      },
+      "source_url": "https://retailstoreau.com/products/men-s-barrel-leg-pants?variant=48811258249441",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Source explicitly identifies garment half-width, mid-rise, waistband and widest hip. Supplier code MB0001 is not labeled SKU; confirm accepted source identity and selected color/variant, plus local product_id and reviewer. Tolerance 1â€“3 cm.",
+      "source_raw": {
+        "waist": 46,
+        "hip": 62,
+        "outseam": 111
+      },
+      "source_unit": "cm",
+      "review_priority": "first_review"
+    },
+    {
+      "chart_id": "v5-true-sideburn-brown",
+      "product_id": "v5-true-sideburn-brown",
+      "brand": "True",
+      "gender": "women",
+      "category": "pants",
+      "market": "US",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "XS",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 37.5,
+        "hip": 55,
+        "rise": 27,
+        "inseam": 79,
+        "outseam": 103
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "rise": 1,
+        "inseam": 1,
+        "outseam": 1
+      },
+      "measurements": {
+        "waist": 75.0,
+        "hip": 110,
+        "rise": 27,
+        "inseam": 79,
+        "outseam": 103
+      },
+      "source_url": "https://trueshop.us/collections/sale/products/sideburn-mid-rise-pants-brown",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Product-specific chart; mid-rise; source identifies flat half-circumferences and doubling; waistband edge-to-edge unstretched; widest hip (approximately 8 cm above crotch). cm table. Body must use compatible landmarks. US storefront."
+    },
+    {
+      "chart_id": "v5-true-sideburn-brown",
+      "product_id": "v5-true-sideburn-brown",
+      "brand": "True",
+      "gender": "women",
+      "category": "pants",
+      "market": "US",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "S",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 39.5,
+        "hip": 57,
+        "rise": 28,
+        "inseam": 79,
+        "outseam": 104
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "rise": 1,
+        "inseam": 1,
+        "outseam": 1
+      },
+      "measurements": {
+        "waist": 79.0,
+        "hip": 114,
+        "rise": 28,
+        "inseam": 79,
+        "outseam": 104
+      },
+      "source_url": "https://trueshop.us/collections/sale/products/sideburn-mid-rise-pants-brown",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Product-specific chart; mid-rise; source identifies flat half-circumferences and doubling; waistband edge-to-edge unstretched; widest hip (approximately 8 cm above crotch). cm table. Body must use compatible landmarks. US storefront."
+    },
+    {
+      "chart_id": "v5-true-sideburn-brown",
+      "product_id": "v5-true-sideburn-brown",
+      "brand": "True",
+      "gender": "women",
+      "category": "pants",
+      "market": "US",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "M",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 41.5,
+        "hip": 59,
+        "rise": 29,
+        "inseam": 79,
+        "outseam": 105
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "rise": 1,
+        "inseam": 1,
+        "outseam": 1
+      },
+      "measurements": {
+        "waist": 83.0,
+        "hip": 118,
+        "rise": 29,
+        "inseam": 79,
+        "outseam": 105
+      },
+      "source_url": "https://trueshop.us/collections/sale/products/sideburn-mid-rise-pants-brown",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Product-specific chart; mid-rise; source identifies flat half-circumferences and doubling; waistband edge-to-edge unstretched; widest hip (approximately 8 cm above crotch). cm table. Body must use compatible landmarks. US storefront."
+    },
+    {
+      "chart_id": "v5-true-sideburn-brown",
+      "product_id": "v5-true-sideburn-brown",
+      "brand": "True",
+      "gender": "women",
+      "category": "pants",
+      "market": "US",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "L",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 45.5,
+        "hip": 63,
+        "rise": 31,
+        "inseam": 79,
+        "outseam": 107
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "rise": 1,
+        "inseam": 1,
+        "outseam": 1
+      },
+      "measurements": {
+        "waist": 91.0,
+        "hip": 126,
+        "rise": 31,
+        "inseam": 79,
+        "outseam": 107
+      },
+      "source_url": "https://trueshop.us/collections/sale/products/sideburn-mid-rise-pants-brown",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Product-specific chart; mid-rise; source identifies flat half-circumferences and doubling; waistband edge-to-edge unstretched; widest hip (approximately 8 cm above crotch). cm table. Body must use compatible landmarks. US storefront."
+    },
+    {
+      "chart_id": "v5-true-sideburn-brown",
+      "product_id": "v5-true-sideburn-brown",
+      "brand": "True",
+      "gender": "women",
+      "category": "pants",
+      "market": "US",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "XL",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 47.5,
+        "hip": 65,
+        "rise": 32,
+        "inseam": 79,
+        "outseam": 110
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "rise": 1,
+        "inseam": 1,
+        "outseam": 1
+      },
+      "measurements": {
+        "waist": 95.0,
+        "hip": 130,
+        "rise": 32,
+        "inseam": 79,
+        "outseam": 110
+      },
+      "source_url": "https://trueshop.us/collections/sale/products/sideburn-mid-rise-pants-brown",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Product-specific chart; mid-rise; source identifies flat half-circumferences and doubling; waistband edge-to-edge unstretched; widest hip (approximately 8 cm above crotch). cm table. Body must use compatible landmarks. US storefront."
+    },
+    {
+      "chart_id": "v5-true-sideburn-brown",
+      "product_id": "v5-true-sideburn-brown",
+      "brand": "True",
+      "gender": "women",
+      "category": "pants",
+      "market": "US",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "XXL",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 49.5,
+        "hip": 67,
+        "rise": 33,
+        "inseam": 79,
+        "outseam": 113
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "rise": 1,
+        "inseam": 1,
+        "outseam": 1
+      },
+      "measurements": {
+        "waist": 99.0,
+        "hip": 134,
+        "rise": 33,
+        "inseam": 79,
+        "outseam": 113
+      },
+      "source_url": "https://trueshop.us/collections/sale/products/sideburn-mid-rise-pants-brown",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Product-specific chart; mid-rise; source identifies flat half-circumferences and doubling; waistband edge-to-edge unstretched; widest hip (approximately 8 cm above crotch). cm table. Body must use compatible landmarks. US storefront."
+    },
+    {
+      "chart_id": "v5-true-sportline-washed-black",
+      "product_id": "v5-true-sportline-washed-black",
+      "brand": "True",
+      "gender": "women",
+      "category": "pants",
+      "market": "US",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "XS",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 35,
+        "hip": 53,
+        "rise": 27,
+        "outseam": 100
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "rise": 1,
+        "outseam": 1
+      },
+      "measurements": {
+        "waist": 70,
+        "hip": 106,
+        "rise": 27,
+        "outseam": 100
+      },
+      "source_url": "https://trueshop.us/collections/new/products/sportline-wide-leg-jeans-washed-black",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Product-specific chart; mid-rise; source identifies flat half-circumferences and doubling; waistband edge-to-edge unstretched; widest hip (approximately 8 cm above crotch). cm table. Body must use compatible landmarks. US storefront. Women classification from product description; size guide shows both male and female models."
+    },
+    {
+      "chart_id": "v5-true-sportline-washed-black",
+      "product_id": "v5-true-sportline-washed-black",
+      "brand": "True",
+      "gender": "women",
+      "category": "pants",
+      "market": "US",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "S",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 37,
+        "hip": 55,
+        "rise": 28,
+        "outseam": 101
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "rise": 1,
+        "outseam": 1
+      },
+      "measurements": {
+        "waist": 74,
+        "hip": 110,
+        "rise": 28,
+        "outseam": 101
+      },
+      "source_url": "https://trueshop.us/collections/new/products/sportline-wide-leg-jeans-washed-black",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Product-specific chart; mid-rise; source identifies flat half-circumferences and doubling; waistband edge-to-edge unstretched; widest hip (approximately 8 cm above crotch). cm table. Body must use compatible landmarks. US storefront. Women classification from product description; size guide shows both male and female models."
+    },
+    {
+      "chart_id": "v5-true-sportline-washed-black",
+      "product_id": "v5-true-sportline-washed-black",
+      "brand": "True",
+      "gender": "women",
+      "category": "pants",
+      "market": "US",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "M",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 39,
+        "hip": 57,
+        "rise": 29,
+        "outseam": 102
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "rise": 1,
+        "outseam": 1
+      },
+      "measurements": {
+        "waist": 78,
+        "hip": 114,
+        "rise": 29,
+        "outseam": 102
+      },
+      "source_url": "https://trueshop.us/collections/new/products/sportline-wide-leg-jeans-washed-black",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Product-specific chart; mid-rise; source identifies flat half-circumferences and doubling; waistband edge-to-edge unstretched; widest hip (approximately 8 cm above crotch). cm table. Body must use compatible landmarks. US storefront. Women classification from product description; size guide shows both male and female models."
+    },
+    {
+      "chart_id": "v5-true-sportline-washed-black",
+      "product_id": "v5-true-sportline-washed-black",
+      "brand": "True",
+      "gender": "women",
+      "category": "pants",
+      "market": "US",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "L",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 43,
+        "hip": 61,
+        "rise": 31,
+        "outseam": 104
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "rise": 1,
+        "outseam": 1
+      },
+      "measurements": {
+        "waist": 86,
+        "hip": 122,
+        "rise": 31,
+        "outseam": 104
+      },
+      "source_url": "https://trueshop.us/collections/new/products/sportline-wide-leg-jeans-washed-black",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Product-specific chart; mid-rise; source identifies flat half-circumferences and doubling; waistband edge-to-edge unstretched; widest hip (approximately 8 cm above crotch). cm table. Body must use compatible landmarks. US storefront. Women classification from product description; size guide shows both male and female models."
+    },
+    {
+      "chart_id": "v5-true-sportline-washed-black",
+      "product_id": "v5-true-sportline-washed-black",
+      "brand": "True",
+      "gender": "women",
+      "category": "pants",
+      "market": "US",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "XL",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 45,
+        "hip": 63,
+        "rise": 34,
+        "outseam": 105
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "rise": 1,
+        "outseam": 1
+      },
+      "measurements": {
+        "waist": 90,
+        "hip": 126,
+        "rise": 34,
+        "outseam": 105
+      },
+      "source_url": "https://trueshop.us/collections/new/products/sportline-wide-leg-jeans-washed-black",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Product-specific chart; mid-rise; source identifies flat half-circumferences and doubling; waistband edge-to-edge unstretched; widest hip (approximately 8 cm above crotch). cm table. Body must use compatible landmarks. US storefront. Women classification from product description; size guide shows both male and female models."
+    },
+    {
+      "chart_id": "v5-true-sportline-washed-black",
+      "product_id": "v5-true-sportline-washed-black",
+      "brand": "True",
+      "gender": "women",
+      "category": "pants",
+      "market": "US",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "XXL",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 47,
+        "hip": 65,
+        "rise": 37,
+        "outseam": 106
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "rise": 1,
+        "outseam": 1
+      },
+      "measurements": {
+        "waist": 94,
+        "hip": 130,
+        "rise": 37,
+        "outseam": 106
+      },
+      "source_url": "https://trueshop.us/collections/new/products/sportline-wide-leg-jeans-washed-black",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Product-specific chart; mid-rise; source identifies flat half-circumferences and doubling; waistband edge-to-edge unstretched; widest hip (approximately 8 cm above crotch). cm table. Body must use compatible landmarks. US storefront. Women classification from product description; size guide shows both male and female models."
+    },
+    {
+      "chart_id": "v5-kotn-memphis-light-wash",
+      "product_id": "v5-kotn-memphis-light-wash",
+      "brand": "Kotn",
+      "gender": "men",
+      "category": "pants",
+      "market": "US",
+      "size_system": "numeric",
+      "scope": "product_page",
+      "size": "28",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 37,
+        "hip": 51,
+        "rise": 28.5,
+        "inseam": 81
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "rise": 1,
+        "inseam": 1
+      },
+      "measurements": {
+        "waist": 74,
+        "hip": 102,
+        "rise": 28.5,
+        "inseam": 81
+      },
+      "source_url": "https://kotn.com/products/men-s-memphis-denim-in-light-wash?variant=41901188415571",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Mid-rise; waist measured flat at waistband top; source labels Low Hip but explicitly defines it as widest hip, hence canonical hip mapping; chart cm and flat half-width. Front rise and inseam linear. Fabric & Care composition used (85/15); marketing description says organic cotton. Product variant chart has 81 cm inseam, product describes 32 inch, compatible rounding. Confirm local binding."
+    },
+    {
+      "chart_id": "v5-kotn-memphis-light-wash",
+      "product_id": "v5-kotn-memphis-light-wash",
+      "brand": "Kotn",
+      "gender": "men",
+      "category": "pants",
+      "market": "US",
+      "size_system": "numeric",
+      "scope": "product_page",
+      "size": "29",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 38.5,
+        "hip": 52.5,
+        "rise": 29,
+        "inseam": 81
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "rise": 1,
+        "inseam": 1
+      },
+      "measurements": {
+        "waist": 77.0,
+        "hip": 105.0,
+        "rise": 29,
+        "inseam": 81
+      },
+      "source_url": "https://kotn.com/products/men-s-memphis-denim-in-light-wash?variant=41901188415571",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Mid-rise; waist measured flat at waistband top; source labels Low Hip but explicitly defines it as widest hip, hence canonical hip mapping; chart cm and flat half-width. Front rise and inseam linear. Fabric & Care composition used (85/15); marketing description says organic cotton. Product variant chart has 81 cm inseam, product describes 32 inch, compatible rounding. Confirm local binding."
+    },
+    {
+      "chart_id": "v5-kotn-memphis-light-wash",
+      "product_id": "v5-kotn-memphis-light-wash",
+      "brand": "Kotn",
+      "gender": "men",
+      "category": "pants",
+      "market": "US",
+      "size_system": "numeric",
+      "scope": "product_page",
+      "size": "30",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 40,
+        "hip": 54,
+        "rise": 29.5,
+        "inseam": 81
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "rise": 1,
+        "inseam": 1
+      },
+      "measurements": {
+        "waist": 80,
+        "hip": 108,
+        "rise": 29.5,
+        "inseam": 81
+      },
+      "source_url": "https://kotn.com/products/men-s-memphis-denim-in-light-wash?variant=41901188415571",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Mid-rise; waist measured flat at waistband top; source labels Low Hip but explicitly defines it as widest hip, hence canonical hip mapping; chart cm and flat half-width. Front rise and inseam linear. Fabric & Care composition used (85/15); marketing description says organic cotton. Product variant chart has 81 cm inseam, product describes 32 inch, compatible rounding. Confirm local binding."
+    },
+    {
+      "chart_id": "v5-kotn-memphis-light-wash",
+      "product_id": "v5-kotn-memphis-light-wash",
+      "brand": "Kotn",
+      "gender": "men",
+      "category": "pants",
+      "market": "US",
+      "size_system": "numeric",
+      "scope": "product_page",
+      "size": "32",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 43,
+        "hip": 57,
+        "rise": 30.5,
+        "inseam": 81
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "rise": 1,
+        "inseam": 1
+      },
+      "measurements": {
+        "waist": 86,
+        "hip": 114,
+        "rise": 30.5,
+        "inseam": 81
+      },
+      "source_url": "https://kotn.com/products/men-s-memphis-denim-in-light-wash?variant=41901188415571",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Mid-rise; waist measured flat at waistband top; source labels Low Hip but explicitly defines it as widest hip, hence canonical hip mapping; chart cm and flat half-width. Front rise and inseam linear. Fabric & Care composition used (85/15); marketing description says organic cotton. Product variant chart has 81 cm inseam, product describes 32 inch, compatible rounding. Confirm local binding."
+    },
+    {
+      "chart_id": "v5-kotn-memphis-light-wash",
+      "product_id": "v5-kotn-memphis-light-wash",
+      "brand": "Kotn",
+      "gender": "men",
+      "category": "pants",
+      "market": "US",
+      "size_system": "numeric",
+      "scope": "product_page",
+      "size": "34",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 46,
+        "hip": 60,
+        "rise": 31.5,
+        "inseam": 81
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "rise": 1,
+        "inseam": 1
+      },
+      "measurements": {
+        "waist": 92,
+        "hip": 120,
+        "rise": 31.5,
+        "inseam": 81
+      },
+      "source_url": "https://kotn.com/products/men-s-memphis-denim-in-light-wash?variant=41901188415571",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Mid-rise; waist measured flat at waistband top; source labels Low Hip but explicitly defines it as widest hip, hence canonical hip mapping; chart cm and flat half-width. Front rise and inseam linear. Fabric & Care composition used (85/15); marketing description says organic cotton. Product variant chart has 81 cm inseam, product describes 32 inch, compatible rounding. Confirm local binding."
+    },
+    {
+      "chart_id": "v5-kotn-memphis-light-wash",
+      "product_id": "v5-kotn-memphis-light-wash",
+      "brand": "Kotn",
+      "gender": "men",
+      "category": "pants",
+      "market": "US",
+      "size_system": "numeric",
+      "scope": "product_page",
+      "size": "36",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 49,
+        "hip": 63,
+        "rise": 32.5,
+        "inseam": 81
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "rise": 1,
+        "inseam": 1
+      },
+      "measurements": {
+        "waist": 98,
+        "hip": 126,
+        "rise": 32.5,
+        "inseam": 81
+      },
+      "source_url": "https://kotn.com/products/men-s-memphis-denim-in-light-wash?variant=41901188415571",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Mid-rise; waist measured flat at waistband top; source labels Low Hip but explicitly defines it as widest hip, hence canonical hip mapping; chart cm and flat half-width. Front rise and inseam linear. Fabric & Care composition used (85/15); marketing description says organic cotton. Product variant chart has 81 cm inseam, product describes 32 inch, compatible rounding. Confirm local binding."
+    },
+    {
+      "chart_id": "v5-kotn-memphis-light-wash",
+      "product_id": "v5-kotn-memphis-light-wash",
+      "brand": "Kotn",
+      "gender": "men",
+      "category": "pants",
+      "market": "US",
+      "size_system": "numeric",
+      "scope": "product_page",
+      "size": "38",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 52,
+        "hip": 66,
+        "rise": 33.5,
+        "inseam": 81
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "rise": 1,
+        "inseam": 1
+      },
+      "measurements": {
+        "waist": 104,
+        "hip": 132,
+        "rise": 33.5,
+        "inseam": 81
+      },
+      "source_url": "https://kotn.com/products/men-s-memphis-denim-in-light-wash?variant=41901188415571",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Mid-rise; waist measured flat at waistband top; source labels Low Hip but explicitly defines it as widest hip, hence canonical hip mapping; chart cm and flat half-width. Front rise and inseam linear. Fabric & Care composition used (85/15); marketing description says organic cotton. Product variant chart has 81 cm inseam, product describes 32 inch, compatible rounding. Confirm local binding."
+    },
+    {
+      "chart_id": "v5-kotn-memphis-light-wash",
+      "product_id": "v5-kotn-memphis-light-wash",
+      "brand": "Kotn",
+      "gender": "men",
+      "category": "pants",
+      "market": "US",
+      "size_system": "numeric",
+      "scope": "product_page",
+      "size": "40",
+      "unit": "cm",
+      "measurement_kind": "garment_flat",
+      "raw": {
+        "waist": 55,
+        "hip": 69,
+        "rise": 34.5,
+        "inseam": 81
+      },
+      "multipliers": {
+        "waist": 2,
+        "hip": 2,
+        "rise": 1,
+        "inseam": 1
+      },
+      "measurements": {
+        "waist": 110,
+        "hip": 138,
+        "rise": 34.5,
+        "inseam": 81
+      },
+      "source_url": "https://kotn.com/products/men-s-memphis-denim-in-light-wash?variant=41901188415571",
+      "fit_ready": false,
+      "is_estimated": false,
+      "verification": "pending",
+      "note": "Mid-rise; waist measured flat at waistband top; source labels Low Hip but explicitly defines it as widest hip, hence canonical hip mapping; chart cm and flat half-width. Front rise and inseam linear. Fabric & Care composition used (85/15); marketing description says organic cotton. Product variant chart has 81 cm inseam, product describes 32 inch, compatible rounding. Confirm local binding."
+    },
+    {
+      "chart_id": "demo-v4-docas-sm001-1",
+      "product_id": "demo-v4-docas-sm001-1",
+      "brand": "DOCAS",
+      "category": "shirt",
+      "gender": "men",
+      "market": "VN",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "S",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 96.0,
+        "shoulder": 42.0,
+        "waist": 91.0
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 96.0,
+        "shoulder": 42.0,
+        "waist": 91.0
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-sm001-1",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-docas-sm001-1",
+      "product_id": "demo-v4-docas-sm001-1",
+      "brand": "DOCAS",
+      "category": "shirt",
+      "gender": "men",
+      "market": "VN",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "M",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 99.0,
+        "shoulder": 43.0,
+        "waist": 94.0
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 99.0,
+        "shoulder": 43.0,
+        "waist": 94.0
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-sm001-1",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-docas-sm001-1",
+      "product_id": "demo-v4-docas-sm001-1",
+      "brand": "DOCAS",
+      "category": "shirt",
+      "gender": "men",
+      "market": "VN",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "L",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 102.0,
+        "shoulder": 44.0,
+        "waist": 97.0
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 102.0,
+        "shoulder": 44.0,
+        "waist": 97.0
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-sm001-1",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-docas-sm001-1",
+      "product_id": "demo-v4-docas-sm001-1",
+      "brand": "DOCAS",
+      "category": "shirt",
+      "gender": "men",
+      "market": "VN",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "XL",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 105.0,
+        "shoulder": 45.0,
+        "waist": 100.0
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 105.0,
+        "shoulder": 45.0,
+        "waist": 100.0
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-sm001-1",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-docas-jk013-1",
+      "product_id": "demo-v4-docas-jk013-1",
+      "brand": "DOCAS",
+      "category": "jacket",
+      "gender": "men",
+      "market": "VN",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "M",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 101.0,
+        "shoulder": 42.0,
+        "waist": 90.0
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 101.0,
+        "shoulder": 42.0,
+        "waist": 90.0
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-jk013-1",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-docas-jk013-1",
+      "product_id": "demo-v4-docas-jk013-1",
+      "brand": "DOCAS",
+      "category": "jacket",
+      "gender": "men",
+      "market": "VN",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "L",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 105.0,
+        "shoulder": 43.0,
+        "waist": 93.5
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 105.0,
+        "shoulder": 43.0,
+        "waist": 93.5
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-jk013-1",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-docas-jk013-1",
+      "product_id": "demo-v4-docas-jk013-1",
+      "brand": "DOCAS",
+      "category": "jacket",
+      "gender": "men",
+      "market": "VN",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "XL",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 109.0,
+        "shoulder": 44.0,
+        "waist": 97.0
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 109.0,
+        "shoulder": 44.0,
+        "waist": 97.0
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-jk013-1",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-aylora-striped-tee",
+      "product_id": "demo-v4-aylora-striped-tee",
+      "brand": "Aylora",
+      "category": "tshirt",
+      "gender": "women",
+      "market": "DEMO",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "S",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 79.0,
+        "shoulder": 36.0,
+        "waist": 65.0
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 79.0,
+        "shoulder": 36.0,
+        "waist": 65.0
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-aylora-striped-tee",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-aylora-striped-tee",
+      "product_id": "demo-v4-aylora-striped-tee",
+      "brand": "Aylora",
+      "category": "tshirt",
+      "gender": "women",
+      "market": "DEMO",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "M",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 83.0,
+        "shoulder": 37.0,
+        "waist": 69.0
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 83.0,
+        "shoulder": 37.0,
+        "waist": 69.0
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-aylora-striped-tee",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-aylora-striped-tee",
+      "product_id": "demo-v4-aylora-striped-tee",
+      "brand": "Aylora",
+      "category": "tshirt",
+      "gender": "women",
+      "market": "DEMO",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "L",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 89.0,
+        "shoulder": 38.0,
+        "waist": 75.0
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 89.0,
+        "shoulder": 38.0,
+        "waist": 75.0
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-aylora-striped-tee",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-aylora-striped-tee",
+      "product_id": "demo-v4-aylora-striped-tee",
+      "brand": "Aylora",
+      "category": "tshirt",
+      "gender": "women",
+      "market": "DEMO",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "XL",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 95.0,
+        "shoulder": 39.0,
+        "waist": 81.0
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 95.0,
+        "shoulder": 39.0,
+        "waist": 81.0
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-aylora-striped-tee",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-albino-ksh1017",
+      "product_id": "demo-v4-albino-ksh1017",
+      "brand": "Albino Lifestyle",
+      "category": "shirt",
+      "gender": "men",
+      "market": "IN",
+      "size_system": "source_label",
+      "scope": "product_page",
+      "size": "S(36)",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 101.6,
+        "shoulder": 44.45,
+        "waist": 96.52
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 101.6,
+        "shoulder": 44.45,
+        "waist": 96.52
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-albino-ksh1017",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-albino-ksh1017",
+      "product_id": "demo-v4-albino-ksh1017",
+      "brand": "Albino Lifestyle",
+      "category": "shirt",
+      "gender": "men",
+      "market": "IN",
+      "size_system": "source_label",
+      "scope": "product_page",
+      "size": "M(38)",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 106.68,
+        "shoulder": 45.72,
+        "waist": 101.6
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 106.68,
+        "shoulder": 45.72,
+        "waist": 101.6
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-albino-ksh1017",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-albino-ksh1017",
+      "product_id": "demo-v4-albino-ksh1017",
+      "brand": "Albino Lifestyle",
+      "category": "shirt",
+      "gender": "men",
+      "market": "IN",
+      "size_system": "source_label",
+      "scope": "product_page",
+      "size": "L(40)",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 111.76,
+        "shoulder": 46.99,
+        "waist": 106.68
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 111.76,
+        "shoulder": 46.99,
+        "waist": 106.68
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-albino-ksh1017",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-albino-ksh1017",
+      "product_id": "demo-v4-albino-ksh1017",
+      "brand": "Albino Lifestyle",
+      "category": "shirt",
+      "gender": "men",
+      "market": "IN",
+      "size_system": "source_label",
+      "scope": "product_page",
+      "size": "XL(42)",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 116.84,
+        "shoulder": 48.26,
+        "waist": 111.76
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 116.84,
+        "shoulder": 48.26,
+        "waist": 111.76
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-albino-ksh1017",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-albino-ksh1017",
+      "product_id": "demo-v4-albino-ksh1017",
+      "brand": "Albino Lifestyle",
+      "category": "shirt",
+      "gender": "men",
+      "market": "IN",
+      "size_system": "source_label",
+      "scope": "product_page",
+      "size": "XXL(44)",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 121.92,
+        "shoulder": 49.53,
+        "waist": 116.84
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 121.92,
+        "shoulder": 49.53,
+        "waist": 116.84
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-albino-ksh1017",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-albino-ksh1017",
+      "product_id": "demo-v4-albino-ksh1017",
+      "brand": "Albino Lifestyle",
+      "category": "shirt",
+      "gender": "men",
+      "market": "IN",
+      "size_system": "source_label",
+      "scope": "product_page",
+      "size": "XXXL(46)",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 127.0,
+        "shoulder": 50.8,
+        "waist": 121.92
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 127.0,
+        "shoulder": 50.8,
+        "waist": 121.92
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-albino-ksh1017",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-albino-ksh1017",
+      "product_id": "demo-v4-albino-ksh1017",
+      "brand": "Albino Lifestyle",
+      "category": "shirt",
+      "gender": "men",
+      "market": "IN",
+      "size_system": "source_label",
+      "scope": "product_page",
+      "size": "4XL(48)",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 132.08,
+        "shoulder": 52.07,
+        "waist": 127.0
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 132.08,
+        "shoulder": 52.07,
+        "waist": 127.0
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-albino-ksh1017",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-albino-ksh1017",
+      "product_id": "demo-v4-albino-ksh1017",
+      "brand": "Albino Lifestyle",
+      "category": "shirt",
+      "gender": "men",
+      "market": "IN",
+      "size_system": "source_label",
+      "scope": "product_page",
+      "size": "5XL(50)",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 137.16,
+        "shoulder": 53.34,
+        "waist": 132.08
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 137.16,
+        "shoulder": 53.34,
+        "waist": 132.08
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-albino-ksh1017",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-propercloth-j0040",
+      "product_id": "demo-v4-propercloth-j0040",
+      "brand": "Proper Cloth",
+      "category": "jacket",
+      "gender": "men",
+      "market": "US",
+      "size_system": "source_label",
+      "scope": "product_page",
+      "size": "36R",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 102.87,
+        "shoulder": 44.45,
+        "waist": 90.17
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 102.87,
+        "shoulder": 44.45,
+        "waist": 90.17
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-propercloth-j0040",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-propercloth-j0040",
+      "product_id": "demo-v4-propercloth-j0040",
+      "brand": "Proper Cloth",
+      "category": "jacket",
+      "gender": "men",
+      "market": "US",
+      "size_system": "source_label",
+      "scope": "product_page",
+      "size": "38R",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 106.68,
+        "shoulder": 45.09,
+        "waist": 93.98
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 106.68,
+        "shoulder": 45.09,
+        "waist": 93.98
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-propercloth-j0040",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-propercloth-j0040",
+      "product_id": "demo-v4-propercloth-j0040",
+      "brand": "Proper Cloth",
+      "category": "jacket",
+      "gender": "men",
+      "market": "US",
+      "size_system": "source_label",
+      "scope": "product_page",
+      "size": "40R",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 109.22,
+        "shoulder": 45.72,
+        "waist": 97.79
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 109.22,
+        "shoulder": 45.72,
+        "waist": 97.79
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-propercloth-j0040",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-propercloth-j0040",
+      "product_id": "demo-v4-propercloth-j0040",
+      "brand": "Proper Cloth",
+      "category": "jacket",
+      "gender": "men",
+      "market": "US",
+      "size_system": "source_label",
+      "scope": "product_page",
+      "size": "42R",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 113.03,
+        "shoulder": 46.99,
+        "waist": 101.6
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 113.03,
+        "shoulder": 46.99,
+        "waist": 101.6
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-propercloth-j0040",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-propercloth-j0040",
+      "product_id": "demo-v4-propercloth-j0040",
+      "brand": "Proper Cloth",
+      "category": "jacket",
+      "gender": "men",
+      "market": "US",
+      "size_system": "source_label",
+      "scope": "product_page",
+      "size": "44R",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 116.84,
+        "shoulder": 48.26,
+        "waist": 105.41
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 116.84,
+        "shoulder": 48.26,
+        "waist": 105.41
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-propercloth-j0040",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-propercloth-j0040",
+      "product_id": "demo-v4-propercloth-j0040",
+      "brand": "Proper Cloth",
+      "category": "jacket",
+      "gender": "men",
+      "market": "US",
+      "size_system": "source_label",
+      "scope": "product_page",
+      "size": "46R",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 121.92,
+        "shoulder": 49.53,
+        "waist": 109.22
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 121.92,
+        "shoulder": 49.53,
+        "waist": 109.22
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-propercloth-j0040",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-docas-pl01",
+      "product_id": "demo-v4-docas-pl01",
+      "brand": "DOCAS",
+      "category": "tshirt",
+      "gender": "men",
+      "market": "VN",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "M",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 100.0,
+        "shoulder": 44.0,
+        "waist": 96.0
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 100.0,
+        "shoulder": 44.0,
+        "waist": 96.0
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-pl01",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-docas-pl01",
+      "product_id": "demo-v4-docas-pl01",
+      "brand": "DOCAS",
+      "category": "tshirt",
+      "gender": "men",
+      "market": "VN",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "L",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 104.0,
+        "shoulder": 45.0,
+        "waist": 100.0
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 104.0,
+        "shoulder": 45.0,
+        "waist": 100.0
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-pl01",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-docas-pl01",
+      "product_id": "demo-v4-docas-pl01",
+      "brand": "DOCAS",
+      "category": "tshirt",
+      "gender": "men",
+      "market": "VN",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "XL",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 108.0,
+        "shoulder": 46.0,
+        "waist": 104.0
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 108.0,
+        "shoulder": 46.0,
+        "waist": 104.0
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-pl01",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-docas-pl01",
+      "product_id": "demo-v4-docas-pl01",
+      "brand": "DOCAS",
+      "category": "tshirt",
+      "gender": "men",
+      "market": "VN",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "XXL",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 112.0,
+        "shoulder": 47.0,
+        "waist": 108.0
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 112.0,
+        "shoulder": 47.0,
+        "waist": 108.0
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-docas-pl01",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-serathinan-kl7523403",
+      "product_id": "demo-v4-serathinan-kl7523403",
+      "brand": "SERATHINAN",
+      "category": "jacket",
+      "gender": "women",
+      "market": "US",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "S",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 103.99,
+        "shoulder": 42.01,
+        "waist": 92.99
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 103.99,
+        "shoulder": 42.01,
+        "waist": 92.99
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-serathinan-kl7523403",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-serathinan-kl7523403",
+      "product_id": "demo-v4-serathinan-kl7523403",
+      "brand": "SERATHINAN",
+      "category": "jacket",
+      "gender": "women",
+      "market": "US",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "M",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 108.0,
+        "shoulder": 43.0,
+        "waist": 97.0
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 108.0,
+        "shoulder": 43.0,
+        "waist": 97.0
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-serathinan-kl7523403",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-v4-serathinan-kl7523403",
+      "product_id": "demo-v4-serathinan-kl7523403",
+      "brand": "SERATHINAN",
+      "category": "jacket",
+      "gender": "women",
+      "market": "US",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "L",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 111.99,
+        "shoulder": 43.99,
+        "waist": 100.99
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 111.99,
+        "shoulder": 43.99,
+        "waist": 100.99
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-v4-serathinan-kl7523403",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "reference_value_demo_protocol_assumed",
+        "shoulder": "reference_value_demo_protocol_assumed",
+        "waist": "reference_value_demo_protocol_assumed"
+      }
+    },
+    {
+      "chart_id": "demo-TSZ709",
+      "product_id": "demo-TSZ709",
+      "brand": "Coolmate",
+      "category": "tshirt",
+      "gender": "men",
+      "market": "VN",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "S",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 96,
+        "shoulder": 42,
+        "waist": 90
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 96,
+        "shoulder": 42,
+        "waist": 90
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-TSZ709",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "synthetic",
+        "shoulder": "synthetic",
+        "waist": "synthetic"
+      }
+    },
+    {
+      "chart_id": "demo-TSZ709",
+      "product_id": "demo-TSZ709",
+      "brand": "Coolmate",
+      "category": "tshirt",
+      "gender": "men",
+      "market": "VN",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "M",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 100,
+        "shoulder": 43,
+        "waist": 94
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 100,
+        "shoulder": 43,
+        "waist": 94
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-TSZ709",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "synthetic",
+        "shoulder": "synthetic",
+        "waist": "synthetic"
+      }
+    },
+    {
+      "chart_id": "demo-TSZ709",
+      "product_id": "demo-TSZ709",
+      "brand": "Coolmate",
+      "category": "tshirt",
+      "gender": "men",
+      "market": "VN",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "L",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 104,
+        "shoulder": 44,
+        "waist": 98
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 104,
+        "shoulder": 44,
+        "waist": 98
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-TSZ709",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "synthetic",
+        "shoulder": "synthetic",
+        "waist": "synthetic"
+      }
+    },
+    {
+      "chart_id": "demo-TSZ709",
+      "product_id": "demo-TSZ709",
+      "brand": "Coolmate",
+      "category": "tshirt",
+      "gender": "men",
+      "market": "VN",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "XL",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 108,
+        "shoulder": 45,
+        "waist": 102
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 108,
+        "shoulder": 45,
+        "waist": 102
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-TSZ709",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "synthetic",
+        "shoulder": "synthetic",
+        "waist": "synthetic"
+      }
+    },
+    {
+      "chart_id": "demo-TSZ709",
+      "product_id": "demo-TSZ709",
+      "brand": "Coolmate",
+      "category": "tshirt",
+      "gender": "men",
+      "market": "VN",
+      "size_system": "alpha",
+      "scope": "product_page",
+      "size": "XXL",
+      "unit": "cm",
+      "measurement_kind": "garment",
+      "raw": {
+        "bust": 112,
+        "shoulder": 46,
+        "waist": 106
+      },
+      "multipliers": {
+        "bust": 1,
+        "shoulder": 1,
+        "waist": 1
+      },
+      "measurements": {
+        "bust": 112,
+        "shoulder": 46,
+        "waist": 106
+      },
+      "source_url": "https://example.invalid/fit-demo/demo-TSZ709",
+      "fit_ready": false,
+      "is_estimated": true,
+      "verification": "pending",
+      "note": "DEMO only; canonical positions assumed",
+      "measurement_origins": {
+        "bust": "synthetic",
+        "shoulder": "synthetic",
+        "waist": "synthetic"
+      }
+    }
+  ],
+  "size_measurements": [],
+  "fabric_properties": [],
+  "fit_observations": []
+}
+

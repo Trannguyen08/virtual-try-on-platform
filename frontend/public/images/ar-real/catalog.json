@@ -1,0 +1,162 @@
+[
+  {
+    "id": "real-royal-blue",
+    "name": "Áo Thun Xanh Royal Thật",
+    "color": "Xanh Royal",
+    "hexColor": "#066bc3",
+    "tag": "Ảnh Thật 100%",
+    "imageUrl": "/images/ar-real/real-royal-blue.png",
+    "anchors": {
+      "collarDip": [
+        0.483,
+        0.274
+      ],
+      "shoulderLeft": [
+        0.2513,
+        0.293
+      ],
+      "shoulderRight": [
+        0.7474,
+        0.293
+      ],
+      "torsoLeftX": 0.2513,
+      "torsoRightX": 0.7474,
+      "armpitY": 0.455,
+      "restSleeveAngleDeg": 20.0,
+      "bounds": {
+        "minX": 0.1198,
+        "maxX": 0.8802,
+        "minY": 0.2129,
+        "maxY": 0.7861
+      }
+    }
+  },
+  {
+    "id": "real-crimson",
+    "name": "Áo Kẻ Caro Đỏ Xanh",
+    "color": "Caro Đỏ Xanh",
+    "hexColor": "#c0412e",
+    "tag": "Nổi Bật",
+    "imageUrl": "/images/ar-real/real-crimson.png",
+    "anchors": {
+      "collarDip": [
+        0.504,
+        0.376
+      ],
+      "shoulderLeft": [
+        0.2956,
+        0.3672
+      ],
+      "shoulderRight": [
+        0.7031,
+        0.3672
+      ],
+      "torsoLeftX": 0.2956,
+      "torsoRightX": 0.7031,
+      "armpitY": 0.495,
+      "restSleeveAngleDeg": 38.0,
+      "bounds": {
+        "minX": 0.0768,
+        "maxX": 0.9206,
+        "minY": 0.3164,
+        "maxY": 0.6855
+      }
+    }
+  },
+  {
+    "id": "real-pastel-sky",
+    "name": "Áo Thun Xanh Pastel Gân",
+    "color": "Xanh Pastel",
+    "hexColor": "#b8dcf2",
+    "tag": "Thanh Lịch",
+    "imageUrl": "/images/ar-real/real-pastel-sky.png",
+    "anchors": {
+      "collarDip": [
+        0.491,
+        0.332
+      ],
+      "shoulderLeft": [
+        0.3099,
+        0.3516
+      ],
+      "shoulderRight": [
+        0.6849,
+        0.3516
+      ],
+      "torsoLeftX": 0.3099,
+      "torsoRightX": 0.6849,
+      "armpitY": 0.51,
+      "restSleeveAngleDeg": 24.0,
+      "bounds": {
+        "minX": 0.2005,
+        "maxX": 0.7982,
+        "minY": 0.2969,
+        "maxY": 0.6914
+      }
+    }
+  },
+  {
+    "id": "real-sage-mint",
+    "name": "Áo Thun Xanh Cổ Vịt",
+    "color": "Xanh Cổ Vịt",
+    "hexColor": "#045156",
+    "tag": "Mới",
+    "imageUrl": "/images/ar-real/real-sage-mint.png",
+    "anchors": {
+      "collarDip": [
+        0.482,
+        0.294
+      ],
+      "shoulderLeft": [
+        0.2422,
+        0.3086
+      ],
+      "shoulderRight": [
+        0.7565,
+        0.3086
+      ],
+      "torsoLeftX": 0.2422,
+      "torsoRightX": 0.7565,
+      "armpitY": 0.455,
+      "restSleeveAngleDeg": 38.0,
+      "bounds": {
+        "minX": 0.0469,
+        "maxX": 0.9492,
+        "minY": 0.2363,
+        "maxY": 0.7549
+      }
+    }
+  },
+  {
+    "id": "real-warm-sand",
+    "name": "Áo Thun Be Kem Ấm",
+    "color": "Be Kem",
+    "hexColor": "#f2eadb",
+    "tag": "Basic",
+    "imageUrl": "/images/ar-real/real-warm-sand.png",
+    "anchors": {
+      "collarDip": [
+        0.4975,
+        0.354
+      ],
+      "shoulderLeft": [
+        0.3268,
+        0.3652
+      ],
+      "shoulderRight": [
+        0.6719,
+        0.3652
+      ],
+      "torsoLeftX": 0.3268,
+      "torsoRightX": 0.6719,
+      "armpitY": 0.505,
+      "restSleeveAngleDeg": 22.0,
+      "bounds": {
+        "minX": 0.207,
+        "maxX": 0.7943,
+        "minY": 0.3135,
+        "maxY": 0.6836
+      }
+    }
+  }
+]

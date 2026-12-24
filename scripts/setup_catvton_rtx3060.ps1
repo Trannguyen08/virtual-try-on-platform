@@ -1,0 +1,43 @@
+# Setup script for Local CatVTON AI Virtual Try-On on NVIDIA RTX 3060 (6GB VRAM)
+# Run inside repository root:
+#   powershell -ExecutionPolicy Bypass -File scripts/setup_catvton_rtx3060.ps1
+
+$ErrorActionPreference = "Stop"
+
+Write-Host "=== [1/4] Checking .venv Python 3.11 ===" -ForegroundColor Cyan
+$venvPy = ".\.venv\Scripts\python.exe"
+if (-not (Test-Path $venvPy)) {
+    Write-Error "Khong tim thay .venv\Scripts\python.exe! Hay kich hoat hoac tao .venv Python 3.11 truoc."
+    exit 1
+}
+& $venvPy --version
+
+Write-Host "`n=== [2/4] Installing PyTorch CUDA 12.4 for RTX 3060 ===" -ForegroundColor Cyan
+& $venvPy -m pip install --upgrade pip
+& $venvPy -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+
+Write-Host "`n=== [3/4] Installing CatVTON dependencies (diffusers 0.29.2, accelerate, transformers) ===" -ForegroundColor Cyan
+& $venvPy -m pip install "diffusers==0.29.2" "accelerate==0.31.0" "transformers==4.43.3" "huggingface_hub>=0.24.0" "safetensors" "einops" "pillow" "opencv-python" "scipy" "fvcore"
+
+Write-Host "`n=== [4/4] Cloning official CatVTON code from HuggingFace Space into external/CatVTON ===" -ForegroundColor Cyan
+New-Item -ItemType Directory -Force -Path "external" | Out-Null
+if (Test-Path "external\CatVTON") {
+    if (-not (Test-Path "external\CatVTON\model\pipeline.py")) {
+        Remove-Item -Recurse -Force "external\CatVTON"
+    }
+}
+if (-not (Test-Path "external\CatVTON\model\pipeline.py")) {
+    $env:GIT_LFS_SKIP_SMUDGE = "1"
+    git clone --depth 1 https://huggingface.co/spaces/zhengchong/CatVTON external\CatVTON
+} else {
+    Write-Host "external\CatVTON already exists and is valid, skipping clone." -ForegroundColor Yellow
+}
+
+if (-not (Test-Path "external\CatVTON\model\pipeline.py")) {
+    Write-Error "Khong tim thay external\CatVTON\model\pipeline.py sau khi clone!"
+    exit 1
+}
+
+Write-Host "`n=== Verification ===" -ForegroundColor Green
+& $venvPy -c "import torch, diffusers; print('PyTorch:', torch.__version__, '| CUDA:', torch.cuda.is_available(), '| GPU:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'N/A', '| diffusers:', diffusers.__version__)"
+Write-Host "`nHoan tat! Bay gio hay khoi dong lai Backend FastAPI de bat tinh nang Mac That AI tren RTX 3060." -ForegroundColor Green
