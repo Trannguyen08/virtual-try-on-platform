@@ -15,6 +15,7 @@ export interface ArVtonStatus {
   catvton_repo_present: boolean;
   catvton_repo_dir: string;
   setup_script: string;
+  license?: string;
 }
 
 export interface ArVtonResult {

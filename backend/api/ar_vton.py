@@ -32,7 +32,7 @@ async def run_ar_ai_tryon(
     garment_id: Annotated[str | None, Form()] = None,
     garment_image: Annotated[UploadFile | None, File()] = None,
     cloth_mask: Annotated[UploadFile | None, File()] = None,
-    num_steps: Annotated[int, Form(ge=10, le=40)] = 18,
+    num_steps: Annotated[int, Form(ge=12, le=40)] = 24,
     seed: Annotated[int, Form()] = 42,
 ) -> SuccessResponse[dict]:
     """Run local CatVTON AI virtual try-on from a webcam snapshot on RTX 3060."""
