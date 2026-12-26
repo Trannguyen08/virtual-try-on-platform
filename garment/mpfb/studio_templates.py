@@ -2,8 +2,8 @@
 
 The four native MHCLO shells provide body binding and UVs. These bounded
 design edits preserve their topology, skin weights and natural fitted volume.
-The selected size remains authoritative for Fit AI, while the display uses a
-small visual grade instead of forcing every chart circumference onto the mesh.
+The selected size remains authoritative for Fit AI. Display shape depends on
+the family and body binding, and is invariant across sizes.
 """
 
 from math import isfinite
@@ -47,12 +47,12 @@ UPPER_TEMPLATES = {
 # Waist, hip, thigh, knee and opening widths relative to the fitted pants
 # shell. The ends of a leg are deliberately different for each silhouette.
 PANTS_TEMPLATES = {
-    'skinny': (1.01, 1.01, 1.015, .96, .90),
-    'straight': (1.02, 1.04, 1.065, 1.08, 1.10),
-    'wide-leg': (1.03, 1.09, 1.16, 1.28, 1.34),
-    'tapered': (1.02, 1.08, 1.13, 1.045, .95),
-    'cargo': (1.03, 1.08, 1.13, 1.10, 1.065),
-    'jogger': (1.02, 1.07, 1.11, 1.025, .875),
+    'skinny': (1.01, 1.01, 1.015, .93, .86),
+    'straight': (1.02, 1.04, 1.07, 1.10, 1.12),
+    'wide-leg': (1.03, 1.09, 1.20, 1.36, 1.45),
+    'tapered': (1.02, 1.10, 1.15, 1.04, .93),
+    'cargo': (1.03, 1.12, 1.18, 1.17, 1.15),
+    'jogger': (1.02, 1.09, 1.14, 1.02, .80),
 }
 
 
@@ -65,14 +65,36 @@ def template_profile(product, size):
     profiles = PANTS_TEMPLATES if category == 'pants' else UPPER_TEMPLATES.get(category)
     if profiles is None or design not in profiles:
         raise ValueError(f'Unsupported visual garment template: {category}/{design}')
-    size_length = product['generation_chart'][size].get('garment_length')
-    base_length = product['generation_chart'].get('M', {}).get('garment_length')
-    length_grade_m = (max(-.045, min(.055, (size_length-base_length) * .015))
-                      if category != 'pants' and size_length and base_length else 0.0)
     return {'category': category, 'design': design,
-            'size': size, 'grade': VISUAL_SIZE_GRADE[size],
-            'length_grade_m': length_grade_m,
-            'controls': profiles[design], 'mode': 'illustrative_template_v1'}
+            'size': size, 'grade': 1.0, 'length_grade_m': 0.0,
+            'controls': profiles[design], 'mode': 'parametric_family_v2',
+            'shape': family_shape(category, design)}
+
+
+def family_shape(category, design):
+    """Stable design controls in metres, applied after native body binding."""
+    shapes = {
+        'slim-fit': (.002, .000, .97, .00),
+        'regular-crew': (.009, .004, 1.00, .00),
+        'oversized-drop-shoulder': (.020, .025, 1.12, .00),
+        'v-neck': (.009, .004, 1.00, .065),
+        'raglan': (.012, .012, 1.04, .00),
+        'longline': (.014, .010, 1.03, .00),
+        'oxford-long-sleeve': (.012, .004, 1.02, .00),
+        'short-sleeve': (.014, .006, .60, .00),
+        'cuban-collar': (.020, .015, .56, .025),
+        'mandarin-collar': (.013, .004, 1.00, .00),
+        'oversized': (.024, .022, 1.08, .00),
+        'bomber': (.026, .014, 1.03, .00),
+        'denim': (.022, .009, 1.02, .00),
+        'hoodie': (.030, .021, 1.08, .00),
+        'blazer': (.024, .006, 1.00, .00),
+        'cardigan': (.023, .013, 1.02, .00),
+        'windbreaker': (.028, .018, 1.06, .00),
+    }
+    volume, drop, sleeve, neck = shapes.get(design, (0., 0., 1., 0.))
+    return dict(volume_m=volume, shoulder_drop_m=drop, sleeve_length=sleeve,
+                neckline_drop_m=neck, outer_clearance_m=.008 if category == 'jacket' else 0.)
 
 
 def _smoothstep(value):
@@ -109,6 +131,10 @@ def apply_visual_template(mesh, profile):
         raise ValueError('Garment template has no usable vertical span')
     grade = profile['grade']
     if profile['category'] == 'pants':
+        leg_centers = {}
+        for side in (-1, 1):
+            ankle = [p.x for p in coords if side*p.x > 0 and p.z < bottom+span*.12]
+            leg_centers[side] = (min(ankle)+max(ankle))/2 if ankle else side*.105
         waist, hip, thigh, knee, hem = profile['controls']
         controls = ((.03, hem), (.43, knee), (.67, thigh),
                     (.83, hip), (.95, waist))
@@ -118,7 +144,7 @@ def apply_visual_template(mesh, profile):
             # Below the crotch each leg grows around its own centre. Around
             # the pelvis both legs share one centre, keeping the crotch seam.
             leg_weight = 1.0-_smoothstep((h-.67)/.16)
-            center_x = (1 if original.x >= 0 else -1) * .105 * leg_weight
+            center_x = leg_centers[1 if original.x >= 0 else -1] * leg_weight
             vertex.co.x = center_x + (original.x-center_x)*factor
             vertex.co.y = original.y*factor
             vertex.co.z = top-(top-original.z)*(1+(grade-1)*.20)
@@ -185,6 +211,25 @@ def apply_visual_template(mesh, profile):
                 vertex.co.y += (1 if original.y >= 0 else -1)*.004*shoulder
             drape = (1-_smoothstep((h-.10)/.66))*(1-arm)
             vertex.co.z -= (length_delta+profile['length_grade_m'])*drape
+    if profile['category'] != 'pants':
+        shape = profile.get('shape', family_shape(profile['category'], profile['design']))
+        for vertex, original in zip(mesh.data.vertices, coords):
+            h = (original.z-hem)/torso_span
+            arm = _sleeve_weight(original.x, h)
+            torso = (1-arm) * (1-_smoothstep((h-.85)/.12))
+            # Signed depth creates ease instead of copying the body's contours.
+            vertex.co.y += (1 if original.y >= 0 else -1) * shape['volume_m'] * torso
+            shoulder = _smoothstep((abs(original.x)-.10)/.15) * _smoothstep((h-.65)/.2)
+            vertex.co.z -= shape['shoulder_drop_m'] * shoulder
+            if arm:
+                anchor = .18 if original.x >= 0 else -.18
+                length_factor = 1+(shape['sleeve_length']-1)*arm
+                vertex.co.x = anchor + (vertex.co.x-anchor) * length_factor
+                vertex.co.z = neck-.10 + (vertex.co.z-(neck-.10))*length_factor
+            # Deform the existing neck rim; never delete faces to cut an opening.
+            front = _smoothstep((-original.y)/.04)
+            center = 1-_smoothstep(abs(original.x)/.10)
+            vertex.co.z -= shape['neckline_drop_m'] * front * center * _smoothstep((h-.80)/.18)
     if any(not all(isfinite(value) for value in vertex.co)
            for vertex in mesh.data.vertices):
         raise ValueError('Non-finite visual template geometry')

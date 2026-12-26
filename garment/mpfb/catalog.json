@@ -534,13 +534,13 @@
         "XXL"
       ],
       "assets": [
-        "toigo_basic_tucked_t-shirt"
+        "elvs_crude_t-shirt_male"
       ],
       "license": "CC0",
-      "source": "VTO Studio authored synthetic collection",
-      "thumbnail_url": "/images/makehuman/toigo_basic_tucked_t-shirt.png",
-      "author": "MargaretToigo",
-      "thumbnail_source": "https://static.makehumancommunity.org/assets/assetpacks/toigo_basic_tucked_t-shirt.png",
+      "source": "https://static.makehumancommunity.org/assets/assetpacks/shirts01.html",
+      "thumbnail_url": "/images/makehuman/elvs_crude_t-shirt_male.png",
+      "author": "Elvaerwyn",
+      "thumbnail_source": "https://static.makehumancommunity.org/assets/assetpacks/elvs_crude_t-shirt_male.png",
       "strict_assets": true,
       "approximation": true
     },
@@ -606,13 +606,13 @@
         "XXL"
       ],
       "assets": [
-        "toigo_basic_tucked_t-shirt"
+        "elvs_crude_t-shirt_male"
       ],
       "license": "CC0",
-      "source": "VTO Studio authored synthetic collection",
-      "thumbnail_url": "/images/makehuman/toigo_basic_tucked_t-shirt.png",
-      "author": "MargaretToigo",
-      "thumbnail_source": "https://static.makehumancommunity.org/assets/assetpacks/toigo_basic_tucked_t-shirt.png",
+      "source": "https://static.makehumancommunity.org/assets/assetpacks/shirts01.html",
+      "thumbnail_url": "/images/makehuman/elvs_crude_t-shirt_male.png",
+      "author": "Elvaerwyn",
+      "thumbnail_source": "https://static.makehumancommunity.org/assets/assetpacks/elvs_crude_t-shirt_male.png",
       "strict_assets": true,
       "approximation": true
     },
@@ -621,8 +621,8 @@
       "name": "Shirt Oxford Long Sleeve",
       "category": "shirt",
       "gender": "unisex",
-      "author": "MargaretToigo",
-      "license": "CC0",
+      "author": "Elvaerwyn",
+      "license": "CC-BY",
       "engine": "mhclo",
       "sizes": [
         "XS",
@@ -633,22 +633,21 @@
         "XXL"
       ],
       "assets": [
-        "toigo_fisherman_sweater"
+        "elvs_male_shirt_untucked_bd1"
       ],
-      "source": "VTO Studio authored synthetic collection",
+      "source": "https://static.makehumancommunity.org/assets/assetpacks/shirts02.html",
       "collection": "makehuman-20",
-      "thumbnail_url": "/images/makehuman/toigo_fisherman_sweater.png",
-      "thumbnail_source": "https://static.makehumancommunity.org/assets/assetpacks/toigo_fisherman_sweater.png",
+      "thumbnail_url": "/images/makehuman/namuhekam_male_polo_shirt.png",
       "strict_assets": true,
-      "approximation": true
+      "approximation": false
     },
     {
       "id": "studio-shirt-slim-fit",
       "name": "Shirt Slim Fit",
       "category": "shirt",
       "gender": "unisex",
-      "author": "MargaretToigo",
-      "license": "CC0",
+      "author": "Elvaerwyn",
+      "license": "CC-BY",
       "engine": "mhclo",
       "sizes": [
         "XS",
@@ -659,14 +658,13 @@
         "XXL"
       ],
       "assets": [
-        "toigo_fisherman_sweater"
+        "elvs_male_shirt_untucked_bd1"
       ],
-      "source": "VTO Studio authored synthetic collection",
+      "source": "https://static.makehumancommunity.org/assets/assetpacks/shirts02.html",
       "collection": "makehuman-20",
-      "thumbnail_url": "/images/makehuman/toigo_fisherman_sweater.png",
-      "thumbnail_source": "https://static.makehumancommunity.org/assets/assetpacks/toigo_fisherman_sweater.png",
+      "thumbnail_url": "/images/makehuman/namuhekam_male_polo_shirt.png",
       "strict_assets": true,
-      "approximation": true
+      "approximation": false
     },
     {
       "id": "studio-shirt-short-sleeve",
@@ -725,8 +723,8 @@
       "name": "Shirt Mandarin Collar",
       "category": "shirt",
       "gender": "unisex",
-      "author": "MargaretToigo",
-      "license": "CC0",
+      "author": "Elvaerwyn",
+      "license": "CC-BY",
       "engine": "mhclo",
       "sizes": [
         "XS",
@@ -737,12 +735,12 @@
         "XXL"
       ],
       "assets": [
-        "toigo_fisherman_sweater"
+        "elvs_male_boho_top1"
       ],
-      "source": "VTO Studio authored synthetic collection",
+      "source": "https://static.makehumancommunity.org/assets/assetpacks/shirts02.html",
       "collection": "makehuman-20",
-      "thumbnail_url": "/images/makehuman/toigo_fisherman_sweater.png",
-      "thumbnail_source": "https://static.makehumancommunity.org/assets/assetpacks/toigo_fisherman_sweater.png",
+      "thumbnail_url": "/images/makehuman/elvs_male_boho_top1.png",
+      "thumbnail_source": "https://static.makehumancommunity.org/assets/assetpacks/elvs_male_boho_top1.png",
       "strict_assets": true,
       "approximation": true
     },
@@ -751,8 +749,8 @@
       "name": "Shirt Oversized",
       "category": "shirt",
       "gender": "unisex",
-      "author": "MargaretToigo",
-      "license": "CC0",
+      "author": "Elvaerwyn",
+      "license": "CC-BY",
       "engine": "mhclo",
       "sizes": [
         "XS",
@@ -763,12 +761,11 @@
         "XXL"
       ],
       "assets": [
-        "toigo_fisherman_sweater"
+        "elvs_male_shirt_untucked_bd1"
       ],
-      "source": "VTO Studio authored synthetic collection",
+      "source": "https://static.makehumancommunity.org/assets/assetpacks/shirts02.html",
       "collection": "makehuman-20",
-      "thumbnail_url": "/images/makehuman/toigo_fisherman_sweater.png",
-      "thumbnail_source": "https://static.makehumancommunity.org/assets/assetpacks/toigo_fisherman_sweater.png",
+      "thumbnail_url": "/images/makehuman/namuhekam_male_polo_shirt.png",
       "strict_assets": true,
       "approximation": true
     },
@@ -776,7 +773,7 @@
       "id": "studio-jacket-bomber",
       "name": "Jacket Bomber",
       "category": "jacket",
-      "gender": "womenswear",
+      "gender": "unisex",
       "sizes": [
         "XS",
         "S",
@@ -787,21 +784,20 @@
       ],
       "engine": "mhclo",
       "assets": [
-        "toigo_fisherman_sweater"
+        "mindfront_knitted_sweater_02"
       ],
       "approximation": true,
-      "license": "CC0",
-      "source": "VTO Studio authored synthetic collection",
-      "author": "MargaretToigo",
+      "license": "CC-BY-4.0",
+      "source": "https://static.makehumancommunity.org/assets/assetpacks/shirts02.html",
+      "author": "Mindfront",
       "thumbnail_url": "/images/makehuman/toigo_fisherman_sweater.png",
-      "thumbnail_source": "https://static.makehumancommunity.org/assets/assetpacks/toigo_fisherman_sweater.png",
       "strict_assets": true
     },
     {
       "id": "studio-jacket-denim",
       "name": "Jacket Denim",
       "category": "jacket",
-      "gender": "womenswear",
+      "gender": "unisex",
       "sizes": [
         "XS",
         "S",
@@ -812,21 +808,20 @@
       ],
       "engine": "mhclo",
       "assets": [
-        "toigo_fisherman_sweater"
+        "elvs_male_shirt_untucked_bd1"
       ],
-      "approximation": true,
-      "license": "CC0",
-      "source": "VTO Studio authored synthetic collection",
-      "author": "MargaretToigo",
-      "thumbnail_url": "/images/makehuman/toigo_fisherman_sweater.png",
-      "thumbnail_source": "https://static.makehumancommunity.org/assets/assetpacks/toigo_fisherman_sweater.png",
+      "approximation": false,
+      "license": "CC-BY",
+      "source": "https://static.makehumancommunity.org/assets/assetpacks/shirts02.html",
+      "author": "Elvaerwyn",
+      "thumbnail_url": "/images/makehuman/toigo_basic_tucked_t-shirt.png",
       "strict_assets": true
     },
     {
       "id": "studio-jacket-hoodie",
       "name": "Jacket Hoodie",
       "category": "jacket",
-      "gender": "womenswear",
+      "gender": "unisex",
       "sizes": [
         "XS",
         "S",
@@ -837,21 +832,20 @@
       ],
       "engine": "mhclo",
       "assets": [
-        "toigo_fisherman_sweater"
+        "mindfront_knitted_sweater_02"
       ],
-      "approximation": true,
-      "license": "CC0",
-      "source": "VTO Studio authored synthetic collection",
-      "author": "MargaretToigo",
-      "thumbnail_url": "/images/makehuman/toigo_fisherman_sweater.png",
-      "thumbnail_source": "https://static.makehumancommunity.org/assets/assetpacks/toigo_fisherman_sweater.png",
+      "approximation": false,
+      "license": "CC-BY",
+      "source": "https://static.makehumancommunity.org/assets/assetpacks/shirts02.html",
+      "author": "Elvaerwyn",
+      "thumbnail_url": "/images/makehuman/ladieshoodiedown1.png",
       "strict_assets": true
     },
     {
       "id": "studio-jacket-blazer",
       "name": "Jacket Blazer",
       "category": "jacket",
-      "gender": "womenswear",
+      "gender": "unisex",
       "sizes": [
         "XS",
         "S",
@@ -862,21 +856,20 @@
       ],
       "engine": "mhclo",
       "assets": [
-        "toigo_fisherman_sweater"
+        "mindfront_knitted_sweater_02"
       ],
       "approximation": true,
-      "license": "CC0",
-      "source": "VTO Studio authored synthetic collection",
-      "author": "MargaretToigo",
+      "license": "CC-BY",
+      "source": "https://static.makehumancommunity.org/assets/assetpacks/shirts02.html",
+      "author": "Elvaerwyn",
       "thumbnail_url": "/images/makehuman/toigo_fisherman_sweater.png",
-      "thumbnail_source": "https://static.makehumancommunity.org/assets/assetpacks/toigo_fisherman_sweater.png",
       "strict_assets": true
     },
     {
       "id": "studio-jacket-cardigan",
       "name": "Jacket Cardigan",
       "category": "jacket",
-      "gender": "womenswear",
+      "gender": "unisex",
       "sizes": [
         "XS",
         "S",
@@ -887,21 +880,20 @@
       ],
       "engine": "mhclo",
       "assets": [
-        "toigo_fisherman_sweater"
+        "mindfront_knitted_sweater_02"
       ],
-      "approximation": true,
-      "license": "CC0",
-      "source": "VTO Studio authored synthetic collection",
-      "author": "MargaretToigo",
+      "approximation": false,
+      "license": "CC-BY-4.0",
+      "source": "https://static.makehumancommunity.org/assets/assetpacks/shirts02.html",
+      "author": "Mindfront",
       "thumbnail_url": "/images/makehuman/toigo_fisherman_sweater.png",
-      "thumbnail_source": "https://static.makehumancommunity.org/assets/assetpacks/toigo_fisherman_sweater.png",
       "strict_assets": true
     },
     {
       "id": "studio-jacket-windbreaker",
       "name": "Jacket Windbreaker",
       "category": "jacket",
-      "gender": "womenswear",
+      "gender": "unisex",
       "sizes": [
         "XS",
         "S",
@@ -912,14 +904,13 @@
       ],
       "engine": "mhclo",
       "assets": [
-        "toigo_fisherman_sweater"
+        "mindfront_knitted_sweater_02"
       ],
       "approximation": true,
-      "license": "CC0",
-      "source": "VTO Studio authored synthetic collection",
-      "author": "MargaretToigo",
+      "license": "CC-BY-4.0",
+      "source": "https://static.makehumancommunity.org/assets/assetpacks/shirts02.html",
+      "author": "Mindfront",
       "thumbnail_url": "/images/makehuman/toigo_fisherman_sweater.png",
-      "thumbnail_source": "https://static.makehumancommunity.org/assets/assetpacks/toigo_fisherman_sweater.png",
       "strict_assets": true
     },
     {
@@ -1001,8 +992,8 @@
       "name": "Pants Straight",
       "category": "pants",
       "gender": "unisex",
-      "author": "MargaretToigo",
-      "license": "CC0",
+      "author": "Mindfront",
+      "license": "CC-BY-4.0",
       "engine": "mhclo",
       "sizes": [
         "XS",
@@ -1013,22 +1004,21 @@
         "XXL"
       ],
       "assets": [
-        "toigo_wool_pants"
+        "mindfront_male_trousers_2"
       ],
-      "source": "VTO Studio authored synthetic collection",
+      "source": "https://static.makehumancommunity.org/assets/assetpacks/pants02.html",
       "collection": "makehuman-20",
-      "thumbnail_url": "/images/makehuman/toigo_wool_pants.png",
-      "thumbnail_source": "https://static.makehumancommunity.org/assets/assetpacks/toigo_wool_pants.png",
+      "thumbnail_url": "/images/makehuman/mindfront_male_trousers_2.png",
       "strict_assets": true,
-      "approximation": true
+      "approximation": false
     },
     {
       "id": "studio-pants-wide-leg",
       "name": "Pants Wide Leg",
       "category": "pants",
       "gender": "unisex",
-      "author": "MargaretToigo",
-      "license": "CC0",
+      "author": "Elvaerwyn",
+      "license": "CC-BY",
       "engine": "mhclo",
       "sizes": [
         "XS",
@@ -1039,22 +1029,21 @@
         "XXL"
       ],
       "assets": [
-        "toigo_wool_pants"
+        "elvs_jeans_bootcut"
       ],
-      "source": "VTO Studio authored synthetic collection",
+      "source": "https://static.makehumancommunity.org/assets/assetpacks/pants02.html",
       "collection": "makehuman-20",
-      "thumbnail_url": "/images/makehuman/toigo_wool_pants.png",
-      "thumbnail_source": "https://static.makehumancommunity.org/assets/assetpacks/toigo_wool_pants.png",
+      "thumbnail_url": "/images/makehuman/elvs_jeans_bootcut.png",
       "strict_assets": true,
-      "approximation": true
+      "approximation": false
     },
     {
       "id": "studio-pants-tapered",
       "name": "Pants Tapered",
       "category": "pants",
       "gender": "unisex",
-      "author": "MargaretToigo",
-      "license": "CC0",
+      "author": "punkduck",
+      "license": "CC-BY-4.0",
       "engine": "mhclo",
       "sizes": [
         "XS",
@@ -1065,21 +1054,20 @@
         "XXL"
       ],
       "assets": [
-        "toigo_wool_pants"
+        "punkduck_male_classic_jeans"
       ],
-      "source": "VTO Studio authored synthetic collection",
+      "source": "https://static.makehumancommunity.org/assets/assetpacks/pants02.html",
       "collection": "makehuman-20",
-      "thumbnail_url": "/images/makehuman/toigo_wool_pants.png",
-      "thumbnail_source": "https://static.makehumancommunity.org/assets/assetpacks/toigo_wool_pants.png",
+      "thumbnail_url": "/images/makehuman/elvs_jeans_straight_leg.png",
       "strict_assets": true,
-      "approximation": true
+      "approximation": false
     },
     {
       "id": "studio-pants-cargo",
       "name": "Pants Cargo",
       "category": "pants",
       "gender": "unisex",
-      "author": "MargaretToigo",
+      "author": "Cortu",
       "license": "CC0",
       "engine": "mhclo",
       "sizes": [
@@ -1091,14 +1079,14 @@
         "XXL"
       ],
       "assets": [
-        "toigo_wool_pants"
+        "cortu_cargo_pants"
       ],
-      "source": "VTO Studio authored synthetic collection",
+      "source": "https://static.makehumancommunity.org/assets/assetpacks/pants01.html",
       "collection": "makehuman-20",
-      "thumbnail_url": "/images/makehuman/toigo_wool_pants.png",
-      "thumbnail_source": "https://static.makehumancommunity.org/assets/assetpacks/toigo_wool_pants.png",
+      "thumbnail_url": "/images/makehuman/cortu_cargo_pants.png",
+      "thumbnail_source": "https://static.makehumancommunity.org/assets/assetpacks/cortu_cargo_pants.png",
       "strict_assets": true,
-      "approximation": true
+      "approximation": false
     },
     {
       "id": "studio-pants-jogger",
@@ -1117,14 +1105,13 @@
         "XXL"
       ],
       "assets": [
-        "toigo_wool_pants"
+        "toigo_harem_pants"
       ],
-      "source": "VTO Studio authored synthetic collection",
+      "source": "https://static.makehumancommunity.org/assets/assetpacks/pants01.html",
       "collection": "makehuman-20",
-      "thumbnail_url": "/images/makehuman/toigo_wool_pants.png",
-      "thumbnail_source": "https://static.makehumancommunity.org/assets/assetpacks/toigo_wool_pants.png",
+      "thumbnail_url": "/images/makehuman/toigo_harem_pants.png",
       "strict_assets": true,
-      "approximation": true
+      "approximation": false
     }
   ]
 }

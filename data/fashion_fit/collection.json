@@ -3249,7 +3249,8 @@
       "visual_material": {
         "roughness": 0.7,
         "metallic": 0,
-        "color_space": "srgb_photo_reference"
+        "color_space": "srgb_photo_reference",
+        "texture_asset": "images/textures/short-sleeve-resort.png"
       },
       "garment_asset": "assets/studio-shirt-short-sleeve/M.glb",
       "image_asset": "/images/fashion-fit/photos/studio-shirt-short-sleeve.webp",
@@ -4588,7 +4589,7 @@
       "colors": [
         {
           "name": "Xanh petrol",
-          "hex": "#455956"
+          "hex": "#3f4c3e"
         }
       ],
       "size_chart": {
@@ -4733,8 +4734,8 @@
         "measurement_method": "synthetic_demo",
         "source_reference": "https://example.invalid/fit-demo/fabric/jacket",
         "fiber_composition": {
-          "wool": 70,
-          "polyester": 30
+          "polyester": 85,
+          "cotton": 15
         },
         "composition_source": "demo_synthetic",
         "construction": "woven",
@@ -4988,7 +4989,7 @@
       "colors": [
         {
           "name": "Xanh denim",
-          "hex": "#527c9c"
+          "hex": "#4b7396"
         }
       ],
       "size_chart": {
@@ -5376,7 +5377,7 @@
       "colors": [
         {
           "name": "Đen wash",
-          "hex": "#292c33"
+          "hex": "#2a2d33"
         }
       ],
       "size_chart": {
@@ -5538,7 +5539,19 @@
       "visual_material": {
         "roughness": 0.7,
         "metallic": 0,
-        "color_space": "srgb_photo_reference"
+        "color_space": "srgb_photo_reference",
+        "print_reference": {
+          "path": "frontend/public/images/fashion-fit/photos/studio-jacket-hoodie.webp",
+          "crop_px": [
+            224,
+            415,
+            590,
+            622
+          ],
+          "unmirror": false,
+          "provenance": "catalog_chest_flame_graphic_crop",
+          "ink_threshold": 0.38
+        }
       },
       "garment_asset": "assets/studio-jacket-hoodie/M.glb",
       "image_asset": "/images/fashion-fit/photos/studio-jacket-hoodie.webp",
@@ -5780,7 +5793,7 @@
       "colors": [
         {
           "name": "Xanh navy",
-          "hex": "#294565"
+          "hex": "#2c4d73"
         }
       ],
       "size_chart": {
@@ -6564,7 +6577,7 @@
       "colors": [
         {
           "name": "Xanh lá",
-          "hex": "#17795c"
+          "hex": "#007a5a"
         }
       ],
       "size_chart": {

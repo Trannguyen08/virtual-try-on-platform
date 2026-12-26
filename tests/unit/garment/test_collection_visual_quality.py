@@ -87,21 +87,19 @@ def test_all_collection_visual_templates_resolve_tc_gar_20():
     for product in products:
         small = template_profile(product, 'S')
         large = template_profile(product, 'XL')
-        assert small['grade'] < large['grade']
+        assert small['grade'] == large['grade'] == pytest.approx(1.)
         assert small['controls'] == large['controls']
-        if product['category'] != 'pants':
-            assert small['length_grade_m'] < large['length_grade_m']
+        assert small['length_grade_m'] == large['length_grade_m'] == pytest.approx(0.)
 
 
 def test_oxford_reuses_classic_shell_without_detached_details_tc_gar_21():
-    """Test Case ID: TC-GAR-21. Oxford and Denim skip unstable collar/pocket overlays."""
+    """Test Case ID: TC-GAR-21. Shared shells retain distinct design parameters."""
     products = {product['product_id']: product for product in
                 json.loads(collection_geometry.COLLECTION.read_text(encoding='utf8'))['products']}
     oxford = template_profile(products['studio-shirt-oxford-long-sleeve'], 'M')
     classic = template_profile(products['studio-shirt-slim-fit'], 'M')
     assert oxford['controls'] == classic['controls']
-    assert add_upper_details(None, 'oxford-long-sleeve', 'shirt') is None
-    assert add_upper_details(None, 'denim', 'jacket') is None
+    assert oxford['shape'] != classic['shape']
 
 
 def test_lowered_cuff_remains_sleeve_across_sizes_tc_gar_22():

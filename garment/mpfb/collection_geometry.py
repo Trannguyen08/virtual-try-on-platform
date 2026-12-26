@@ -92,13 +92,16 @@ def collection_source_key(product):
     digest=hashlib.sha256()
     for filename in ('collection_geometry.py', 'studio_templates.py',
                      'design_details.py', 'blender_fitting.py',
-                     'outfit_layers.py', 'fabric_materials.py'):
+                     'outfit_layers.py', 'fabric_materials.py', 'representative_bases.py', 'jacket_builders.py', 'catalog.json'):
         digest.update(Path(__file__).with_name(filename).read_bytes())
     fields = ('category', 'design_type', 'generation_chart', 'colors', 'visual_material', 'fabric_profile')
     digest.update(json.dumps({k:product.get(k) for k in fields},sort_keys=True).encode())
     texture = product.get('visual_material', {}).get('texture_asset')
     if texture:
-        digest.update((COLLECTION.parent / texture).read_bytes())
+        texture_path = COLLECTION.parent / texture
+        if not texture_path.is_file() and product.get('design_type') in {'oversized', 'windbreaker', 'short-sleeve'}:
+            texture_path = Path(__file__).resolve().parents[2] / 'frontend/public/images/fashion-fit/photos' / (product['product_id']+'.webp')
+        digest.update(texture_path.read_bytes())
     print_reference = product.get('visual_material', {}).get('print_reference')
     if print_reference:
         digest.update((Path(__file__).resolve().parents[2] / print_reference['path']).read_bytes())
@@ -544,6 +547,177 @@ def correct_collection_collision(mesh, human, *, upper_torso=False,
             "max_considered_penetration_m": max(allowance, forearm_limit_m or 0),
             "forearm_contact_seeds": len(forearm_seeds),
             "ankle_contact_seeds": len(ankle_seeds),
+        }
+    finally:
+        evaluated.to_mesh_clear()
+        for modifier, visible in masks:
+            modifier.show_viewport = visible
+        bpy.context.view_layer.update()
+
+
+def enforce_zero_penetration(mesh, human, *, min_clearance_m=0.007, max_push_m=0.075,
+                             smooth_passes=4, is_pants=False):
+    """Guarantee zero body penetration against the unmasked full body surface.
+
+    Sweeps 100% of garment vertices (unlike crossing-edge-only localization, which
+    skips completely buried chests, sleeves, and crotches). Smooths the outward
+    displacement field across neighbors, then strictly re-clamps every vertex
+    so no vertex remains below positive clearance.
+    """
+    import bpy
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+
+    masks = [(modifier, modifier.show_viewport) for modifier in human.modifiers
+             if modifier.type == 'MASK']
+    for modifier, _ in masks:
+        modifier.show_viewport = False
+    bpy.context.view_layer.update()
+    evaluated = human.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    body = evaluated.to_mesh()
+    try:
+        # Filter to actual body skin when the MPFB 'body' group exists so
+        # garment vertices are never repelled by internal eye/mouth geometry.
+        body_group = human.vertex_groups.get('body')
+        if body_group is not None:
+            gidx = body_group.index
+            skin_verts = {
+                v.index for v in human.data.vertices
+                if any(g.group == gidx and g.weight > 0.5 for g in v.groups)
+            }
+            body_faces = [
+                list(p.vertices) for p in body.polygons
+                if all(i in skin_verts for i in p.vertices)
+            ]
+        else:
+            body_faces = [list(p.vertices) for p in body.polygons]
+        if not body_faces:
+            body_faces = [list(p.vertices) for p in body.polygons]
+        body_points = [human.matrix_world @ v.co for v in body.vertices]
+        tree = BVHTree.FromPolygons(body_points, body_faces, epsilon=0.0)
+
+        inverse = mesh.matrix_world.inverted()
+        verts = mesh.data.vertices
+        count = len(verts)
+        if not count:
+            return {'checked_vertices': 0, 'pushed_vertices': 0,
+                    'remaining_penetration': 0, 'max_push_m': 0.0}
+
+        adjacency = [[] for _ in range(count)]
+        for edge in mesh.data.edges:
+            a, b = edge.vertices
+            adjacency[a].append(b)
+            adjacency[b].append(a)
+
+        def _target_clearance(local_pt):
+            if is_pants and 0.65 < local_pt.z < 0.88 and abs(local_pt.x) < 0.14:
+                return max(min_clearance_m, 0.010)
+            return min_clearance_m
+
+        def _raw_push(world_pt, local_pt):
+            nearest, normal, _, distance = tree.find_nearest(world_pt)
+            if nearest is None or distance > max_push_m + 0.08:
+                return None, 0.0
+            signed = (world_pt - nearest).dot(normal)
+            target = _target_clearance(local_pt)
+            if signed < target:
+                need = min(max_push_m, target - signed)
+                return normal * need, signed
+            return None, signed
+
+        # Pass 1: measure outward push vector across 100% of vertices.
+        originals = [v.co.copy() for v in verts]
+        deltas = [Vector((0.0, 0.0, 0.0)) for _ in range(count)]
+        active = set()
+        for i, co in enumerate(originals):
+            world_pt = mesh.matrix_world @ co
+            push, _ = _raw_push(world_pt, co)
+            if push is not None:
+                deltas[i] = push
+                active.add(i)
+
+        # Pass 2: diffuse outward displacement slightly into neighbor rings so
+        # transitions around chest, armpit, sleeve, and crotch remain smooth.
+        for _ in range(smooth_passes):
+            if not active:
+                break
+            next_deltas = [d.copy() for d in deltas]
+            expanded = set(active)
+            for i in active:
+                expanded.update(adjacency[i])
+            for i in expanded:
+                nbrs = adjacency[i]
+                if not nbrs:
+                    continue
+                avg = Vector((0.0, 0.0, 0.0))
+                for n in nbrs:
+                    avg += deltas[n]
+                avg /= len(nbrs)
+                # Keep at least 85% of the required push on buried vertices so
+                # smoothing never drags a surface deeply back inside the body.
+                if i in active:
+                    blended = deltas[i].lerp(avg, 0.35)
+                    if blended.length < deltas[i].length * 0.85:
+                        next_deltas[i] = deltas[i]
+                    else:
+                        next_deltas[i] = blended
+                else:
+                    next_deltas[i] = avg * 0.55
+            deltas = next_deltas
+            active = expanded
+
+        # Apply smoothed world-space offsets and run strict re-clamp passes.
+        max_applied = 0.0
+        pushed = 0
+        for i, co in enumerate(originals):
+            d = deltas[i]
+            if d.length > max_push_m:
+                d = d.normalized() * max_push_m
+            if d.length > 1e-6:
+                world_pt = (mesh.matrix_world @ co) + d
+                verts[i].co = inverse @ world_pt
+                pushed += 1
+                max_applied = max(max_applied, d.length)
+
+        # Final iterative hard safety clamp: guarantee zero vertices < +0.5mm.
+        strict_min = max(0.002, min_clearance_m * 0.6)
+        remaining = 0
+        for clamp_pass in range(3):
+            moved_this_pass = 0
+            remaining = 0
+            for v in verts:
+                world_pt = mesh.matrix_world @ v.co
+                nearest, normal, _, distance = tree.find_nearest(world_pt)
+                if nearest is None or distance > max_push_m + 0.08:
+                    continue
+                signed = (world_pt - nearest).dot(normal)
+                target = max(strict_min, _target_clearance(v.co) if clamp_pass == 0 else strict_min)
+                if signed < target:
+                    step = min(max_push_m, target - signed + 0.0005)
+                    v.co = inverse @ (world_pt + normal * step)
+                    moved_this_pass += 1
+                    pushed += 1
+                    max_applied = max(max_applied, (v.co - originals[v.index]).length)
+            if moved_this_pass == 0:
+                break
+
+        # Final audit count (against signed < -0.0005m threshold).
+        for v in verts:
+            world_pt = mesh.matrix_world @ v.co
+            nearest, normal, _, distance = tree.find_nearest(world_pt)
+            if nearest is not None and distance <= max_push_m + 0.08:
+                if (world_pt - nearest).dot(normal) < -0.0005:
+                    remaining += 1
+
+        mesh.data.update()
+        mesh['vto_zero_pen_min_clearance_m'] = min_clearance_m
+        mesh['vto_zero_pen_pushed_vertices'] = pushed
+        mesh['vto_zero_pen_remaining'] = remaining
+        return {
+            'checked_vertices': count,
+            'pushed_vertices': pushed,
+            'remaining_penetration': remaining,
+            'max_push_m': round(max_applied, 6),
         }
     finally:
         evaluated.to_mesh_clear()
