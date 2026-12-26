@@ -11,6 +11,16 @@ def own(request: Request, kind: str, identifier: str, user_id: str) -> None:
         session.add(ResourceOwnerRecord(resource_type=kind, resource_id=identifier, user_id=user_id))
 
 
+def own_or_verify(request: Request, kind: str, identifier: str, user_id: str) -> None:
+    """Idempotent ownership claim for cached job IDs; fails closed if owned by another user."""
+    with request.app.state.sessions.begin() as session:
+        row = session.get(ResourceOwnerRecord, (kind, identifier))
+        if row is None:
+            session.add(ResourceOwnerRecord(resource_type=kind, resource_id=identifier, user_id=user_id))
+        elif row.user_id != user_id:
+            raise AppException(404, "RESOURCE_NOT_FOUND", "Resource not found")
+
+
 def require_owner(request: Request, kind: str, identifier: str, user_id: str) -> None:
     with request.app.state.sessions() as session:
         row = session.get(ResourceOwnerRecord, (kind, identifier))

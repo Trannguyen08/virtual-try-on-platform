@@ -3,6 +3,7 @@
 These meshes are visualizations. They do not produce measured dimensions or fit scores.
 """
 
+import hashlib
 import json
 import logging
 import os
@@ -67,14 +68,111 @@ def find_blender_executable() -> str:
 class BlenderBodyJobs:
     def __init__(self, storage: StorageService | None = None) -> None:
         self._jobs: dict[str, dict] = {}
+        self._refit_cache: dict[str, str] = {}
         self._lock = RLock()
         self.storage = storage
+        self._load_refit_cache()
+
+    @staticmethod
+    def _cache_index_path() -> Path:
+        return OUTPUT / ".refit_cache.json"
+
+    def _load_refit_cache(self) -> None:
+        path = self._cache_index_path()
+        if not path.is_file():
+            return
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                self._refit_cache = {
+                    str(k): str(v) for k, v in data.items()
+                    if isinstance(k, str) and isinstance(v, str) and re.fullmatch(r"[a-f0-9]{32}", v)
+                }
+        except (OSError, ValueError):
+            self._refit_cache = {}
+
+    def _save_refit_cache(self) -> None:
+        try:
+            OUTPUT.mkdir(parents=True, exist_ok=True)
+            tmp = self._cache_index_path().with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(self._refit_cache, sort_keys=True), encoding="utf-8")
+            os.replace(tmp, self._cache_index_path())
+        except OSError:
+            logger.debug("Could not persist refit cache index")
+
+    @staticmethod
+    def _refit_cache_key(source_id: str | None, parameters: dict) -> str | None:
+        if not source_id:
+            return None
+        native_scene = OUTPUT / f"{source_id}.blend"
+        try:
+            stat = native_scene.stat()
+            body_sig = f"{stat.st_size}:{stat.st_mtime_ns}"
+        except OSError:
+            body_sig = "no_blend"
+        geom = parameters.get("geometry_spec") or {}
+        under = parameters.get("underlayer") or {}
+        sec_under = parameters.get("secondary_underlayer") or {}
+        payload = {
+            "v": 2,
+            "source_id": source_id,
+            "body_sig": body_sig,
+            "garment_id": parameters.get("garment_id"),
+            "category": parameters.get("category"),
+            "color_hex": parameters.get("color_hex"),
+            "product_id": parameters.get("product_id"),
+            "source_key": geom.get("source_key"),
+            "size": None if geom.get("collection_product") else parameters.get("size"),
+            "underlayer": {
+                "product_id": under.get("product_id"),
+                "source_key": (under.get("geometry_spec") or {}).get("source_key"),
+            } if under else None,
+            "secondary_underlayer": {
+                "product_id": sec_under.get("product_id"),
+                "source_key": (sec_under.get("geometry_spec") or {}).get("source_key"),
+            } if sec_under else None,
+        }
+        return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
+
+    def _lookup_cached_clothing(self, cache_key: str | None, source_id: str | None) -> dict | None:
+        if not cache_key:
+            return None
+        with self._lock:
+            cached_id = self._refit_cache.get(cache_key)
+        if not cached_id:
+            return None
+        glb_path = OUTPUT / f"{cached_id}.glb"
+        report_path = glb_path.with_suffix(".refit.json")
+        if not (glb_path.is_file() and glb_path.stat().st_size >= 100 and report_path.is_file()):
+            with self._lock:
+                self._refit_cache.pop(cache_key, None)
+            return None
+        try:
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        method = report.get("method", "blender_mpfb_refit")
+        job = {
+            "job_id": cached_id,
+            "body_id": None,
+            "action": "clothing",
+            "status": "completed",
+            "source_id": source_id,
+            "asset_url": f"/api/body-builder/assets/{cached_id}.glb",
+            "error": None,
+            "method": method,
+            "source": "module",
+        }
+        with self._lock:
+            self._jobs[cached_id] = job
+        return job.copy()
 
     def create(self, action: str, parameters: dict, source_id: str | None = None) -> dict:
         if source_id is not None:
             source = self.get(source_id)
             if source["status"] != "completed" or source["action"] != "body":
                 raise AppException(422, "BODY_NOT_READY", "Generate a body before adding clothing")
+        cache_key = None
         if action == "clothing":
             try:
                 garment_id = parameters.get("garment_id", "")
@@ -96,11 +194,17 @@ class BlenderBodyJobs:
                         )
             except GarmentConfigError as exc:
                 raise AppException(422, exc.code, str(exc)) from exc
+            cache_key = self._refit_cache_key(source_id, parameters)
+            cached = self._lookup_cached_clothing(cache_key, source_id)
+            if cached is not None:
+                return cached
         job_id = uuid4().hex
         job = {"job_id": job_id, "body_id": job_id if action == "body" else None,
                "action": action, "status": "pending",
                "source_id": source_id, "asset_url": None, "error": None,
                "method": None, "source": "mock"}
+        if cache_key:
+            parameters["_cache_key"] = cache_key
         with self._lock:
             if sum(item["status"] in {"pending", "running"} for item in self._jobs.values()) >= 2:
                 raise AppException(429, "BLENDER_BUSY", "Blender is busy; try again shortly")
@@ -258,6 +362,10 @@ class BlenderBodyJobs:
                     f"/api/assets/body-{job['body_id']}.glb" if is_body_job and self.storage is not None else asset_url
                 ),
                            method=method, source=source)
+                cache_key = parameters.get("_cache_key")
+                if job["action"] == "clothing" and cache_key and method in {"blender_mpfb_refit", "blender_gltf_reference"}:
+                    self._refit_cache[cache_key] = job_id
+                    self._save_refit_cache()
         except FileNotFoundError:
             logger.warning("Blender executable was not found for job %s", job_id)
             with self._lock:

@@ -11,7 +11,7 @@ import { BodyBuilderStep } from '../../components/tryon/BodyBuilderStep';
 import { BodyPhotoCapture } from '../../components/tryon/BodyPhotoCapture';
 import { OutfitLayer, OutfitViewer, FitZoneData, OutfitViewerHandle, ViewerAccessoryItem } from '../../components/tryon/OutfitViewer';
 import { Product } from '../../data/mockProducts';
-import { STUDIO_AR_KEY, type StudioArOutfit, type StudioArItem } from '../../utils/ar/studioOutfit';
+import { writeStudioArOutfit, type StudioArOutfit, type StudioArItem } from '../../utils/ar/studioOutfit';
 import { setProductImageFallback } from '../../data/garmentPresentation';
 import { TryOnHistoryItem } from '../../data/mockHistory';
 import { useGarmentProducts } from '../../hooks/useGarmentProducts';
@@ -22,7 +22,7 @@ import { evaluateStylePairing, StylePairingResult } from '../../utils/stylePairi
 import { PoseType } from '../../utils/poseEngine';
 import '../../styles/outfit.css';
 
-type Slot = 'top' | 'bottom' | 'dress' | 'shoes' | 'accessories';
+type Slot = 'top' | 'outerwear' | 'bottom' | 'dress' | 'shoes' | 'accessories';
 export type WardrobeCategory = 'top' | 'bottom' | 'dress' | 'outerwear' | 'shoes' | 'accessories';
 
 export interface WardrobeCategoryConfig {
@@ -37,7 +37,7 @@ export const WARDROBE_CATEGORIES: WardrobeCategoryConfig[] = [
   { id: 'top', slot: 'top', label: 'Tops', icon: '👕' },
   { id: 'bottom', slot: 'bottom', label: 'Bottoms', icon: '👖' },
   { id: 'dress', slot: 'dress', label: 'Dresses', icon: '👗' },
-  { id: 'outerwear', slot: 'top', label: 'Outerwear', icon: '🧥' },
+  { id: 'outerwear', slot: 'outerwear', label: 'Outerwear', icon: '🧥' },
   { id: 'shoes', slot: 'shoes', label: 'Shoes', icon: '👟' },
   { id: 'accessories', slot: 'accessories', label: 'Accessories', icon: '🧢' },
 ];
@@ -108,30 +108,49 @@ interface Applied { garmentJobId?: string; fit?: ProductFit; fitError?: string; 
 interface Pending { key: string; jobId: string; bodyId: string }
 type Choices = Partial<Record<Slot, Choice>>;
 type Results = Partial<Record<Slot, Applied>>;
-const SLOTS: Slot[] = ['top', 'bottom', 'dress', 'shoes', 'accessories'];
-const REFIT_CONTEXT_VERSION = 'outfit-drape-hem-v5';
+const SLOTS: Slot[] = ['top', 'outerwear', 'bottom', 'dress', 'shoes', 'accessories'];
+const REFIT_CONTEXT_VERSION = 'tops-v4-jackets-v9';
 
-function collectionUnderlayer(choices: Choices) {
+function collectionUnderlayer(choices: Choices, slot: Slot = 'top') {
+  if (slot === 'outerwear') {
+    const innerTop = choices.top;
+    if (innerTop?.product?.id.startsWith('studio-')) {
+      return { productId: innerTop.product.id, size: innerTop.size || 'M' };
+    }
+  }
   const bottom = choices.bottom;
-  if (!bottom?.product?.id.startsWith('studio-') || bottom.product.category !== 'pants') return undefined;
+  if (!bottom?.product?.id.startsWith('studio-')) return undefined;
   return { productId: bottom.product.id, size: bottom.size || 'M' };
+}
+
+function collectionSecondaryUnderlayer(choices: Choices, slot: Slot = 'top') {
+  if (slot !== 'outerwear') return undefined;
+  const innerTop = choices.top;
+  const bottom = choices.bottom;
+  if (innerTop?.product?.id.startsWith('studio-') && bottom?.product?.id.startsWith('studio-')) {
+    return { productId: bottom.product.id, size: bottom.size || 'M' };
+  }
+  return undefined;
 }
 
 function refitContext(slot: Slot, choices: Choices) {
   const product = choices[slot]?.product;
-  if (!product || !['top', 'bottom', 'dress'].includes(slot)) return undefined;
-  const underlayer = slot === 'top' ? collectionUnderlayer(choices) : undefined;
-  return `${REFIT_CONTEXT_VERSION}:${underlayer?.productId ?? ''}:${underlayer?.size ?? ''}`;
+  if (!product || !['top', 'outerwear', 'bottom', 'dress'].includes(slot)) return undefined;
+  const underlayer = ['top', 'outerwear'].includes(slot) ? collectionUnderlayer(choices, slot) : undefined;
+  const secondary = slot === 'outerwear' ? collectionSecondaryUnderlayer(choices, slot) : undefined;
+  return `${REFIT_CONTEXT_VERSION}:${underlayer?.productId ?? ''}:${secondary?.productId ?? ''}`;
 }
 const LABELS: Record<Slot, string> = {
   top: 'Áo',
+  outerwear: 'Áo khoác',
   bottom: 'Quần / chân váy',
   dress: 'Váy',
   shoes: 'Giày dép 3D',
   accessories: 'Phụ kiện 3D',
 };
 const TYPES: Record<Slot, { value: GarmentType; label: string; length: number }[]> = {
-  top: [{ value: 'tshirt', label: 'Áo thun', length: 70 }, { value: 'shirt', label: 'Áo sơ mi', length: 75 }, { value: 'jacket', label: 'Áo khoác', length: 68 }],
+  outerwear: [{ value: 'jacket', label: 'Áo khoác', length: 68 }],
+  top: [{ value: 'tshirt', label: 'Áo thun', length: 70 }, { value: 'shirt', label: 'Áo sơ mi', length: 75 }],
   bottom: [{ value: 'pants', label: 'Quần', length: 100 }, { value: 'skirt', label: 'Chân váy', length: 60 }],
   dress: [{ value: 'dress', label: 'Váy liền', length: 115 }],
   shoes: [{ value: 'auto', label: 'Giày sneaker / boots', length: 30 }],
@@ -140,6 +159,7 @@ const TYPES: Record<Slot, { value: GarmentType; label: string; length: number }[
 const BODY_KEY = 'tryon.mpfb.body_id';
 const OUTFIT_KEY = 'tryon.outfit.v1';
 const slotOf = (product: Product): Slot => {
+  if (product.category === 'jacket') return 'outerwear';
   if (product.category === 'pants') return 'bottom';
   if (product.category === 'dress') return 'dress';
   if ((product.category as string) === 'accessories') return 'accessories';
@@ -176,6 +196,12 @@ function readSaved(): { bodyId?: string; choices?: Choices; results?: Results; p
       }
       delete value.choices.dress;
       if (value.pending) delete value.pending.dress;
+    }
+    if (value?.choices?.top?.product?.category === 'jacket' || value?.choices?.top?.type === 'jacket') {
+      value.choices.outerwear = value.choices.top;
+      delete value.choices.top;
+      // Old results predate the separate layering context; rebuild on demand.
+      if (value.results) delete value.results.top;
     }
     return value && typeof value === 'object' ? value : {};
   } catch { return {}; }
@@ -295,7 +321,14 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
       let changed = false;
       const next = { ...previous };
       for (const slot of SLOTS) {
-        if (previous[slot] && previous[slot]?.choice?.key !== choices[slot]?.key) {
+        if (previous[slot]?.choice?.key !== choices[slot]?.key
+            && choices[slot]?.product && previous[slot]?.choice?.product?.id === choices[slot]?.product?.id
+            && previous[slot]?.fit) {
+          next[slot] = { ...previous[slot]!, fit: undefined, fitError: undefined };
+          changed = true;
+        }
+        if (previous[slot] && previous[slot]?.choice?.key !== choices[slot]?.key
+            && !(choices[slot]?.product && previous[slot]?.choice?.product?.id === choices[slot]?.product?.id)) {
           delete next[slot];
           changed = true;
         }
@@ -404,20 +437,23 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
 
     try {
       let newlyAppliedCount = 0;
-      const orderedSlots: Slot[] = ['bottom', 'top', 'dress', 'shoes', 'accessories'];
+      const orderedSlots: Slot[] = ['bottom', 'top', 'outerwear', 'dress', 'shoes', 'accessories'];
       for (const slot of orderedSlots) {
         const choice = requestedChoices[slot];
         if (!choice) continue;
         const existingResult = results[slot];
         const pairingContext = refitContext(slot, requestedChoices);
-        if (choice.key === existingResult?.key && pairingContext === existingResult.refitContext) {
+        if (existingResult && pairingContext === existingResult.refitContext
+            && (choice.key === existingResult.key || (choice.product?.id
+              && choice.product.id === existingResult.choice?.product?.id
+              && choice.size !== existingResult.choice?.size))) {
           // Reapplying the worn item refreshes its Fit assessment from the current API/data.
           if (slot !== 'shoes' && slot !== 'accessories') {
             setStatus(`Đang cập nhật đánh giá Fit cho ${choice.product?.name || LABELS[slot]}…`);
             const refreshedFit = await assessChoice(body.body_id || body.job_id, choice, controller.signal);
             if (!mounted.current || controller.signal.aborted) return;
-            setResults(previous => previous[slot] === existingResult ? {
-              ...previous, [slot]: { ...existingResult, fit: refreshedFit, fitError: undefined },
+            setResults(previous => previous[slot]?.layer.url === existingResult.layer.url ? {
+              ...previous, [slot]: { ...existingResult, key: choice.key, choice, fit: refreshedFit, fitError: undefined },
             } : previous);
             const historyEntry = historyStorage.getHistory().find(item =>
               item.productId === (choice.product?.id || choice.key)
@@ -474,6 +510,12 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
           const bodyId = body.body_id || body.job_id;
           const customTex = choice.product.customTextureUrl || (choice.product.isCustom ? choice.product.imageUrl : undefined);
           try {
+            const primaryUnderlayer = ['top', 'outerwear'].includes(slot)
+              ? collectionUnderlayer(requestedChoices, slot)
+              : undefined;
+            const secondaryUnderlayer = slot === 'outerwear'
+              ? collectionSecondaryUnderlayer(requestedChoices, slot)
+              : undefined;
             const clothing = await bodyBuilderApi.clothing(
               bodyId,
               targetGarmentId,
@@ -482,7 +524,8 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
               choice.size || 'M',
               controller.signal,
               catalogProduct.sizeChart && !catalogProduct.isCustom ? catalogProduct.id : undefined,
-              slot === 'top' ? collectionUnderlayer(requestedChoices) : undefined,
+              primaryUnderlayer,
+              secondaryUnderlayer,
             );
             if (controller.signal.aborted) return;
             applied = {
@@ -527,7 +570,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
           let job = canResume
             ? await imageTryOnApi.get(pendingJob.jobId, controller.signal)
             : await imageTryOnApi.create(bodyId, [{
-              slot: slot === 'dress' ? 'onepiece' : slot === 'top' ? 'upper' : 'lower',
+              slot: slot === 'dress' ? 'onepiece' : ['top', 'outerwear'].includes(slot) ? 'upper' : 'lower',
               garment_type: choice.type as TryOnGarmentType,
               reference_value_cm: choice.length,
               fit_mode: 'auto',
@@ -642,6 +685,12 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
     }
   }, [restoring, body, busy, choices]);
 
+  useEffect(() => {
+    if (choices[evalSlot]) return;
+    const fallback = (['outerwear', 'top', 'bottom', 'dress'] as Slot[]).find((slot) => Boolean(choices[slot]));
+    if (fallback && fallback !== evalSlot) setEvalSlot(fallback);
+  }, [choices, evalSlot]);
+
   const current = choices[tab];
   const disabled = busy || creating || restoring;
   const selectedSlots = SLOTS.filter((slot) => choices[slot]);
@@ -650,7 +699,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
   const canResumeSlot = (slot: Slot) => imageJobs[slot]?.key === choices[slot]?.key && imageJobs[slot]?.bodyId === (body?.body_id || body?.job_id);
   const invalid = pending.some((slot) => !choices[slot]?.product && !choices[slot]?.files.front && !canResumeSlot(slot));
   const isDressWorn = Boolean(results.dress);
-  const visibleResults = SLOTS.filter((slot) => results[slot] && (isDressWorn ? (slot === 'dress' || slot === 'shoes' || slot === 'accessories') : slot !== 'dress'));
+  const visibleResults = SLOTS.filter((slot) => results[slot] && (isDressWorn ? (slot === 'dress' || slot === 'outerwear' || slot === 'shoes' || slot === 'accessories') : slot !== 'dress'));
 
   // Món đối ứng để làm Anchor gợi ý phối đồ AI
   const anchorProduct = useMemo<Product | null>(() => {
@@ -661,14 +710,15 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
     return choices.top?.product || choices.bottom?.product || choices.dress?.product || null;
   }, [tab, choices]);
 
-  // Khay trang phục đang chọn (Top, Bottom, Dress, Shoes, Accessories) phục vụ Vertical Equipment Rail
+  // Khay trang phục đang chọn (Top, Outerwear, Bottom, Dress, Shoes, Accessories) phục vụ Vertical Equipment Rail
   const dockTop = choices.top?.product;
+  const dockOuterwear = choices.outerwear?.product;
   const dockBottom = choices.bottom?.product;
   const dockDress = choices.dress?.product;
   const dockShoes = choices.shoes?.product;
   const dockAccessories = choices.accessories?.product;
-  const hasAnyChoice = Boolean(dockTop || dockBottom || dockDress || dockShoes || dockAccessories);
-  const selectedCount = (dockTop ? 1 : 0) + (dockBottom ? 1 : 0) + (dockDress ? 1 : 0) + (dockShoes ? 1 : 0) + (dockAccessories ? 1 : 0);
+  const hasAnyChoice = Boolean(dockTop || dockOuterwear || dockBottom || dockDress || dockShoes || dockAccessories);
+  const selectedCount = (dockTop ? 1 : 0) + (dockOuterwear ? 1 : 0) + (dockBottom ? 1 : 0) + (dockDress ? 1 : 0) + (dockShoes ? 1 : 0) + (dockAccessories ? 1 : 0);
   const dockPairing = useMemo(() => {
     if (dockTop && dockBottom) {
       return evaluateStylePairing(dockTop, dockBottom);
@@ -955,23 +1005,31 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
   };
 
   const handleJumpToArLive = () => {
-    const item = (slot: 'top' | 'bottom'): StudioArItem | undefined => {
+    const item = (slot: 'top' | 'outerwear' | 'bottom'): StudioArItem | undefined => {
       const worn = results[slot];
       const product = worn?.choice?.product;
       if (!product) return undefined;
-      return { id: product.id, name: product.name, category: product.category,
-        size: worn.choice?.size || 'M', material: product.material || '',
-        color: product.colors?.[0]?.name || 'Mặc định', hexColor: product.colors?.[0]?.hex || '#1e293b',
-        imageUrl: product.imageUrl, fit: worn.fit ?? null };
+      return {
+        id: product.id,
+        name: product.name,
+        category: product.category,
+        size: worn.choice?.size || 'M',
+        material: product.material || '',
+        color: product.colors?.[0]?.name || 'Mặc định',
+        hexColor: product.colors?.[0]?.hex || '#1e293b',
+        imageUrl: product.imageUrl,
+        fit: worn.fit ?? null,
+      };
     };
-    const outfit: StudioArOutfit = { version: 2, bodyId: body?.body_id || body?.job_id || null,
-      top: item('top'), bottom: item('bottom') };
-    try {
-      if (outfit.top || outfit.bottom) localStorage.setItem(STUDIO_AR_KEY, JSON.stringify(outfit));
-      else localStorage.removeItem(STUDIO_AR_KEY);
-    } catch {
-      // Live AR can open even when storage is unavailable.
-    }
+    const outfit: StudioArOutfit = {
+      version: 2,
+      bodyId: body?.body_id || body?.job_id || null,
+      top: item('top'),
+      outerwear: item('outerwear'),
+      bottom: item('bottom'),
+      fitPreference,
+    };
+    writeStudioArOutfit(outfit);
     if (onNavigateArTryOn) {
       onNavigateArTryOn();
     }
@@ -1047,7 +1105,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
             <>
               {visibleResults.map((s) => (
                 <div key={s} className="vfit-outfit-chip active" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                  <span>{s === 'top' ? '👕' : s === 'bottom' ? '👖' : s === 'shoes' ? '👟' : s === 'accessories' ? '🕶️' : '👗'}</span>
+                  <span>{s === 'top' ? '👕' : s === 'outerwear' ? '🧥' : s === 'bottom' ? '👖' : s === 'shoes' ? '👟' : s === 'accessories' ? '🕶️' : '👗'}</span>
                   <strong>{results[s]?.choice?.product?.name || results[s]?.layer?.label || LABELS[s]}</strong>
                   <span style={{ color: '#00f0ff', fontWeight: 800 }}>({results[s]?.choice?.size || 'M'})</span>
                   <span
@@ -1229,7 +1287,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
               onEvaluate={reevaluateFit} busy={busy || evaluatingFit} />}
             {panelResult?.choice && (!panelResult.choice.product || panelResult.choice.product.isCustom) &&
               <label>Chất liệu demo
-                <select value={demoFabric ?? ''} onChange={event =>
+                <select id="demo-fabric-select" name="demoFabric" value={demoFabric ?? ''} onChange={event =>
                   { setDemoFabric(event.target.value as DemoFabricGroup || undefined); invalidateCurrentFit(); }}>
                   <option value="">Tự chọn theo loại đồ</option><option value="knit">Cotton dệt kim</option>
                   <option value="woven">Vải dệt thoi</option><option value="denim">Denim</option>
@@ -1327,6 +1385,11 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
 
             {/* Bộ chuyển đổi phân loại Áo / Quần / Đầm để đánh giá và chọn size */}
             <div className="vfit-panel-garment-tabs">
+              <button type="button"
+                className={`vfit-panel-garment-tab ${evalSlot === 'outerwear' ? 'active' : ''}`}
+                onClick={() => { setEvalSlot('outerwear'); setTab('outerwear'); }}>
+                🧥 Áo khoác {choices.outerwear?.size}
+              </button>
               <button
                 type="button"
                 className={`vfit-panel-garment-tab ${evalSlot === 'top' ? 'active' : ''}`}
@@ -1579,14 +1642,14 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
 
                 {/* KHAY 3: Khoác / Váy (Outerwear / Dress) */}
                 <div className="vfit-rail-slot-wrapper">
-                  {choices.dress?.product ? (
-                    <div className="vfit-rail-slot filled" title={choices.dress.product.name}>
-                      <img src={choices.dress.product.imageUrl} alt="" className="vfit-rail-slot-img"
-                        onError={(event) => setProductImageFallback(event.currentTarget, choices.dress!.product!)} />
+                  {choices.outerwear?.product ? (
+                    <div className="vfit-rail-slot filled" title={choices.outerwear.product.name}>
+                      <img src={choices.outerwear.product.imageUrl} alt="" className="vfit-rail-slot-img"
+                        onError={(event) => setProductImageFallback(event.currentTarget, choices.outerwear!.product!)} />
                       <button
                         type="button"
                         className="vfit-rail-remove-btn"
-                        onClick={() => remove('dress')}
+                        onClick={() => remove('outerwear')}
                         title="Bỏ khoác / váy"
                       >
                         ✕
@@ -1595,7 +1658,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
                   ) : (
                     <div
                       className="vfit-rail-slot empty"
-                      onClick={() => { setActiveCategory('outerwear'); setTab('dress'); setIsWardrobeCollapsed(false); }}
+                      onClick={() => { setActiveCategory('outerwear'); setTab('outerwear'); setIsWardrobeCollapsed(false); }}
                       title="Khay 3: Khoác / Váy (Outerwear / Dress) - Bấm để chọn mẫu"
                     >
                       <span className="vfit-rail-empty-icon">🧥</span>
@@ -1796,7 +1859,7 @@ export function OutfitTryOnPage({ initialGarment, initialSize, onNavigateCatalog
                       const size = choice?.size || 'M';
                       return (
                         <span key={s} className="vfit-active-tag" title={name}>
-                          {s === 'top' ? '👕' : s === 'bottom' ? '👖' : s === 'shoes' ? '👟' : s === 'accessories' ? '🕶️' : '👗'} {(name || '').split(' ')[0]} ({size})
+                          {s === 'top' ? '👕' : s === 'outerwear' ? '🧥' : s === 'bottom' ? '👖' : s === 'shoes' ? '👟' : s === 'accessories' ? '🕶️' : '👗'} {LABELS[s]} ({size})
                           <span
                             role="button"
                             tabIndex={0}

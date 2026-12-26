@@ -111,8 +111,10 @@ async function request<T>(
 }
 
 async function waitForJob(jobId: string, signal?: AbortSignal): Promise<BodyBuilderJob> {
+  const delays = [350, 500, 800, 1200, 1600];
   for (let attempt = 0; attempt < 120; attempt += 1) {
-    await new Promise((resolve) => window.setTimeout(resolve, 2000));
+    const delay = delays[Math.min(attempt, delays.length - 1)];
+    await new Promise((resolve) => window.setTimeout(resolve, delay));
     signal?.throwIfAborted();
     const job = await request<BodyBuilderJob>(`/api/body-builder/jobs/${jobId}`, undefined, signal);
     if (job.status === 'completed') return job;
@@ -127,19 +129,34 @@ export const bodyBuilderApi = {
   getBody: (bodyId: string) => request<BodyBuilderJob>(`/api/body-builder/bodies/${encodeURIComponent(bodyId)}`),
   async generate(parameters: BodyParameters, signal?: AbortSignal): Promise<BodyBuilderJob> {
     const job = await request<BodyBuilderJob>('/api/body-builder/generate', parameters, signal);
+    if (job.status === 'completed') return job;
     return waitForJob(job.job_id, signal);
   },
   async updateBody(bodyId: string, parameters: BodyParameters): Promise<BodyBuilderJob> {
     const job = await request<BodyBuilderJob>(
       `/api/body-builder/bodies/${encodeURIComponent(bodyId)}`, parameters, 'PUT',
     );
+    if (job.status === 'completed') return job;
     return waitForJob(job.job_id);
   },
-  async clothing(bodyJobId: string, garmentId: string, category: string, colorHex: string, size: string, signal?: AbortSignal, productId?: string, underlayer?: { productId: string; size: string }): Promise<BodyBuilderJob> {
+  async clothing(
+    bodyJobId: string,
+    garmentId: string,
+    category: string,
+    colorHex: string,
+    size: string,
+    signal?: AbortSignal,
+    productId?: string,
+    underlayer?: { productId: string; size: string },
+    secondaryUnderlayer?: { productId: string; size: string },
+  ): Promise<BodyBuilderJob> {
     const job = await request<BodyBuilderJob>('/api/body-builder/clothing', {
       body_job_id: bodyJobId, garment_id: garmentId, category, color_hex: colorHex, size, product_id: productId,
       underlayer_product_id: underlayer?.productId, underlayer_size: underlayer?.size,
+      secondary_underlayer_product_id: secondaryUnderlayer?.productId,
+      secondary_underlayer_size: secondaryUnderlayer?.size,
     }, signal);
+    if (job.status === 'completed') return job;
     return waitForJob(job.job_id, signal);
   },
 };

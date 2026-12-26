@@ -12,7 +12,7 @@ from garment.mpfb.product_geometry import PRODUCT_TEMPLATES, product_geometry
 from fastapi.responses import FileResponse
 from pydantic import Field
 
-from backend.api.ownership import own, require_owner, private_user
+from backend.api.ownership import own, own_or_verify, require_owner, private_user
 from backend.db.models import UserRecord
 
 from backend.schemas.common import ContractModel, SuccessResponse
@@ -74,6 +74,8 @@ class ClothingParameters(ContractModel):
     product_id: str | None = Field(default=None, max_length=100)
     underlayer_product_id: str | None = Field(default=None, max_length=100)
     underlayer_size: str | None = Field(default=None, max_length=10)
+    secondary_underlayer_product_id: str | None = Field(default=None, max_length=100)
+    secondary_underlayer_size: str | None = Field(default=None, max_length=10)
 
 
 @router.get("/garments")
@@ -143,17 +145,38 @@ def clothing(parameters: ClothingParameters, background_tasks: BackgroundTasks,
     if parameters.underlayer_product_id or parameters.underlayer_size:
         bottom = db.get(ProductRecord, parameters.underlayer_product_id) if parameters.underlayer_product_id else None
         if (parameters.category not in ('t_shirt', 'shirt', 'jacket') or not bottom or not bottom.is_active
-                or bottom.category != 'pants' or parameters.underlayer_size not in bottom.available_sizes
+                or not (bottom.category == 'pants' or (parameters.category == 'jacket'
+                        and bottom.category in ('tshirt', 't_shirt', 'shirt')))
+                or parameters.underlayer_size not in bottom.available_sizes
                 or not bottom.asset_3d_id or not bottom.id.startswith('studio-')):
-            raise AppException(422, 'GARMENT_UNDERLAYER_INVALID', 'Select an available collection pair of trousers')
+            raise AppException(422, 'GARMENT_UNDERLAYER_INVALID', 'Select an available Studio inner top or trousers')
+        under_garment_id = PRODUCT_TEMPLATES.get(bottom.id, bottom.asset_3d_id)
         params['underlayer'] = dict(
-            product_id=bottom.id, garment_id=bottom.asset_3d_id, category='pants',
+            product_id=bottom.id, garment_id=under_garment_id,
+            category={'tshirt': 't_shirt'}.get(bottom.category, bottom.category),
             size=parameters.underlayer_size,
-            geometry_spec=product_geometry(bottom.id, 'pants', parameters.underlayer_size, bottom.size_chart),
+            geometry_spec=product_geometry(bottom.id, bottom.category, parameters.underlayer_size, bottom.size_chart),
+        )
+    if parameters.secondary_underlayer_product_id or parameters.secondary_underlayer_size:
+        pants = db.get(ProductRecord, parameters.secondary_underlayer_product_id) if parameters.secondary_underlayer_product_id else None
+        if (parameters.category != 'jacket' or not pants or not pants.is_active
+                or pants.category != 'pants'
+                or parameters.secondary_underlayer_size not in pants.available_sizes
+                or not pants.asset_3d_id or not pants.id.startswith('studio-')):
+            raise AppException(422, 'GARMENT_UNDERLAYER_INVALID', 'Select available Studio trousers as secondary underlayer')
+        pants_garment_id = PRODUCT_TEMPLATES.get(pants.id, pants.asset_3d_id)
+        params['secondary_underlayer'] = dict(
+            product_id=pants.id, garment_id=pants_garment_id,
+            category='pants',
+            size=parameters.secondary_underlayer_size,
+            geometry_spec=product_geometry(pants.id, pants.category, parameters.secondary_underlayer_size, pants.size_chart),
         )
     job = body_jobs.create("clothing", params, parameters.body_job_id)
-    own(request, "blender_job", job["job_id"], user.id)
-    background_tasks.add_task(body_jobs.run, job["job_id"], params)
+    if job["status"] == "completed":
+        own_or_verify(request, "blender_job", job["job_id"], user.id)
+    else:
+        own(request, "blender_job", job["job_id"], user.id)
+        background_tasks.add_task(body_jobs.run, job["job_id"], params)
     return SuccessResponse(data=job)
 
 

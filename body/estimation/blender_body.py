@@ -23,12 +23,16 @@ def arguments():
     return parser.parse_args(argv)
 
 
+def _srgb_to_linear(channel: float) -> float:
+    return ((channel + 0.055) / 1.055) ** 2.4 if channel > 0.04045 else channel / 12.92
+
+
 def material(name, color):
     import bpy
 
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
-    rgb = tuple(int(color[index:index + 2], 16) / 255 for index in (1, 3, 5))
+    rgb = tuple(_srgb_to_linear(int(color[index:index + 2], 16) / 255) for index in (1, 3, 5))
     mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*rgb, 1)
     return mat
 
@@ -211,7 +215,6 @@ def make_native_clothing(params, source, entry):
     native = Path(source).with_suffix(".blend")
     if not native.is_file():
         raise ValueError("BODY_REFIT_DATA_MISSING: create a new body with native MPFB data")
-    services = load_mpfb_services()
     bpy.ops.wm.open_mainfile(filepath=str(native), load_ui=False, use_scripts=False)
     services = load_mpfb_services()
     if (bpy.context.scene.get("vto_native_version") != 1
@@ -225,43 +228,80 @@ def make_native_clothing(params, source, entry):
         raise ValueError("BODY_REFIT_DATA_INVALID: expected one unbaked MPFB basemesh")
     human = humans[0]
     underlayer = params.get('underlayer')
+    secondary_underlayer = params.get('secondary_underlayer')
     bottom_meshes = []
-    if underlayer:
-        from garment.mpfb.catalog import resolve_catalog_entry
+    pants_meshes = []
+    from garment.mpfb.catalog import resolve_catalog_entry
+    from garment.mpfb.collection_geometry import collection_product, correct_collection_collision
+    from garment.mpfb.outfit_layers import layer_top_over_pants, layer_outer_over_top
 
+    if secondary_underlayer:
+        pants_entry = resolve_catalog_entry(secondary_underlayer['garment_id'])
+        if pants_entry is None or pants_entry['category'] != 'pants':
+            raise ValueError('GARMENT_UNDERLAYER_INVALID')
+        before = set(bpy.context.scene.objects)
+        fit_native_garments(human, services, pants_entry, secondary_underlayer)
+        pants_meshes = [obj for obj in bpy.context.scene.objects if obj not in before
+                        and obj.type == 'MESH' and obj.get('vto_garment_source') == 'mhclo_body_refit']
+        if len(pants_meshes) != 1:
+            raise ValueError('GARMENT_UNDERLAYER_INVALID: expected one fitted trousers mesh')
+
+    if underlayer:
         bottom_entry = resolve_catalog_entry(underlayer['garment_id'])
-        if bottom_entry is None or bottom_entry['category'] != 'pants':
+        if bottom_entry is None or bottom_entry['category'] not in ('pants', 't_shirt', 'shirt'):
             raise ValueError('GARMENT_UNDERLAYER_INVALID')
         before = set(bpy.context.scene.objects)
         fit_native_garments(human, services, bottom_entry, underlayer)
         bottom_meshes = [obj for obj in bpy.context.scene.objects if obj not in before
                          and obj.type == 'MESH' and obj.get('vto_garment_source') == 'mhclo_body_refit']
         if len(bottom_meshes) != 1:
-            raise ValueError('GARMENT_UNDERLAYER_INVALID: expected one fitted pants mesh')
+            raise ValueError('GARMENT_UNDERLAYER_INVALID: expected one fitted underlayer mesh')
+        # If inner top is worn over trousers, expand inner top over trousers BEFORE layering outerwear over it!
+        if pants_meshes and underlayer['category'] != 'pants':
+            inner_prod = collection_product(underlayer['product_id']) or {}
+            pants_prod = collection_product(secondary_underlayer['product_id']) or {}
+            inner_mm = inner_prod.get('fabric_profile', {}).get('thickness_mm', .6)
+            pants_mm = pants_prod.get('fabric_profile', {}).get('thickness_mm', .9)
+            inner_clearance = min(.006, max(.002, .001 + (inner_mm + pants_mm) / 2000))
+            layer_top_over_pants(bottom_meshes[0], pants_meshes[0], inner_clearance)
+
     before = set(bpy.context.scene.objects)
     report = fit_native_garments(human, services, entry, params)
-    if bottom_meshes:
-        from garment.mpfb.collection_geometry import collection_product
-        from garment.mpfb.outfit_layers import layer_top_over_pants
-
+    if bottom_meshes or pants_meshes:
         top_meshes = [obj for obj in bpy.context.scene.objects if obj not in before
                       and obj.type == 'MESH' and obj.get('vto_garment_source') == 'mhclo_body_refit']
         top = collection_product(params.get('product_id')) or {}
-        bottom = collection_product(underlayer['product_id'])
         top_mm = top.get('fabric_profile', {}).get('thickness_mm', .6)
-        bottom_mm = bottom.get('fabric_profile', {}).get('thickness_mm', .9)
-        clearance = min(.006, max(.002, .001 + (top_mm + bottom_mm) / 2000))
-        report['layering'] = dict(underlayer=underlayer['product_id'], size=underlayer['size'],
-                                  surfaces=[layer_top_over_pants(obj, bottom_meshes[0], clearance)
-                                            for obj in top_meshes])
-        from garment.mpfb.collection_geometry import correct_collection_collision
+        layer_reports = []
+        if bottom_meshes and underlayer:
+            bottom = collection_product(underlayer['product_id']) or {}
+            bottom_mm = bottom.get('fabric_profile', {}).get('thickness_mm', .9)
+            clearance = min(.006, max(.002, .001 + (top_mm + bottom_mm) / 2000))
+            solve = layer_top_over_pants if underlayer['category'] == 'pants' else layer_outer_over_top
+            if underlayer['category'] != 'pants':
+                clearance = max(.006, clearance)
+            layer_reports.extend(solve(obj, bottom_meshes[0], clearance) for obj in top_meshes)
+        if pants_meshes and secondary_underlayer:
+            pants_prod = collection_product(secondary_underlayer['product_id']) or {}
+            pants_mm = pants_prod.get('fabric_profile', {}).get('thickness_mm', .9)
+            pants_clearance = min(.008, max(.004, .002 + (top_mm + pants_mm) / 2000))
+            layer_reports.extend(layer_top_over_pants(obj, pants_meshes[0], pants_clearance) for obj in top_meshes)
+
+        report['layering'] = dict(
+            underlayer=underlayer['product_id'] if underlayer else None,
+            size=underlayer['size'] if underlayer else None,
+            secondary_underlayer=secondary_underlayer['product_id'] if secondary_underlayer else None,
+            surfaces=layer_reports,
+        )
+        forearm_reach = .034 if params.get('category') in {'jacket', 'shirt'} else None
         report['final_body_collision'] = [
             correct_collection_collision(
                 obj, human, upper_torso=True, localized=True,
-                visual_limit_m=.018,
+                visual_limit_m=.018, forearm_limit_m=forearm_reach,
             ) for obj in top_meshes
         ]
-        bpy.data.objects.remove(bottom_meshes[0], do_unlink=True)
+        for temp_obj in (*bottom_meshes, *pants_meshes):
+            bpy.data.objects.remove(temp_obj, do_unlink=True)
     report["body_job_id"] = Path(source).stem
     report["body_scene_sha256"] = hashlib.sha256(native.read_bytes()).hexdigest()
     report["body_generator_sha256"] = bpy.context.scene.get("vto_body_script_sha256")
@@ -390,8 +430,11 @@ def main():
         for obj in bpy.context.scene.objects:
             if obj.type == "MESH" and obj.get("vto_garment_source") == "mhclo_body_refit":
                 obj.name = "VTO_GARMENT_" + obj.name
+                obj.data.polygons.foreach_set("use_smooth", [True] * len(obj.data.polygons))
+                obj.data.update()
     bpy.ops.export_scene.gltf(filepath=args.output, export_format="GLB",
-                              export_apply=False, export_yup=True, export_skins=True, export_morph=False)
+                              export_apply=False, export_yup=True, export_skins=True,
+                              export_morph=False, export_tangents=True)
     if report is not None:
         output.with_suffix(".refit.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
