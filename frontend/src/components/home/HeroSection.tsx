@@ -69,7 +69,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onStartTryOn, onExplor
               alt="Bộ trang phục thời trang đương đại"
               width={720}
               height={900}
-              fetchPriority="high"
+              loading="eager"
+              decoding="async"
             />
           </div>
           <span className="hp-hero-caption">Ảnh lookbook minh họa bộ sưu tập</span>
