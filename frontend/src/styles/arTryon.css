@@ -106,7 +106,8 @@
 /* ── AR Mirror Stage (The Screen) ── */
 .vfit-ar-stage-card {
   container-type: size;
-  position: relative;
+  position: sticky;
+  top: calc(var(--navbar-height) + 1rem);
   width: 100%;
   aspect-ratio: 16 / 9;
   background: #020617;
@@ -117,6 +118,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+@media (max-width: 1024px) {
+  .vfit-ar-stage-card {
+    position: relative;
+    top: 0;
+  }
 }
 
 /* Đồng bộ kích thước & tỷ lệ zoom cho cả 3 lớp Video, Three.js và Skeleton */
@@ -505,7 +513,7 @@
 /* ── Hybrid RTX 3060 AI Capture Bar & Modals ── */
 .vfit-ar-bottom-action-bar {
   position: absolute;
-  bottom: 16px;
+  bottom: 62px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 6;
@@ -661,7 +669,8 @@
 .vfit-ar-ai-compare-card img {
   width: 100%;
   aspect-ratio: 3 / 4;
-  object-fit: cover;
+  object-fit: contain;
+  background: #020617;
   border-radius: 10px;
 }
 
@@ -670,4 +679,147 @@
   align-items: center;
   justify-content: flex-end;
   gap: 0.85rem;
+}
+
+/* ── Dark-themed Fit Assessment Panel in Smart Mirror ── */
+.vfit-ar-fit-panel {
+  gap: 0.65rem;
+}
+
+.vfit-ar-fit-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 10px;
+  background: rgba(2, 6, 23, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.vfit-ar-fit-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.vfit-ar-fit-item-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #f1f5f9;
+  line-height: 1.25;
+}
+
+.vfit-ar-fit-item-meta {
+  font-size: 0.68rem;
+  color: #94a3b8;
+  line-height: 1.2;
+}
+
+.vfit-ar-fit-score {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #94a3b8;
+  margin-top: 0.1rem;
+}
+
+.vfit-ar-fit-score.has-score {
+  color: #38bdf8;
+}
+
+.vfit-ar-fit-item-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.vfit-ar-fit-select {
+  background: rgba(15, 23, 42, 0.95);
+  color: #f8fafc;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 7px;
+  padding: 0.2rem 0.45rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+}
+
+.vfit-ar-fit-select:focus {
+  border-color: #00f0ff;
+  box-shadow: 0 0 0 2px rgba(0, 240, 255, 0.2);
+}
+
+.vfit-ar-fit-size-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #e2e8f0;
+  padding: 0.18rem 0.45rem;
+  border-radius: 6px;
+  background: rgba(30, 41, 59, 0.9);
+}
+
+.vfit-ar-fit-eval-btn {
+  background: rgba(0, 240, 255, 0.12);
+  color: #67e8f9;
+  border: 1px solid rgba(0, 240, 255, 0.4);
+  border-radius: 7px;
+  padding: 0.22rem 0.5rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.vfit-ar-fit-eval-btn:hover {
+  background: rgba(0, 240, 255, 0.25);
+  color: #ecfeff;
+}
+
+.vfit-ar-fit-note {
+  margin: 0;
+  font-size: 0.72rem;
+  color: #fde68a;
+}
+
+.vfit-ar-fit-hint {
+  margin: 0;
+  font-size: 0.68rem;
+  color: #64748b;
+  line-height: 1.3;
+}
+
+.vfit-ar-active-garment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.65rem 0.25rem 0.28rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #e2e8f0;
+  font-size: 0.74rem;
+  font-weight: 600;
+  max-width: 220px;
+  backdrop-filter: blur(10px);
+}
+
+.vfit-ar-active-garment-chip img {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: contain;
+  background: #f8fafc;
+  flex-shrink: 0;
+}
+
+.vfit-ar-active-garment-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

@@ -4,7 +4,11 @@ import type { PoseLandmark } from './poseTracker';
 
 const AR_RUNTIME = `${import.meta.env.BASE_URL}ar-runtime`;
 // Fixed category order of the bundled MediaPipe Selfie Multiclass model.
+// 0=bg, 1=hair, 2=body-skin, 3=face-skin, 4=clothes, 5=accessories
+const HAIR = 1;
 const BODY_SKIN = 2;
+const FACE_SKIN = 3;
+const CLOTHES = 4;
 const ARM_WRISTS = [15, 16];
 type CuffPlane = { x: number; y: number; nx: number; ny: number };
 type MaskPose = {
@@ -31,6 +35,9 @@ export class ForegroundOcclusion {
   private generation = 0;
   private previous?: { time: number; landmarks: PoseLandmark[] };
   private pixels?: ImageData;
+  private rawAlpha = new Uint8Array(0);
+  private tempAlpha = new Uint8Array(0);
+  private smoothedAlpha = new Float32Array(0);
   private visited = new Uint8Array(0);
   private queue = new Int32Array(0);
   lastSegmentMs: number | null = null;
@@ -139,27 +146,17 @@ export class ForegroundOcclusion {
   invalidate(): undefined {
     this.received = undefined;
     this.cached = undefined;
+    this.smoothedAlpha.fill(0);
     if (this.pending) this.pending.deadline = -Infinity;
     this.expiresAt = -Infinity;
     return undefined;
   }
 
   private matches(job: MaskPose, current: MaskPose): boolean {
-    if (performance.now() >= job.deadline || !!job.cuffs !== !!current.cuffs
-      || job.aspect !== current.aspect || job.wrists.length !== current.wrists.length) return false;
-    const tolerance = Math.min(.022, .075 * current.span);
-    for (const [i, wrist] of current.wrists.entries()) {
-      if (job.wrists[i].side !== wrist.side) return false;
-      for (const index of [13, 15, 17, 19, 21]) {
-        const a = job.landmarks[index + wrist.side], b = current.landmarks[index + wrist.side];
-        if (visible(a) !== visible(b)) return false;
-        if (visible(a) && visible(b) && Math.hypot(a.x - b.x, (a.y - b.y) * current.aspect) > tolerance) return false;
-      }
-      const a = job.cuffs?.[wrist.side], b = current.cuffs?.[wrist.side];
-      if (a && b && (Math.hypot(a.x - b.x, (a.y - b.y) * current.aspect) > tolerance
-        || a.nx * b.nx + a.ny * b.ny < .97)) return false;
-    }
-    return true;
+    // Only reject results whose geometry/aspect no longer matches the active frame.
+    // Wrist visibility/count toggling near the bottom webcam edge must NOT drop the mask
+    // and cause ON/OFF strobing.
+    return job.aspect === current.aspect && !!job.cuffs === !!current.cuffs;
   }
 
   private dispatch(worker: Worker, video: HTMLVideoElement, job: MaskPose, now: number) {
@@ -216,10 +213,11 @@ export class ForegroundOcclusion {
     const wrists = ARM_WRISTS.map((index, side) => ({ point: landmarks[index], side }))
       .filter(({ point }) => visible(point) && point.z < frontDepth
         && point.x >= -.035 && point.x <= 1.035 && point.y >= -.06 && point.y <= 1.06);
-    if (!wrists.length) return this.invalidate();
-    // Conservative rejection only. Never clip a mask to this box. Include both
-    // forearms, not just wrists, and fall through on uncertain finger landmarks.
-    if (shirt && wrists.every(({ point, side }) => {
+    const nose = landmarks[0];
+    const hasHeadNearCollar = visible(nose) && nose.y < Math.max(left.y, right.y) + .04;
+    if (!wrists.length && !hasHeadNearCollar) return this.invalidate();
+    // Conservative rejection only when neither hands nor hair/chin can overlap the shirt.
+    if (shirt && !hasHeadNearCollar && wrists.every(({ point, side }) => {
       let x0 = point.x, x1 = point.x, y0 = point.y, y1 = point.y;
       for (const index of [13, 17, 19, 21]) {
         const p = landmarks[index + side];
@@ -242,9 +240,17 @@ export class ForegroundOcclusion {
       speed = Math.max(speed, travel / span / Math.max(1, now - previous.time));
     }
     const time = Math.min(now, presentedAt);
-    const maxAge = this.upper ? 180 : 95;
-    const deadline = time + Math.min(maxAge, Math.max(38, .16 / Math.max(.001, speed)));
-    if (performance.now() >= deadline) return this.invalidate();
+    const maxAge = this.upper ? 1600 : 400;
+    const deadline = time + Math.min(maxAge, Math.max(250, .45 / Math.max(.0003, speed)));
+    if (performance.now() >= deadline) {
+      // Keep the last temporally smoothed mask alive while waiting for the next worker result
+      // rather than flashing the garment back over hair/hands.
+      if (this.upper && this.cached && this.mask) {
+        this.expiresAt = now + 260;
+        return this.mask;
+      }
+      return this.invalidate();
+    }
     // Keep the loss/outside checks above active even while waiting for inference.
     // Without a mask to validate or a new job to send, skip cuff projection.
     if (this.upper && this.worker && !this.received && !this.cached
@@ -258,19 +264,15 @@ export class ForegroundOcclusion {
       if (result && this.buffer && this.matches(result.job, job)) {
         const found = this.extractSkin(new Uint8Array(this.buffer), result.width, result.height, result.job);
         if (found) {
-          this.cached = performance.now() < result.job.deadline ? result.job : undefined;
-        } else if (this.cached && !this.matches(this.cached, job)) {
-          this.cached = undefined;
+          this.cached = result.job;
         }
-      } else if (this.cached && !this.matches(this.cached, job)) {
-        this.cached = undefined;
       }
       if (this.worker) {
         this.dispatch(this.worker, video, job, now);
       }
       if (this.worker || now < this.nextJob) {
-        if (!this.cached) return;
-        this.expiresAt = this.cached.deadline;
+        if (!this.cached || !this.mask) return;
+        this.expiresAt = Math.max(this.cached.deadline, now + 320);
         return this.mask;
       }
       // Compatibility path only. Avoid running two expensive tasks every frame.
@@ -324,15 +326,48 @@ export class ForegroundOcclusion {
     if (!context) return false;
     if (this.pixels?.width !== width || this.pixels.height !== height) {
       this.pixels = context.createImageData(width, height);
+      this.rawAlpha = new Uint8Array(width * height);
+      this.tempAlpha = new Uint8Array(width * height);
+      this.smoothedAlpha = new Float32Array(width * height);
       this.visited = new Uint8Array(width * height);
       this.queue = new Int32Array(width * height);
     }
-    const { pixels, visited, queue } = this;
+    const { pixels, rawAlpha, tempAlpha, smoothedAlpha, visited, queue } = this;
     pixels.data.fill(0);
+    rawAlpha.fill(0);
     if (!cuffs) visited.fill(0);
+
+    // 1. Hair & Face occlusion only (chin/beard/long hair overlapping high collars).
+    // Front neck/throat opening is carved deterministically at 60 FPS by the garment
+    // shader (useShaderNeckCutout) so no fuzzy low-res BODY_SKIN oval flashes on/off.
+    const leftSh = landmarks[11];
+    const rightSh = landmarks[12];
+    const nose = landmarks[0];
+    if (visible(leftSh) && visible(rightSh) && visible(nose)) {
+      const shMidY = (leftSh.y + rightSh.y) * 0.5;
+      const headCx = nose.x;
+      const bandTop = Math.max(0, Math.floor((nose.y - span * 0.65 / job.aspect) * height));
+      const bandBottom = Math.min(height - 1, Math.ceil((shMidY + span * 0.24 / job.aspect) * height));
+      const bandLeft = Math.max(0, Math.floor((headCx - span * 0.44) * width));
+      const bandRight = Math.min(width - 1, Math.ceil((headCx + span * 0.44) * width));
+      for (let y = bandTop; y <= bandBottom; y++) {
+        const rowOff = y * width;
+        for (let x = bandLeft; x <= bandRight; x++) {
+          const cat = categories[rowOff + x];
+          if (cat === HAIR || cat === FACE_SKIN) {
+            rawAlpha[rowOff + x] = 255;
+            hasSkin = true;
+          }
+        }
+      }
+    }
+
+    // 2. Forearm & Hand occlusion (bare skin + depth-gated sleeved forearm when arm crosses chest).
+    const frontDepth = visible(leftSh) && visible(rightSh) ? Math.min(leftSh.z, rightSh.z) - 0.04 : -0.04;
     for (const { point: wrist, side } of wrists) {
       const cuff = cuffs?.[side];
       if (cuff) visited.fill(0);
+      const elbow = landmarks[13 + side];
       const fingers = [17, 19, 21].map(i => landmarks[i + side]).filter(visible);
       const palm = cuff && fingers.length ? {
         x: fingers.reduce((sum, finger) => sum + finger.x, 0) / fingers.length,
@@ -340,21 +375,40 @@ export class ForegroundOcclusion {
       } : wrist;
       const cx = Math.round((wrist.x + palm.x) * .5 * width);
       const cy = Math.round((wrist.y + palm.y) * .5 * height);
-      // A cuff half-plane alone is unbounded: skin connected to the hand can
-      // extend into the neck/chest and erase the jacket. Constrain only
-      // segmented pixels to the observed hand, never paint a geometric hole.
       const handPoints = [wrist, ...fingers];
       const pad = Math.max(2 / width, span * .13);
       const handLeft = Math.min(...handPoints.map(p => p.x)) - pad;
       const handRight = Math.max(...handPoints.map(p => p.x)) + pad;
       const handTop = Math.min(...handPoints.map(p => p.y)) - pad / job.aspect;
       const handBottom = Math.max(...handPoints.map(p => p.y)) + pad / job.aspect;
-      // Only segmented skin beyond the actual cuff can cover a long sleeve.
+
+      // Allow sleeved forearm (CLOTHES) inside a tight capsule from elbow -> wrist when arm is clearly in front of torso
+      const allowSleevedForearm = !cuff && visible(elbow) && elbow.z < frontDepth + 0.035;
+      const capsuleR = Math.max(0.025, span * 0.13);
+      const segDx = allowSleevedForearm && elbow ? wrist.x - elbow.x : 0;
+      const segDy = allowSleevedForearm && elbow ? (wrist.y - elbow.y) * job.aspect : 0;
+      const segLenSq = segDx * segDx + segDy * segDy;
+      const inForearmCapsule = (x: number, y: number) => {
+        if (!allowSleevedForearm || !elbow || segLenSq < 1e-5) return false;
+        const px = (x + 0.5) / width - elbow.x;
+        const py = ((y + 0.5) / height - elbow.y) * job.aspect;
+        const t = Math.max(0, Math.min(1.08, (px * segDx + py * segDy) / segLenSq));
+        const dx = px - t * segDx;
+        const dy = py - t * segDy;
+        return dx * dx + dy * dy <= capsuleR * capsuleR;
+      };
+
       const exposed = (x: number, y: number) => !cuff ||
         (fingers.length >= 2
           && (x + .5) / width >= handLeft && (x + .5) / width <= handRight
           && (y + .5) / height >= handTop && (y + .5) / height <= handBottom
           && ((x + .5) / width - cuff.x) * cuff.nx + ((y + .5) / height - cuff.y) * cuff.ny >= -.002);
+      const validPixel = (idx: number, x: number, y: number) => {
+        const cat = categories[idx];
+        if (cat === BODY_SKIN) return exposed(x, y);
+        if (cat === CLOTHES) return inForearmCapsule(x, y);
+        return false;
+      };
       const searchRadius = Math.max(3, Math.round(width * Math.min(.035, span * .16)));
       let seed = -1;
       let closest = Infinity;
@@ -362,13 +416,12 @@ export class ForegroundOcclusion {
         for (let x = Math.max(0, cx - searchRadius); x <= Math.min(width - 1, cx + searchRadius); x++) {
           const index = y * width + x;
           const distance = ((x - cx) / width) ** 2 + ((y - cy) / height) ** 2;
-          if (categories[index] === BODY_SKIN && distance < closest && exposed(x, y)) {
+          if (validPixel(index, x, y) && distance < closest) {
             seed = index;
             closest = distance;
           }
         }
       }
-      // A remote skin component is not a safe substitute for a moving hand.
       if (seed < 0 || visited[seed] || (speed > .002 && closest > (.09 * span) ** 2)) continue;
       let head = 0;
       let tail = 0;
@@ -380,19 +433,59 @@ export class ForegroundOcclusion {
         for (let step = 0; step < 4; step++) {
           const next = index + (step === 0 ? -width : step === 1 ? width : step === 2 ? -1 : 1);
           if (next < 0 || next >= visited.length || (next === index - 1 && x === 0)
-            || (next === index + 1 && x === width - 1) || visited[next]
-            || categories[next] !== BODY_SKIN || !exposed(next % width, Math.floor(next / width))) continue;
+            || (next === index + 1 && x === width - 1) || visited[next]) continue;
+          const nx = next % width;
+          const ny = Math.floor(next / width);
+          if (!validPixel(next, nx, ny)) continue;
           visited[next] = 1;
           queue[tail++] = next;
         }
       }
-      // Reject a merged body/face component instead of opening a large hole.
       if (tail > width * height * 0.22) continue;
       hasSkin = true;
-      for (let i = 0; i < tail; i++) pixels.data[queue[i] * 4 + 3] = 255;
+      for (let i = 0; i < tail; i++) rawAlpha[queue[i]] = 255;
     }
-    if (hasSkin) context.putImageData(pixels, 0, 0);
-    return hasSkin;
+
+    if (hasSkin) {
+      // 3x3 separable feather blur (radius 1 at mask resolution ~= 2.5px at 720p) to soften harsh cutout edges.
+      for (let y = 0; y < height; y++) {
+        const row = y * width;
+        for (let x = 0; x < width; x++) {
+          const l = x > 0 ? rawAlpha[row + x - 1] : rawAlpha[row + x];
+          const c = rawAlpha[row + x];
+          const r = x < width - 1 ? rawAlpha[row + x + 1] : rawAlpha[row + x];
+          tempAlpha[row + x] = (l + c * 2 + r) >> 2;
+        }
+      }
+      for (let y = 0; y < height; y++) {
+        const row = y * width;
+        const up = y > 0 ? (y - 1) * width : row;
+        const dn = y < height - 1 ? (y + 1) * width : row;
+        for (let x = 0; x < width; x++) {
+          const idx = row + x;
+          const blurred = (tempAlpha[up + x] + tempAlpha[idx] * 2 + tempAlpha[dn + x]) >> 2;
+          // Temporal EMA eliminates flickering when segmentation oscillates in dim rooms.
+          const next = smoothedAlpha[idx] * 0.68 + blurred * 0.32;
+          smoothedAlpha[idx] = next;
+          pixels.data[idx * 4 + 3] = next > 2 ? Math.round(next) : 0;
+        }
+      }
+      context.putImageData(pixels, 0, 0);
+      return true;
+    }
+    // Single noisy dropout frame: gently decay previous smoothed mask instead of hard-cutting to 0.
+    let maxVal = 0;
+    for (let i = 0; i < smoothedAlpha.length; i++) {
+      const next = smoothedAlpha[i] * 0.72;
+      smoothedAlpha[i] = next > 2 ? next : 0;
+      if (smoothedAlpha[i] > maxVal) maxVal = smoothedAlpha[i];
+      pixels.data[i * 4 + 3] = smoothedAlpha[i] > 2 ? Math.round(smoothedAlpha[i]) : 0;
+    }
+    if (maxVal > 8) {
+      context.putImageData(pixels, 0, 0);
+      return true;
+    }
+    return false;
   }
 
   close(): void {
@@ -409,6 +502,7 @@ export class ForegroundOcclusion {
     this.segmenter?.close();
     this.segmenter = undefined;
     this.previous = undefined;
+    this.smoothedAlpha.fill(0);
     this.expiresAt = -Infinity;
   }
 }

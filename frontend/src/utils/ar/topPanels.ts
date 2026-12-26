@@ -8,7 +8,11 @@ export interface TopPattern {
   cuffs: [Section, Section];
   elbows?: [Section, Section];
   biceps?: [Section, Section];
+  topV?: number; // top edge of collar/shoulder in image space [0..1], y=0 top
   openNeck?: boolean;
+  useShaderNeckCutout?: boolean; // opt-in only for flat-lays with opaque interior back-collar
+  collarHalfW?: number; // optional normalized half-width of front neck opening for shader cutout
+  topLiftScale?: number; // optional scale for collar lift above shoulder line
   pitDepth: number;
   chestHalf: number;
   hemDrop: number;
@@ -21,6 +25,20 @@ const { clamp, lerp, smoothstep } = MathUtils;
 const shoulderRow = 10;
 const pitRow = shoulderRow + 12;
 
+// Pre-allocated scratch vectors for hot-loop reuse (avoids per-frame GC spikes)
+const _origin2 = new Vector2(0, 0);
+const _perp2 = new Vector2();
+const _uv2 = new Vector2();
+const _offset2 = new Vector2();
+const _p2 = new Vector2();
+const _endUV2 = new Vector2();
+const _bendUV2 = new Vector2();
+const _upperUV2 = new Vector2();
+const _seamPt2 = new Vector2();
+const _seamOff2 = new Vector2();
+const _shA2 = new Vector2();
+const _shB2 = new Vector2();
+
 export interface SleeveMotion {
   time: number;
   angle: number;
@@ -29,6 +47,9 @@ export interface SleeveMotion {
   reach: number;
   lastElbow: number;
   lastWrist: number;
+  lastCx?: number;
+  hemSway?: number;
+  hemVel?: number;
 }
 
 // Keep limb state in shoulder spans so zoom and translation need no extra filter.
@@ -116,7 +137,8 @@ function sleeveRows(root: Vector2, elbow: Vector2, tip: Vector2, sign: number,
   const entry = elbow.clone().addScaledVector(first, -trim);
   const center = entry.clone();
   if (Number.isFinite(radius)) {
-    center.addScaledVector(new Vector2(-first.y, first.x), Math.sign(turn) * radius);
+    _perp2.set(-first.y, first.x);
+    center.addScaledVector(_perp2, Math.sign(turn) * radius);
   }
   return Array.from({ length: count + 1 }, (_, row) => {
     const t = row / count;
@@ -126,7 +148,7 @@ function sleeveRows(root: Vector2, elbow: Vector2, tip: Vector2, sign: number,
     if (trim > .0001 && Math.abs(distance) < trim && Number.isFinite(radius)) {
       const angle = turn * (.5 + distance / (2 * trim));
       point.copy(entry).rotateAround(center, angle);
-      direction.copy(first).rotateAround(new Vector2(), angle);
+      direction.copy(first).rotateAround(_origin2, angle);
     }
     // Preserve the wrist opening while allowing room through bicep and elbow.
     const width = size * (long ? lerp(.18, .151, smoothstep(t, 0, .5)) - .042 * smoothstep(t, .5, 1)
@@ -161,10 +183,10 @@ export function warpTopPanels(
     bounds.minX = bounds.minY = Infinity;
     bounds.maxX = bounds.maxY = -Infinity;
   }
-  function write(geo: PlaneGeometry, i: number, u: number, v: number, x: number, y: number) {
+  function write(geo: PlaneGeometry, i: number, u: number, v: number, x: number, y: number, z = 0) {
     geo.attributes.uv.setXY(i, u, 1 - v);
     const px = cx + span * (x * cos + y * sin), py = cy + span * (x * sin - y * cos);
-    geo.attributes.position.setXYZ(i, px, py, 0);
+    geo.attributes.position.setXYZ(i, px, py, z);
     if (bounds) {
       if (px < bounds.minX) bounds.minX = px;
       if (px > bounds.maxX) bounds.maxX = px;
@@ -184,8 +206,8 @@ export function warpTopPanels(
   const ease = clamp(((pose.chestToShoulder ?? 2.2) - 2.2) * .09, -.035, .05);
   const halfChest = (pattern.chestHalf + ease) * size;
   const halfShoulder = .575 + (size - 1) * .25;
-  // Leave room for the inside of the sleeve when the arm hangs at the side.
-  const pitWidth = halfChest - .055;
+  // Keep gentle torso width near the armpit to avoid pinching shirts/tees inward.
+  const pitWidth = halfChest - .032;
   const long = !!pattern.elbows;
   const now = pose.timestampMs ?? performance.now();
   const arms = sleeves.map((_, side) => {
@@ -195,6 +217,20 @@ export function warpTopPanels(
     state[side] = arm.motion;
     return arm;
   });
+  // Subtle damped spring inertia on lower hem reacting to horizontal torso motion
+  const primaryMotion = state[0];
+  let hemSway = 0;
+  if (primaryMotion) {
+    const prevCx = primaryMotion.lastCx ?? cx;
+    const prevSway = primaryMotion.hemSway ?? 0;
+    const prevVel = primaryMotion.hemVel ?? 0;
+    const vx = clamp((cx - prevCx) / Math.max(span, 0.08), -0.25, 0.25);
+    const nextVel = prevVel * 0.78 - vx * 0.42 - prevSway * 0.24;
+    hemSway = clamp(prevSway + nextVel, -0.055, 0.055);
+    primaryMotion.lastCx = cx;
+    primaryMotion.hemSway = hemSway;
+    primaryMotion.hemVel = nextVel;
+  }
   // Keep projection on the existing z=0 plane so cuffs and hand masks stay registered.
   const turn = clamp((pose.shoulderDepth ?? 0) / span, -.65, .65);
   const cut = pattern.drape;
@@ -207,11 +243,13 @@ export function warpTopPanels(
   const shoulderY = -.065;
   const cols = torso.parameters.widthSegments;
   const rows = torso.parameters.heightSegments;
+  const topV = pattern.topV ?? Math.max(0.01, Math.min(0.14, shoulderV - 0.06));
+  const liftScale = pattern.topLiftScale ?? 2.15;
   for (let row = 0; row <= rows; row++) {
     const upper = Math.min(1, row / shoulderRow);
     const seam = clamp((row - shoulderRow) / (pitRow - shoulderRow), 0, 1);
     const lower = Math.max(0, (row - pitRow) / (rows - pitRow));
-    const v = lerp(.14, shoulderV, upper) + seam * (pitV - shoulderV) + lower * (hemV - pitV);
+    const v = lerp(topV, shoulderV, upper) + seam * (pitV - shoulderV) + lower * (hemV - pitV);
     const left = lerp(lerp(anchors.shoulderLeft[0], anchors.torsoLeftX!, seam), hemL, lower);
     const right = lerp(lerp(anchors.shoulderRight[0], anchors.torsoRightX!, seam), hemR, lower);
     // Round the armhole into the chest. Knit follows the waist more than denim.
@@ -243,13 +281,21 @@ export function warpTopPanels(
       const crown = 1 - across * across;
       const projected = across * (1 + depth * crown * (1 - neck));
       const x = width * projected + lean * Math.max(0, centerY) / drop + neck * neckX
-        + across * cap * .028 - turn * (.085 - .02 * belowChest) * crown * (1 - neck);
+        + across * cap * .028 - turn * (.085 - .02 * belowChest) * crown * (1 - neck)
+        + hemSway * lower * lower;
       // Arm tension spreads down the side seam and lifts the hem asymmetrically.
+      // Collar lifts smoothly near the neck (radial 0..0.34) and tapers down toward the sleeve seam
+      // (radial -> 0.94), eliminating square vertical shoulder straps.
       const tension = lerp(leftLift, rightLift, .5 + .5 * across);
-      const y = centerY + neck * (neckY - shoulderY) + Math.min(0, v - shoulderV) * 2.15
+      const collarRiseProfile = 1 - smoothstep(radial, 0.34, 0.94);
+      const rawAbove = Math.max(-0.18, Math.min(0, v - shoulderV) * liftScale);
+      const aboveLift = rawAbove * (0.20 + 0.80 * collarRiseProfile);
+      const y = centerY + neck * (neckY - shoulderY) + aboveLift
         - shoulder - cap * .018 - outer * lift * lerp(.085, .155, seam)
         - pull * tension * (.32 + .68 * flank) + .014 * belowChest * crown;
-      write(torso, row * (cols + 1) + col, u, v, x, y);
+      // Mild cylindrical depth curvature on central chest while keeping seam/edges at z=0
+      const zCurve = span * 0.028 * crown * (1 - neck) * (1 - flank);
+      write(torso, row * (cols + 1) + col, u, v, x, y, zCurve);
     }
   }
 
@@ -267,68 +313,72 @@ export function warpTopPanels(
     // Match the outgoing tangent of the torso at the sleeve head. The sweep
     // otherwise starts straight toward the elbow, producing a sharp corner.
     const outerEdge = shoulderRow * (cols + 1) + (side ? cols : 0);
-    const shoulderPoint = (index: number) => local({
-      x: torso.attributes.position.getX(index), y: torso.attributes.position.getY(index),
-    })!;
-    const tangent = shoulderPoint(outerEdge).sub(shoulderPoint(outerEdge - sign * 2)).normalize();
+    const localInto = (xVal: number, yVal: number, out: Vector2) =>
+      out.set(((xVal - cx) * cos + (yVal - cy) * sin) / span,
+        ((xVal - cx) * sin - (yVal - cy) * cos) / span);
+    localInto(torso.attributes.position.getX(outerEdge), torso.attributes.position.getY(outerEdge), _shA2);
+    localInto(torso.attributes.position.getX(outerEdge - sign * 2), torso.attributes.position.getY(outerEdge - sign * 2), _shB2);
+    const tangent = _shA2.sub(_shB2).normalize();
     const run = long ? .26 : .54;
-    const initial = sections[1].point.clone().sub(root).multiplyScalar(alongCount);
+    const initial = _p2.copy(sections[1].point).sub(root).multiplyScalar(alongCount);
     tangent.multiplyScalar(clamp(initial.length(), .32, 1.15)).sub(initial).clampLength(0, .95);
     // Project the two existing sleeve cross-section directions into screen space.
     const start = sections[0].normal, end = sections[alongCount].normal;
     surface?.axes[side].set(start.x * cos + start.y * sin, start.x * sin - start.y * cos,
       end.x * cos + end.y * sin, end.x * sin - end.y * cos);
-    const uv = new Vector2(), offset = new Vector2(), p = new Vector2();
     for (let col = 0; col <= acrossCount; col++) {
       // Copy the complete armhole edge (UV and position) from the torso.
       const edge = (shoulderRow + col) * (cols + 1) + (side ? cols : 0);
       const u = torso.attributes.uv.getX(edge), v = 1 - torso.attributes.uv.getY(edge);
       const x = torso.attributes.position.getX(edge), y = torso.attributes.position.getY(edge);
       const t = col / acrossCount;
-      const section = (s: Section) => new Vector2(lerp(s[0], s[2], t), lerp(s[1], s[3], t));
-      const endUV = section(cuff);
-      const bendUV = bend ? section(bend) : null;
-      const upperUV = pattern.biceps ? section(pattern.biceps[side]) : null;
+      _endUV2.set(lerp(cuff[0], cuff[2], t), lerp(cuff[1], cuff[3], t));
+      const hasBend = !!bend;
+      if (bend) _bendUV2.set(lerp(bend[0], bend[2], t), lerp(bend[1], bend[3], t));
+      const hasUpper = !!pattern.biceps;
+      if (pattern.biceps) {
+        const bi = pattern.biceps[side];
+        _upperUV2.set(lerp(bi[0], bi[2], t), lerp(bi[1], bi[3], t));
+      }
       const across = 1 - 2 * t;
       const outerWeight = smoothstep(across, 0, 1);
-      const seamPoint = local({ x, y })!;
-      const seamOffset = seamPoint.clone().sub(root);
-      const seamRadius = seamOffset.length();
+      localInto(x, y, _seamPt2);
+      _seamOff2.copy(_seamPt2).sub(root);
+      const seamRadius = _seamOff2.length();
       for (let row = 0; row <= alongCount; row++) {
         const along = row / alongCount;
         const a = long ? Math.min(1, 2 * along) : along;
         const b = long ? Math.max(0, 2 * along - 1) : 0;
-        uv.set(u, v);
-        if (upperUV && bendUV) {
-          uv.lerp(upperUV, Math.min(1, 2 * a)).lerp(bendUV, Math.max(0, 2 * a - 1)).lerp(endUV, b);
-        } else uv.lerp(endUV, along);
+        _uv2.set(u, v);
+        if (hasUpper && hasBend) {
+          _uv2.lerp(_upperUV2, Math.min(1, 2 * a)).lerp(_bendUV2, Math.max(0, 2 * a - 1)).lerp(_endUV2, b);
+        } else _uv2.lerp(_endUV2, along);
         const { point, normal, width, inset, inside } = sections[row];
-        // Finish the shoulder transition before the elbow arc begins to turn.
         const reach = long ? .28 : .84;
         const blend = smoothstep(along, 0, reach);
         const edgeWidth = across * inside > 0 ? width - inset : width;
-        // Project a rounded sleeve section. Keep the true cuff and both edges fixed.
         const rounded = across * (1 + .075 * (1 - across * across) * (1 - along));
-        offset.copy(seamOffset).lerp(p.copy(normal).multiplyScalar(rounded * edgeWidth), blend);
-        // Linear blending between rotated sections pinches the upper arm.
-        // Restore part of the lost radius, bounded and zero at both ends.
+        _offset2.copy(_seamOff2).lerp(_p2.copy(normal).multiplyScalar(rounded * edgeWidth), blend);
         const radius = lerp(seamRadius, Math.abs(rounded) * edgeWidth, blend);
-        const actual = offset.length();
+        const actual = _offset2.length();
         if (actual > .0001 && actual < radius) {
-          offset.multiplyScalar(1 + Math.min(.28, .65 * (radius / actual - 1)));
+          _offset2.multiplyScalar(1 + Math.min(.28, .65 * (radius / actual - 1)));
         }
-        p.copy(point).add(offset);
+        _p2.copy(point).add(_offset2);
         const falloff = Math.max(0, 1 - along / run);
-        p.addScaledVector(tangent, outerWeight * along * falloff * falloff);
+        _p2.addScaledVector(tangent, outerWeight * along * falloff * falloff);
         const cap = outerWeight * 4 * blend * (1 - blend);
-        p.x += sign * .035 * cap * (1 - lift);
-        p.y -= .029 * cap;
+        _p2.x += sign * .035 * cap * (1 - lift);
+        _p2.y -= .029 * cap;
         const i = row * (acrossCount + 1) + col;
         if (row === 0) {
-          // Exact shared edge, including float rounding after the camera transform.
           geo.attributes.position.setXYZ(i, x, y, 0);
           geo.attributes.uv.setXY(i, u, torso.attributes.uv.getY(edge));
-        } else write(geo, i, uv.x, uv.y, p.x, p.y);
+        } else {
+          // Slight inward UV overlap near sleeve root prevents thin transparent slits at the armpit seam.
+          const rootOverlap = along < 0.25 ? sign * 0.008 * (1 - along / 0.25) : 0;
+          write(geo, i, clamp(_uv2.x - rootOverlap, 0, 1), _uv2.y, _p2.x, _p2.y, 0);
+        }
       }
     }
   });

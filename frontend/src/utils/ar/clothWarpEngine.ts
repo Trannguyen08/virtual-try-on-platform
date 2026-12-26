@@ -13,6 +13,17 @@ export interface GarmentAnchors {
   longSleeve?: boolean;
 }
 
+export interface PantsAnchors {
+  center: number;
+  sourceKneeL: number;
+  sourceKneeR: number;
+  sourceAnkleL: number;
+  sourceAnkleR: number;
+  waistSpan: number;
+  widthScale: number;
+  topOffset: number;
+}
+
 export interface WarpPoseInput {
   timestampMs?: number;
   shoulderDepth?: number;
@@ -101,6 +112,7 @@ const FRAGMENT_SHADER = `
   uniform float uArmpitV;
   uniform vec2 uShoulderHem;
   uniform vec2 uCollarUv;
+  uniform float uCollarHalfW;
   uniform float uPartMode; // 0..2 = shirt (continuous seamless mesh), 3 = pants
   uniform float uOpening;
   #ifdef TOP_SURFACE
@@ -138,14 +150,16 @@ const FRAGMENT_SHADER = `
                   step(vec3(.04045), encoded));
     tex.a *= smoothstep(0.0, .15, tex.a);
     // Camera shows through the front neck opening. Keep the outer rib and lapels.
+    // Computed dynamically from uCollarUv.y (no hardcoded garment-specific depth).
     float collarContact = 0.0;
     if (uOpening > 0.5) {
       float down = 1.0 - vUv.y;
+      float collarDown = 1.0 - uCollarUv.y;
       float x = abs(vUv.x - uCollarUv.x);
+      float radius = max(.042, uCollarHalfW);
       float edge = uOpening < 1.5
-        ? .295 - .064 * pow(x / .087, 2.4)
-        : .371 - .097 * pow(x / .055, 1.18);
-      float radius = uOpening < 1.5 ? .087 : .057;
+        ? collarDown - .064 * pow(x / radius, 2.4)
+        : collarDown - .097 * pow(x / radius, 1.18);
       #if __VERSION__ >= 300
       float sideAA = max(.00001, .75 * fwidth(x));
       float neckAA = max(.00001, .75 * fwidth(down - edge));
@@ -193,12 +207,15 @@ const FRAGMENT_SHADER = `
     float contrast = pow(max(luminance, .008) / .18, uLight.z - 1.0);
     float exposure = uLight.x + uLight.w * facing;
     // Reserve positive gain for lit midtones. Keep dark weave and bright prints intact.
-    float gain = min(exposure, 1.0) + min(max(exposure - 1.0, 0.0), .045) * midtones;
+    float gain = min(exposure, 1.0) + min(max(exposure - 1.0, 0.0), .11) * midtones;
     gain *= min(contrast, 1.0) + max(contrast - 1.0, 0.0) * headroom;
     gain *= 1.0 - shade;
+    // Edge color decontamination: suppress bright studio background halo along semi-transparent cutout borders.
+    float borderDecontam = (1.0 - smoothstep(.18, .90, tex.a)) * .48;
+    vec3 decontamRgb = tex.rgb * (1.0 - borderDecontam * smoothstep(.28, .92, peak));
     float warmth = uLight.y * headroom * (1.0 - smoothstep(.08, .55, chroma));
     vec3 balance = vec3(1.0 + warmth, 1.0, 1.0 - warmth);
-    gl_FragColor = vec4(clamp(tex.rgb * gain * balance, 0.0, 1.0), tex.a);
+    gl_FragColor = vec4(clamp(decontamRgb * gain * balance, 0.0, 1.0), tex.a);
     #include <colorspace_fragment>
     // Stationary, achromatic grain avoids shimmer and preserves the alpha mask.
     if (uCameraDetail.y > .0001) {
@@ -239,12 +256,18 @@ export class DeformableClothMesh {
     axes: [new THREE.Vector4(), new THREE.Vector4()],
   };
   readonly panelBounds = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
-  readonly roomLight = new THREE.Vector4(1, 0, 1, 0);
-  readonly cameraDetail = new THREE.Vector2();
+  readonly roomLight: THREE.Vector4;
+  readonly cameraDetail: THREE.Vector2;
   private lastDetailMs = -Infinity;
   private lastSampleMs = -Infinity;
 
-  constructor() {
+  constructor(
+    roomLight?: THREE.Vector4,
+    cameraDetail?: THREE.Vector2,
+    layerOrderOffset = 0,
+  ) {
+    this.roomLight = roomLight ?? new THREE.Vector4(1, 0, 1, 0);
+    this.cameraDetail = cameraDetail ?? new THREE.Vector2();
     this.torsoGeo = new THREE.PlaneGeometry(1, 1, this.segX, this.segY);
     this.leftGeo = new THREE.PlaneGeometry(1, 1, 12, 28);
     this.rightGeo = new THREE.PlaneGeometry(1, 1, 12, 28);
@@ -267,6 +290,7 @@ export class DeformableClothMesh {
           uCameraDetail: { value: this.cameraDetail },
           uShoulderHem: { value: new THREE.Vector2() },
           uCollarUv: { value: new THREE.Vector2(0.5, 0.75) },
+          uCollarHalfW: { value: 0.087 },
           uPartMode: { value: partMode },
           uForm: { value: this.surface.form },
           uAxis: { value: this.surface.axes[partMode === 2 ? 1 : 0] },
@@ -287,9 +311,9 @@ export class DeformableClothMesh {
     this.rightSleeveMesh = new THREE.Mesh(this.rightGeo, this.rightMat);
     for (const sleeve of [this.leftSleeveMesh, this.rightSleeveMesh]) {
       sleeve.frustumCulled = false;
-      sleeve.renderOrder = 3;
+      sleeve.renderOrder = 3 + layerOrderOffset;
     }
-    this.mesh.renderOrder = 2;
+    this.mesh.renderOrder = 2 + layerOrderOffset;
 
     this.group = new THREE.Group();
     this.group.add(this.mesh, this.leftSleeveMesh, this.rightSleeveMesh);
@@ -329,14 +353,16 @@ export class DeformableClothMesh {
     this.surface.form.set(0, 0, 0, 0);
     this.torsoGeo.attributes.uv.array.set(this.baseUvs);
     this.torsoGeo.attributes.uv.needsUpdate = true;
-    this.torsoMat.uniforms.uOpening.value = anchors.pattern && !anchors.pattern.openNeck
+    this.torsoMat.uniforms.uOpening.value = anchors.pattern?.useShaderNeckCutout
       ? (anchors.longSleeve ? 2 : 1) : 0;
     const tLeft = anchors.torsoLeftX ?? anchors.shoulderLeft[0];
     const tRight = anchors.torsoRightX ?? anchors.shoulderRight[0];
     const armpitV = 1.0 - (anchors.armpitY ?? 0.48);
 
+    const collarHalfW = anchors.pattern?.collarHalfW ?? (anchors.longSleeve ? 0.062 : 0.087);
     [this.torsoMat, this.leftMat, this.rightMat].forEach((mat) => {
       mat.uniforms.uCollarUv.value.set(anchors.collarDip[0], 1.0 - anchors.collarDip[1]);
+      mat.uniforms.uCollarHalfW.value = collarHalfW;
       mat.uniforms.uTorsoLeftU.value = tLeft;
       mat.uniforms.uTorsoRightU.value = tRight;
       mat.uniforms.uArmpitV.value = armpitV;
@@ -420,12 +446,12 @@ export class DeformableClothMesh {
       // Reduce the influence of bright backgrounds and white undershirts.
       const brightness = .7 * middle + .3 * levels[Math.floor(levels.length * .3)];
       const spread = levels[Math.floor(levels.length * .8)] - levels[Math.floor(levels.length * .2)];
-      target.x = clamp(.91 + (brightness - .5) * .48, .72, 1);
-      target.z = 1 + clamp((spread - .2) * .045, 0, .014);
-      target.y = neutral.length >= 6 ? clamp(median(neutral) * .23, -.03, .03) : 0;
+      target.x = clamp(.92 + (brightness - .48) * .68, .62, 1.12);
+      target.z = 1 + clamp((spread - .18) * .065, 0, .024);
+      target.y = neutral.length >= 6 ? clamp(median(neutral) * .36, -.065, .065) : 0;
       target.w = 0;
       if (screenLeft.length >= 5 && screenRight.length >= 5) {
-        target.w = clamp((median(screenRight) - median(screenLeft)) * .25, -.055, .055);
+        target.w = clamp((median(screenRight) - median(screenLeft)) * .38, -.095, .095);
       }
     }
     // Smooth in elapsed time so the response is similar at different camera rates.
@@ -597,6 +623,7 @@ export class PantsOverlayMesh {
         uCameraDetail: { value: cameraDetail },
         uShoulderHem: { value: new THREE.Vector2() },
         uCollarUv: { value: new THREE.Vector2(0.5, 0.5) },
+        uCollarHalfW: { value: 0.087 },
         uPartMode: { value: 3.0 },
         uOpening: { value: 0 },
         uTorsoLeftU: { value: 0.0 },
@@ -636,8 +663,8 @@ export class PantsOverlayMesh {
   }
 
   public syncLightingFrom(cloth: DeformableClothMesh): void {
-    // Kept neutral-lit with subtle environmental adaptation
-    void cloth;
+    (this.material.uniforms.uLight.value as THREE.Vector4).copy(cloth.roomLight);
+    (this.material.uniforms.uCameraDetail.value as THREE.Vector2).copy(cloth.cameraDetail);
   }
 
   public updateFromHips(
@@ -646,6 +673,7 @@ export class PantsOverlayMesh {
     ankleY?: number | null,
     legs?: [Limb, Limb],
     sizeMultiplier = 1,
+    anchors?: PantsAnchors,
   ): void {
     const hipSpan = Math.hypot(hipLeft.x - hipRight.x, hipLeft.y - hipRight.y);
     if (hipSpan < 0.04) {
@@ -655,28 +683,35 @@ export class PantsOverlayMesh {
     const midX = (hipLeft.x + hipRight.x) * 0.5;
     const midY = (hipLeft.y + hipRight.y) * 0.5;
 
-    // MakeHuman pants images span ~32% width of square canvas and ~90% height
     if (!this.material.uniforms.uClothTex.value) return;
-    const pantsWidth = (hipSpan / .30) * 1.12 * sizeMultiplier;
+    const waistSpan = anchors?.waistSpan ?? 0.30;
+    const widthScale = anchors?.widthScale ?? 1.12;
+    const topOffset = anchors?.topOffset ?? 0.07;
+    const pantsWidth = (hipSpan / waistSpan) * widthScale * sizeMultiplier;
     const defaultHeight = pantsWidth * 1.15;
     const pantsHeight = ankleY != null ? Math.max(defaultHeight * 0.7, (midY - ankleY) * 1.08) : defaultHeight;
 
     const roll = THREE.MathUtils.clamp(Math.atan2(hipRight.y - hipLeft.y, hipRight.x - hipLeft.x), -0.25, 0.25);
     const position = this.geometry.attributes.position;
     const uv = this.geometry.attributes.uv;
+    const center = legs ? (anchors?.center ?? 0.56) : 0.5;
+    const kneeL = anchors?.sourceKneeL ?? 0.43;
+    const kneeR = anchors?.sourceKneeR ?? 0.67;
+    const ankleL = anchors?.sourceAnkleL ?? 0.33;
+    const ankleR = anchors?.sourceAnkleR ?? 0.69;
+
     for (let i = 0; i < position.count; i++) {
       const u = uv.getX(i);
       const t = 1 - uv.getY(i);
-      const center = legs ? .56 : .5;
       const x = (u - center) * pantsWidth;
-      const y = (.07 - t) * pantsHeight;
+      const y = (topOffset - t) * pantsHeight;
       let px = midX + x * Math.cos(roll) - y * Math.sin(roll);
       let py = midY + x * Math.sin(roll) + y * Math.cos(roll);
       if (legs) {
         const left = u < center;
         const leg = legs[left ? 0 : 1];
-        const sourceKnee = left ? .43 : .67;
-        const sourceAnkle = left ? .33 : .69;
+        const sourceKnee = left ? kneeL : kneeR;
+        const sourceAnkle = left ? ankleL : ankleR;
         const weight = THREE.MathUtils.smoothstep(t, .34, .58)
           * THREE.MathUtils.smoothstep(Math.abs(u - center), 0, .055);
         const offset = limbOffset(t / .92, .58,
