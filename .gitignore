@@ -66,6 +66,8 @@ data/external/
 data/external/*
 !data/external/mpfb/
 !data/external/mpfb/**
+data/external/mpfb/pants02/
+data/external/mpfb/shirts02/
 data/raw/
 data/synthetic/
 data/outputs/
